@@ -18,6 +18,12 @@ export const MANAGE_MODULES: ManageModule[] = [
     permissions: [PERMISSIONS.offersView, PERMISSIONS.offersManage],
   },
   {
+    path: '/manage/coupons',
+    title: (lang) => manageCopy[lang].coupons.title,
+    subtitle: (lang) => manageCopy[lang].coupons.subtitle,
+    permissions: [PERMISSIONS.offersManage],
+  },
+  {
     path: '/manage/branches',
     title: (lang) => manageCopy[lang].branches.title,
     subtitle: (lang) => manageCopy[lang].branches.subtitle,

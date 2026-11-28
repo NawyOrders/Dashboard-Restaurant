@@ -86,6 +86,15 @@ import {
   type PromotionalOffer,
   type UpdateOfferInput,
 } from './offers'
+import {
+  validateCouponListQuery,
+  validateCreateCoupon,
+  validateUpdateCoupon,
+  type Coupon,
+  type CreateCouponInput,
+  type ListCouponsQuery,
+  type UpdateCouponInput,
+} from './coupons'
 import { requireId, validatePaging } from './shared'
 import { validatePaymentMethodUpdate } from './paymentMethods'
 
@@ -449,6 +458,8 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   let deliverySettings: DeliverySettings = { baseDeliveryFee: 20, deliveryFeePerKm: 4.5, maxDeliveryRadiusKm: 15 }
   let offers: PromotionalOffer[] = []
   let offerSeq = 0
+  let coupons: Coupon[] = []
+  let couponSeq = 0
   let paymentMethods = MOCK_PAYMENT_METHODS.map((item) => ({ ...item }))
 
   async function guard(signal?: AbortSignal): Promise<void> {
@@ -510,6 +521,26 @@ export function createMockApi(options: MockApiOptions = {}): Api {
     }
     next.status = offerStatus(next)
     return next
+  }
+
+  function couponStatus(coupon: Pick<Coupon, 'isActive' | 'startsAtUtc' | 'endsAtUtc' | 'maxTotalUses' | 'currentUses'>): Coupon['status'] {
+    if (!coupon.isActive) return 'Disabled'
+    const now = Date.now()
+    if (Date.parse(coupon.endsAtUtc) <= now) return 'Expired'
+    if (coupon.maxTotalUses != null && coupon.currentUses >= coupon.maxTotalUses) return 'Exhausted'
+    if (Date.parse(coupon.startsAtUtc) > now) return 'Scheduled'
+    return 'Active'
+  }
+
+  function findCoupon(id: string): Coupon {
+    requireId(id)
+    const coupon = coupons.find((item) => item.id === id)
+    if (!coupon) throw new ApiError('notFound')
+    return coupon
+  }
+
+  function codeTaken(code: string, exceptId?: string): boolean {
+    return coupons.some((item) => item.id !== exceptId && item.code.toLowerCase() === code.toLowerCase())
   }
 
   function findOffer(id: string): PromotionalOffer {
@@ -753,6 +784,92 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       await guard(signal)
       findOffer(id)
       offers = offers.filter((offer) => offer.id !== id)
+    },
+
+    async listCoupons(query: ListCouponsQuery = {}, signal?: AbortSignal): Promise<PagedResult<Coupon>> {
+      await guard(signal)
+      validateCouponListQuery(query)
+      validatePaging(query.pageNumber, query.pageSize)
+      const page = query.pageNumber ?? 1
+      const pageSize = query.pageSize ?? 20
+      const filtered = coupons
+        .map((coupon) => ({ ...coupon, status: couponStatus(coupon) }))
+        .filter((coupon) => !query.status || coupon.status === query.status)
+      const totalPages = Math.ceil(filtered.length / pageSize)
+      return {
+        items: structuredClone(filtered.slice((page - 1) * pageSize, page * pageSize)),
+        totalCount: filtered.length,
+        page,
+        pageSize,
+        totalPages,
+        hasPreviousPage: page > 1,
+        hasNextPage: page < totalPages,
+      }
+    },
+
+    async createCoupon(input: CreateCouponInput, signal?: AbortSignal): Promise<Coupon> {
+      await guard(signal)
+      validateCreateCoupon(input)
+      if (codeTaken(input.code)) throw new ApiError('conflict')
+      couponSeq += 1
+      const now = new Date().toISOString()
+      const created: Coupon = {
+        id: `00000000-0000-7000-8000-${String(couponSeq).padStart(12, '0')}`,
+        code: input.code.toUpperCase(),
+        titleAr: input.titleAr,
+        titleEn: input.titleEn,
+        discountType: input.discountType,
+        discountValue: input.discountType === 'FreeDelivery' ? 0 : input.discountValue,
+        maxDiscountAmount: input.maxDiscountAmount ?? null,
+        minOrderSubTotal: input.minOrderSubTotal ?? null,
+        startsAtUtc: input.startsAtUtc,
+        endsAtUtc: input.endsAtUtc,
+        maxTotalUses: input.maxTotalUses ?? null,
+        maxUsesPerCustomer: input.maxUsesPerCustomer ?? null,
+        currentUses: 0,
+        totalDiscountGrantedEgp: 0,
+        firstOrderOnly: input.firstOrderOnly,
+        isActive: input.isActive,
+        status: 'Active',
+        createdAtUtc: now,
+        modifiedAtUtc: now,
+      }
+      created.status = couponStatus(created)
+      coupons = [created, ...coupons]
+      return structuredClone(created)
+    },
+
+    async updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal): Promise<Coupon> {
+      await guard(signal)
+      const previous = findCoupon(id)
+      validateUpdateCoupon(input)
+      if (input.code !== undefined && codeTaken(input.code, id)) throw new ApiError('conflict')
+      const next: Coupon = {
+        ...previous,
+        code: input.code !== undefined ? input.code.toUpperCase() : previous.code,
+        titleAr: input.titleAr ?? previous.titleAr,
+        titleEn: input.titleEn ?? previous.titleEn,
+        discountType: input.discountType ?? previous.discountType,
+        discountValue: input.discountValue ?? previous.discountValue,
+        maxDiscountAmount: input.clearMaxDiscountAmount ? null : (input.maxDiscountAmount ?? previous.maxDiscountAmount),
+        minOrderSubTotal: input.clearMinOrderSubTotal ? null : (input.minOrderSubTotal ?? previous.minOrderSubTotal),
+        startsAtUtc: input.startsAtUtc ?? previous.startsAtUtc,
+        endsAtUtc: input.endsAtUtc ?? previous.endsAtUtc,
+        maxTotalUses: input.clearMaxTotalUses ? null : (input.maxTotalUses ?? previous.maxTotalUses),
+        maxUsesPerCustomer: input.clearMaxUsesPerCustomer ? null : (input.maxUsesPerCustomer ?? previous.maxUsesPerCustomer),
+        firstOrderOnly: input.firstOrderOnly ?? previous.firstOrderOnly,
+        isActive: input.isActive ?? previous.isActive,
+        modifiedAtUtc: new Date().toISOString(),
+      }
+      next.status = couponStatus(next)
+      coupons = coupons.map((coupon) => (coupon.id === id ? next : coupon))
+      return structuredClone(next)
+    },
+
+    async deleteCoupon(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      findCoupon(id)
+      coupons = coupons.filter((coupon) => coupon.id !== id)
     },
 
     async createMenuItemImageUploadUrl(input: MenuItemImageUploadRequest, signal?: AbortSignal): Promise<MenuItemImageUploadUrl> {
