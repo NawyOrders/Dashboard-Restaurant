@@ -3,7 +3,7 @@ import type { Api } from '../api'
 import { ApiError } from '../api/types'
 import type { MenuItem } from '../api/types'
 import type { CreateOfferInput, OfferKind, OfferStatus, PromotionalOffer, UpdateOfferInput } from '../api/offers'
-import { OFFER_IMAGE_TYPES, OFFER_KINDS, OFFER_STATUSES } from '../api/offers'
+import { OFFER_IMAGE_MAX_BYTES, OFFER_IMAGE_TYPES, OFFER_KINDS, OFFER_STATUSES } from '../api/offers'
 import { can, PERMISSIONS } from '../authz'
 import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
@@ -324,20 +324,26 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
     setSaving(true)
     // Tell an image upload failure apart from a failure saving the offer, so the
     // message names the step that failed instead of one generic error.
-    let stage: 'upload' | 'save' = 'save'
+    let stage: 'upload' | 'presign' | 'storage' | 'save' = 'save'
     try {
       let imageKey: string | null = null
       if (draft.file) {
         stage = 'upload'
         if (!(OFFER_IMAGE_TYPES as readonly string[]).includes(draft.file.type)) {
-          setError(o.uploadError)
+          setError(`${o.uploadError} (type: ${draft.file.type || 'unknown'})`)
           return
         }
+        if (draft.file.size > OFFER_IMAGE_MAX_BYTES) {
+          setError(`${o.uploadError} (size: ${Math.round(draft.file.size / 1024)} KB)`)
+          return
+        }
+        stage = 'presign'
         const upload = await api.createOfferImageUploadUrl({ fileName: draft.file.name, contentType: draft.file.type, sizeBytes: draft.file.size })
         if (uploadsEnabled) {
+          stage = 'storage'
           const put = await fetch(upload.uploadUrl, { method: 'PUT', body: draft.file, headers: { 'Content-Type': draft.file.type } })
           if (!put.ok) {
-            setError(o.uploadError)
+            setError(`${o.uploadError} (storage: HTTP ${put.status})`)
             return
           }
         }
@@ -353,7 +359,9 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       }
       onDone(c.saved)
     } catch (cause) {
-      if (stage === 'upload') setError(cause instanceof ApiError && cause.code === 'forbidden' ? c.noAccess : o.uploadError)
+      if (stage === 'presign') setError(cause instanceof ApiError && cause.code === 'forbidden' ? c.noAccess : `${o.uploadError} (${cause instanceof ApiError ? `server: ${Object.values(cause.fieldErrors)[0] ?? cause.code}` : 'server'})`.slice(0, 200))
+      else if (stage === 'storage') setError(`${o.uploadError} (storage: ${cause instanceof Error ? cause.message : 'network'})`.slice(0, 200))
+      else if (stage === 'upload') setError(o.uploadError)
       else if (cause instanceof ApiError && cause.code === 'forbidden') setError(c.noAccess)
       else setError(offerSaveMessage(cause, o, c.saveError, originalTotal))
     } finally {

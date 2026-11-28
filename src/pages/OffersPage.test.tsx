@@ -12,11 +12,11 @@ const t = translations.en
 const o = manageCopy.en.offers
 const ALL = [PERMISSIONS.offersView, PERMISSIONS.offersManage]
 
-function setup(permissions: readonly string[] = ALL, prepare?: (api: ReturnType<typeof createMockApi>) => void) {
+function setup(permissions: readonly string[] = ALL, prepare?: (api: ReturnType<typeof createMockApi>) => void, uploadsEnabled = false) {
   const api = createMockApi({ latencyMs: 0 })
   prepare?.(api)
   const onToast = vi.fn()
-  render(<OffersPage t={t} lang="en" api={api} permissions={permissions} uploadsEnabled={false} onToast={onToast} />)
+  render(<OffersPage t={t} lang="en" api={api} permissions={permissions} uploadsEnabled={uploadsEnabled} onToast={onToast} />)
   return { api, onToast, user: userEvent.setup() }
 }
 
@@ -109,7 +109,7 @@ describe('offers screen', () => {
     vi.spyOn(api, 'createOfferImageUploadUrl').mockRejectedValue(new ApiError('service'))
     const create = vi.spyOn(api, 'createOffer')
     const dialog = await fillAndSubmit(user)
-    expect(await within(dialog).findByText(o.uploadError)).toBeInTheDocument()
+    expect(await within(dialog).findByText(new RegExp(`^${o.uploadError} \\(server: service\\)$`))).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
   })
 
@@ -160,5 +160,16 @@ describe('offers screen', () => {
     const dialog = await fillAndSubmit(user)
     expect(await within(dialog).findByText(o.noPrice)).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('names the storage status when the file upload to storage is refused', async () => {
+    const { api, user } = setup(ALL, undefined, true)
+    vi.spyOn(api, 'createOfferImageUploadUrl').mockResolvedValue({ uploadUrl: 'https://storage.example/put', objectKey: 'k', expiresAtUtc: '2030-01-01T00:00:00Z', contentType: 'image/png', maximumSizeBytes: 5242880 } as never)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+    const create = vi.spyOn(api, 'createOffer')
+    const dialog = await fillAndSubmit(user)
+    expect(await within(dialog).findByText(`${o.uploadError} (storage: HTTP 403)`)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
