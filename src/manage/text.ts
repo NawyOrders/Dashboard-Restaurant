@@ -197,6 +197,43 @@ export type ManageCopy = {
     original: string
     toggled: string
   }
+  coupons: {
+    title: string
+    subtitle: string
+    add: string
+    edit: string
+    empty: string
+    all: string
+    status: string
+    statuses: { Scheduled: string; Active: string; Expired: string; Exhausted: string; Disabled: string }
+    types: { Percentage: string; FixedAmount: string; FreeDelivery: string }
+    code: string
+    codeHint: string
+    type: string
+    value: string
+    valuePercent: string
+    valueAmount: string
+    maxDiscount: string
+    minOrder: string
+    maxUses: string
+    maxUsesPerCustomer: string
+    unlimited: string
+    firstOrderOnly: string
+    starts: string
+    ends: string
+    active: string
+    notify: string
+    uses: string
+    granted: string
+    toggled: string
+    invalid: string
+    invalidCode: string
+    codeTaken: string
+    freeDelivery: string
+    off: string
+    upTo: string
+    minimum: string
+  }
 }
 
 const ar: ManageCopy = {
@@ -395,6 +432,43 @@ const ar: ManageCopy = {
     original: 'السعر الأصلي',
     toggled: 'تم تحديث حالة العرض',
   },
+  coupons: {
+    title: 'الكوبونات',
+    subtitle: 'أكواد الخصم اللي العميل بيكتبها في السلة',
+    add: 'إضافة كوبون',
+    edit: 'تعديل الكوبون',
+    empty: 'لا توجد كوبونات بعد.',
+    all: 'الكل',
+    status: 'الحالة',
+    statuses: { Scheduled: 'مجدول', Active: 'نشط', Expired: 'منتهي', Exhausted: 'استُنفد', Disabled: 'متوقف' },
+    types: { Percentage: 'نسبة مئوية', FixedAmount: 'مبلغ ثابت', FreeDelivery: 'توصيل مجاني' },
+    code: 'الكود',
+    codeHint: 'حروف إنجليزية وأرقام، من 3 إلى 32 حرف. العميل بيكتبه في السلة.',
+    type: 'نوع الخصم',
+    value: 'قيمة الخصم',
+    valuePercent: 'النسبة (%)',
+    valueAmount: 'المبلغ (ج.م)',
+    maxDiscount: 'أقصى خصم (ج.م)',
+    minOrder: 'أقل قيمة للطلب (ج.م)',
+    maxUses: 'أقصى عدد استخدامات',
+    maxUsesPerCustomer: 'أقصى استخدامات لكل عميل',
+    unlimited: 'من غير حد',
+    firstOrderOnly: 'للطلب الأول فقط',
+    starts: 'يبدأ في',
+    ends: 'ينتهي في',
+    active: 'الكوبون مفعل',
+    notify: 'إشعار العملاء',
+    uses: 'الاستخدامات',
+    granted: 'إجمالي الخصم',
+    toggled: 'تم تحديث حالة الكوبون',
+    invalid: 'تحقق من الحقول: الكود والعناوين وقيمة الخصم والتواريخ.',
+    invalidCode: 'الكود لازم يكون حروف إنجليزية وأرقام من 3 إلى 32 حرف.',
+    codeTaken: 'الكود ده موجود قبل كده.',
+    freeDelivery: 'توصيل مجاني',
+    off: 'خصم',
+    upTo: 'حتى',
+    minimum: 'لطلبات من',
+  },
 }
 
 const en: ManageCopy = {
@@ -592,6 +666,43 @@ const en: ManageCopy = {
     saves: 'Save',
     original: 'Original price',
     toggled: 'Offer status updated',
+  },
+  coupons: {
+    title: 'Coupons',
+    subtitle: 'Discount codes customers enter in the cart',
+    add: 'Add coupon',
+    edit: 'Edit coupon',
+    empty: 'No coupons yet.',
+    all: 'All',
+    status: 'Status',
+    statuses: { Scheduled: 'Scheduled', Active: 'Active', Expired: 'Expired', Exhausted: 'Used up', Disabled: 'Disabled' },
+    types: { Percentage: 'Percentage', FixedAmount: 'Fixed amount', FreeDelivery: 'Free delivery' },
+    code: 'Code',
+    codeHint: 'Letters and numbers, 3 to 32 characters. Customers type it in the cart.',
+    type: 'Discount type',
+    value: 'Discount value',
+    valuePercent: 'Percent (%)',
+    valueAmount: 'Amount (EGP)',
+    maxDiscount: 'Max discount (EGP)',
+    minOrder: 'Minimum order (EGP)',
+    maxUses: 'Max total uses',
+    maxUsesPerCustomer: 'Max uses per customer',
+    unlimited: 'No limit',
+    firstOrderOnly: 'First order only',
+    starts: 'Starts',
+    ends: 'Ends',
+    active: 'Coupon is active',
+    notify: 'Notify customers',
+    uses: 'Uses',
+    granted: 'Total discount',
+    toggled: 'Coupon status updated',
+    invalid: 'Check the fields: code, titles, discount value and dates.',
+    invalidCode: 'The code must be 3 to 32 letters or numbers.',
+    codeTaken: 'That code already exists.',
+    freeDelivery: 'Free delivery',
+    off: 'off',
+    upTo: 'up to',
+    minimum: 'on orders from',
   },
 }
 

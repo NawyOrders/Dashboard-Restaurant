@@ -82,6 +82,15 @@ import {
   type UpdateOfferInput,
 } from './offers'
 import {
+  parseCoupon,
+  validateCouponListQuery,
+  validateCreateCoupon,
+  validateUpdateCoupon,
+  type CreateCouponInput,
+  type ListCouponsQuery,
+  type UpdateCouponInput,
+} from './coupons'
+import {
   parseAddOn,
   validateCreateAddOn,
   validateUpdateAddOn,
@@ -584,6 +593,34 @@ export function createHttpApi(options: HttpApiOptions): Api {
 
     async deleteOffer(id: string, signal?: AbortSignal) {
       await request(`/api/v1/admin/offers/${requireId(id)}`, { method: 'DELETE', signal })
+    },
+
+    // Coupons: offers.manage for every call. A removed limit needs its clear flag.
+    async listCoupons(query: ListCouponsQuery = {}, signal?: AbortSignal) {
+      validateCouponListQuery(query)
+      validatePaging(query.pageNumber, query.pageSize)
+      const response = await request('/api/v1/admin/coupons', {
+        query: { status: query.status, pageNumber: query.pageNumber, pageSize: query.pageSize },
+        signal,
+      })
+      return parsePaged(readEnvelopeData(response.body), parseCoupon)
+    },
+
+    async createCoupon(input: CreateCouponInput, signal?: AbortSignal) {
+      validateCreateCoupon(input)
+      const response = await request('/api/v1/admin/coupons', { method: 'POST', body: input, signal })
+      return parseCoupon(readEnvelopeData(response.body))
+    },
+
+    async updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal) {
+      requireId(id)
+      validateUpdateCoupon(input)
+      const response = await request(`/api/v1/admin/coupons/${id}`, { method: 'PATCH', body: input, signal })
+      return parseCoupon(readEnvelopeData(response.body))
+    },
+
+    async deleteCoupon(id: string, signal?: AbortSignal) {
+      await request(`/api/v1/admin/coupons/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
     // Admin menu items and images (reference section 12), all menu.edit.

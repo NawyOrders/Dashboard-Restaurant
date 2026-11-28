@@ -31,6 +31,7 @@ import type {
   PromotionalOffer,
   UpdateOfferInput,
 } from './offers'
+import type { Coupon, CreateCouponInput, ListCouponsQuery, UpdateCouponInput } from './coupons'
 import type { NotificationFeed, NotificationListQuery } from './notifications'
 import type {
   AdminOrderDetails,
@@ -73,6 +74,10 @@ export interface Api {
   updateOffer(id: string, input: UpdateOfferInput, signal?: AbortSignal): Promise<PromotionalOffer>
   setOfferStatus(id: string, input: OfferStatusInput, signal?: AbortSignal): Promise<PromotionalOffer>
   deleteOffer(id: string, signal?: AbortSignal): Promise<void>
+  listCoupons(query?: ListCouponsQuery, signal?: AbortSignal): Promise<PagedResult<Coupon>>
+  createCoupon(input: CreateCouponInput, signal?: AbortSignal): Promise<Coupon>
+  updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal): Promise<Coupon>
+  deleteCoupon(id: string, signal?: AbortSignal): Promise<void>
   listBranches(query?: ListBranchesQuery, signal?: AbortSignal): Promise<PagedResult<BranchDetails>>
   getBranch(id: string, signal?: AbortSignal): Promise<BranchDetails>
   createBranch(input: CreateBranchInput, signal?: AbortSignal): Promise<BranchDetails>
