@@ -298,9 +298,13 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       items,
     }
     setSaving(true)
+    // Tell an image upload failure apart from a failure saving the offer, so the
+    // message names the step that failed instead of one generic error.
+    let stage: 'upload' | 'save' = 'save'
     try {
       let imageKey: string | null = null
       if (draft.file) {
+        stage = 'upload'
         if (!(OFFER_IMAGE_TYPES as readonly string[]).includes(draft.file.type)) {
           setError(o.uploadError)
           return
@@ -314,6 +318,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
           }
         }
         imageKey = upload.objectKey
+        stage = 'save'
       }
       if (offer) {
         const input: UpdateOfferInput = { ...common, imageKey, imageSource: imageKey ? 'ManualUpload' : null }
@@ -324,7 +329,9 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       }
       onDone(c.saved)
     } catch (cause) {
-      setError(offerSaveMessage(cause, o, c.saveError, originalTotal))
+      if (stage === 'upload') setError(cause instanceof ApiError && cause.code === 'forbidden' ? c.noAccess : o.uploadError)
+      else if (cause instanceof ApiError && cause.code === 'forbidden') setError(c.noAccess)
+      else setError(offerSaveMessage(cause, o, c.saveError, originalTotal))
     } finally {
       setSaving(false)
     }

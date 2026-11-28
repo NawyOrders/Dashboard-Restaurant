@@ -91,4 +91,31 @@ describe('offers screen', () => {
     const priceRule = o.priceTooHigh.split('{original}')[0].trim()
     expect(await within(dialog).findByText((content) => content.startsWith(priceRule))).toBeInTheDocument()
   })
+
+  async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: o.add }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(o.titleAr), 'ع')
+    await user.type(within(dialog).getByLabelText(o.titleEn), 'E')
+    await user.type(within(dialog).getByLabelText(o.price), '10')
+    await user.upload(within(dialog).getByLabelText(o.image), new File(['x'], 'a.png', { type: 'image/png' }))
+    await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
+    return dialog
+  }
+
+  it('says the image upload failed when the upload step is what failed', async () => {
+    const { api, user } = setup()
+    vi.spyOn(api, 'createOfferImageUploadUrl').mockRejectedValue(new ApiError('service'))
+    const create = vi.spyOn(api, 'createOffer')
+    const dialog = await fillAndSubmit(user)
+    expect(await within(dialog).findByText(o.uploadError)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('says there is no permission when the API answers forbidden', async () => {
+    const { api, user } = setup()
+    vi.spyOn(api, 'createOffer').mockRejectedValue(new ApiError('forbidden'))
+    const dialog = await fillAndSubmit(user)
+    expect(await within(dialog).findByText(manageCopy.en.noAccess)).toBeInTheDocument()
+  })
 })
