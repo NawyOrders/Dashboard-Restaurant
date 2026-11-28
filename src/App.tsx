@@ -513,7 +513,6 @@ function Dashboard({ session, lang, setLang, onLogout }: {
             user={session.user}
             active={section}
             isOpen={isOpen}
-            brandName={brandName}
             query={query}
             unreadCount={unreadCount}
             selectedDate={new Date()}
@@ -525,15 +524,15 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           />
 
           {!modeDismissed && (
-            <aside aria-label={api ? t.auth.mockTitle : t.auth.liveTitle} className="mt-4 flex items-start gap-3 rounded-2xl border border-gold-300/60 bg-gradient-to-r from-gold-50/80 to-white px-4 py-3 text-stone-600 shadow-card">
-              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-50 text-gold-800">
-                <InfoIcon className="h-4 w-4" />
+            <aside aria-label={api ? t.auth.mockTitle : t.auth.liveTitle} className="mt-3 flex items-center gap-2.5 rounded-xl border border-gold-300/50 bg-gold-50/60 px-3 py-2 text-stone-600">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-200/70 text-gold-800">
+                <InfoIcon className="h-3.5 w-3.5" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-gold-800">{api ? t.auth.mockTitle : t.auth.liveTitle}</p>
-                <p className="mt-1 text-xs leading-relaxed">{api ? t.auth.mockHint : t.auth.liveHint}</p>
-              </div>
-              <button type="button" onClick={() => setModeDismissed(true)} aria-label={t.actions.close} title={t.actions.close} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-white hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+              <p className="min-w-0 flex-1 truncate text-xs">
+                <span className="font-bold text-gold-800">{api ? t.auth.mockTitle : t.auth.liveTitle}</span>
+                <span className="text-stone-500"> — {api ? t.auth.mockHint : t.auth.liveHint}</span>
+              </p>
+              <button type="button" onClick={() => setModeDismissed(true)} aria-label={t.actions.close} title={t.actions.close} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-white hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
                 <CloseIcon className="h-4 w-4" />
               </button>
             </aside>

@@ -25,13 +25,13 @@ export function AudioLockBanner({ t, visible }: Props) {
     <div
       dir={t.dir}
       role="alert"
-      className="fixed inset-x-0 top-0 z-[80] flex items-center justify-center gap-3 bg-gold-500 px-4 py-2 text-sm font-extrabold text-stone-900 shadow-lg"
+      className="fixed inset-x-3 bottom-3 z-[80] mx-auto flex w-fit max-w-full items-center gap-2 rounded-full bg-gold-500 py-1.5 ps-4 pe-1.5 text-xs font-extrabold text-stone-900 shadow-lift sm:text-sm"
     >
-      <span>{t.notifications.soundLocked}</span>
+      <span className="min-w-0">{t.notifications.soundLocked}</span>
       <button
         type="button"
         onClick={() => unlockAudio()}
-        className="rounded-xl bg-stone-900 px-3 py-1 text-xs font-bold text-white hover:bg-stone-800"
+        className="shrink-0 rounded-full bg-stone-900 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-stone-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         {t.notifications.soundLockedAction}
       </button>

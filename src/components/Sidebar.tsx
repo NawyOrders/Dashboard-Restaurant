@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import type { T } from '../i18n'
 import type { SectionKey } from '../types'
 import {
-  BellIcon,
   ChartIcon,
   ClipboardIcon,
   DotsIcon,
@@ -252,13 +251,11 @@ export function MobileDrawer({ open, onClose, ...props }: Props & { open: boolea
 
 export function MobileHeader({
   t,
-  isOpen,
   brandName,
   brandLogoUrl,
   brandSub,
-  unreadCount,
+  isOpen,
   onToggleOpen,
-  onOpenNotifications,
   onOpenMenu,
   menuOpen,
 }: Props & { onOpenMenu: () => void; menuOpen: boolean }) {
@@ -286,16 +283,6 @@ export function MobileHeader({
         </span>
         <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
       </div>
-      <button
-        type="button"
-        onClick={onOpenNotifications}
-        aria-label={t.actions.notifications}
-        title={t.actions.notifications}
-        className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-stone-600 transition-colors hover:bg-cream-50 hover:text-brand-700 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-      >
-        <BellIcon className="h-5 w-5" />
-        {unreadCount > 0 && <span className="absolute -top-1 -end-1 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}
-      </button>
     </header>
   )
 }
