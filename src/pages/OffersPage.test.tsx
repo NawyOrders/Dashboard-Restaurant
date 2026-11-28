@@ -12,8 +12,9 @@ const t = translations.en
 const o = manageCopy.en.offers
 const ALL = [PERMISSIONS.offersView, PERMISSIONS.offersManage]
 
-function setup(permissions: readonly string[] = ALL) {
+function setup(permissions: readonly string[] = ALL, prepare?: (api: ReturnType<typeof createMockApi>) => void) {
   const api = createMockApi({ latencyMs: 0 })
+  prepare?.(api)
   const onToast = vi.fn()
   render(<OffersPage t={t} lang="en" api={api} permissions={permissions} uploadsEnabled={false} onToast={onToast} />)
   return { api, onToast, user: userEvent.setup() }
@@ -117,5 +118,47 @@ describe('offers screen', () => {
     vi.spyOn(api, 'createOffer').mockRejectedValue(new ApiError('forbidden'))
     const dialog = await fillAndSubmit(user)
     expect(await within(dialog).findByText(manageCopy.en.noAccess)).toBeInTheDocument()
+  })
+
+  it('shows what the server said when the failure is not a known field', async () => {
+    const { api, user } = setup()
+    vi.spyOn(api, 'createOffer').mockRejectedValue(new ApiError('validation', { 'Offer.ItemNotAvailable': 'Item is not available.' }))
+    const dialog = await fillAndSubmit(user)
+    expect(await within(dialog).findByText(new RegExp(`${manageCopy.en.saveError.slice(0, 20)}.*Offer\\.ItemNotAvailable: Item is not available`))).toBeInTheDocument()
+  })
+
+  it('offers each size of a sized item and sends the chosen size', async () => {
+    const sizeId = '11111111-1111-7111-8111-111111111111'
+    const itemId = '22222222-2222-7222-8222-222222222222'
+    const { api, user } = setup(ALL, (made) => vi.spyOn(made, 'listMenu').mockResolvedValue([
+      {
+        id: 'c1', nameAr: 'ق', nameEn: 'Cat', count: 1,
+        items: [{
+          id: itemId, nameAr: 'لبنة', nameEn: 'Labneh', price: 0, available: true, imageUrl: null, categoryId: 'c1',
+          sizes: [{ id: sizeId, nameAr: 'وسط', nameEn: 'Medium', price: 15, isDefault: true }],
+        }],
+      },
+    ]))
+    const create = vi.spyOn(api, 'createOffer')
+    await user.click(await screen.findByRole('button', { name: o.add }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('option', { name: 'Labneh - Medium (15)' })).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(o.titleAr), 'ع')
+    await user.type(within(dialog).getByLabelText(o.titleEn), 'E')
+    await user.type(within(dialog).getByLabelText(o.price), '10')
+    await user.upload(within(dialog).getByLabelText(o.image), new File(['x'], 'a.png', { type: 'image/png' }))
+    await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(create.mock.calls[0][0].items).toEqual([{ menuItemId: itemId, itemSizeId: sizeId, quantity: 1 }])
+  })
+
+  it('does not send an offer on an item with no price', async () => {
+    const { api, user } = setup(ALL, (made) => vi.spyOn(made, 'listMenu').mockResolvedValue([
+      { id: 'c1', nameAr: 'ق', nameEn: 'Cat', count: 1, items: [{ id: '22222222-2222-7222-8222-222222222222', nameAr: 'لبنة', nameEn: 'Labneh', price: 0, available: true, imageUrl: null, categoryId: 'c1' }] },
+    ]))
+    const create = vi.spyOn(api, 'createOffer')
+    const dialog = await fillAndSubmit(user)
+    expect(await within(dialog).findByText(o.noPrice)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
   })
 })

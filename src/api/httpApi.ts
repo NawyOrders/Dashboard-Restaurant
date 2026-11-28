@@ -13,6 +13,7 @@ import {
   type ListOrdersQuery,
   type MenuCategory,
   type MenuItem,
+  type MenuItemSizeOption,
   type MenuItemBranchAvailability,
   type PagedResult,
   type ReportRange,
@@ -312,11 +313,21 @@ function parsePublicMenuItem(value: unknown): MenuItem | null {
         return branchId ? [{ branchId, isAvailable: entry.isAvailable === true }] : []
       })
     : []
+  const sizes: MenuItemSizeOption[] = Array.isArray(value.sizes)
+    ? value.sizes.flatMap((entry) => {
+        if (!isRecord(entry)) return []
+        const sizeId = stringOrNull(entry.id)
+        const sizePrice = numberOrNull(entry.price)
+        if (!sizeId || sizePrice === null) return []
+        return [{ id: sizeId, nameAr: stringOrNull(entry.nameAr) ?? '', nameEn: stringOrNull(entry.nameEn) ?? '', price: sizePrice, isDefault: entry.isDefault === true }]
+      })
+    : []
   return {
     id,
     nameAr: stringOrNull(value.nameAr) ?? '',
     nameEn: stringOrNull(value.nameEn) ?? '',
     price: price ?? 0,
+    sizes,
     available: value.isAvailable !== false,
     imageUrl: resolveItemImageUrl(stringOrNull(value.imageKey), stringOrNull(value.imageUrl)),
     categoryId: stringOrNull(value.categoryId) ?? '',
