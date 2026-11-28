@@ -6,6 +6,7 @@ import App from './App'
 import { PERMISSIONS } from './authz'
 import { translations } from './i18n'
 import { staffLoginResponse, staffRefreshResponse } from './test/fixtures'
+import { manageCopy } from './manage/text'
 
 // The signed-out screens read the restaurant's public branding over the same
 // fetch. That request is covered in loginBranding.test.ts; these tests assert
@@ -437,6 +438,14 @@ describe('sidebar management shortcuts', () => {
     await signInWith([PERMISSIONS.offersView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
     expect(nav.querySelectorAll('button')).toHaveLength(1)
+  })
+
+  it('shows Coupons directly in the sidebar only with the offers manage permission', async () => {
+    mount()
+    await signInWith([PERMISSIONS.offersView, PERMISSIONS.offersManage])
+    const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
+    expect(nav.querySelectorAll('button')).toHaveLength(2)
+    expect(nav.textContent).toContain(manageCopy.ar.coupons.title)
   })
 
   it('shows no management section without any management permission', async () => {
