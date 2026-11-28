@@ -8,6 +8,7 @@ import {
   DotsIcon,
   BowlIcon,
   GearIcon,
+  ReceiptIcon,
   HomeIcon,
   StarIcon,
   UsersIcon,
@@ -38,6 +39,7 @@ export type QuickLink = { path: string; label: string; alsoActiveOn?: readonly s
 const QUICK_LINK_ICONS: Record<string, typeof HomeIcon> = {
   '/manage/menu-items': BowlIcon,
   '/manage/offers': StarIcon,
+  '/manage/coupons': ReceiptIcon,
   '/manage/staff': UsersIcon,
 }
 

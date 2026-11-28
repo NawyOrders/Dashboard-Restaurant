@@ -65,7 +65,7 @@ const PATH_BY_SECTION: Record<SectionKey, string> = {
 }
 
 // Management pages used day to day, shown directly in the sidebar.
-const QUICK_MANAGE_PATHS = ['/manage/menu-items', '/manage/offers', '/manage/staff']
+const QUICK_MANAGE_PATHS = ['/manage/menu-items', '/manage/offers', '/manage/coupons', '/manage/staff']
 
 function sectionFromPath(pathname: string): SectionKey {
   if (pathname.startsWith('/orders')) return 'orders'
