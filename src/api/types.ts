@@ -131,6 +131,14 @@ export type MenuItemBranchAvailability = {
   isAvailable: boolean
 }
 
+export type MenuItemSizeOption = {
+  id: string
+  nameAr: string
+  nameEn: string
+  price: number
+  isDefault: boolean
+}
+
 export type MenuItem = {
   id: string
   nameAr: string
@@ -140,6 +148,8 @@ export type MenuItem = {
   imageUrl: string | null
   categoryId: string
   branchAvailabilities?: MenuItemBranchAvailability[]
+  // Sized items have no single price: each size carries its own.
+  sizes?: MenuItemSizeOption[]
 }
 
 export type MenuCategory = {

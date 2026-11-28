@@ -184,6 +184,7 @@ export type ManageCopy = {
     imageRequired: string
     priceTooHigh: string
     uploadError: string
+    noPrice: string
     items: string
     addItem: string
     quantity: string
@@ -419,6 +420,7 @@ const ar: ManageCopy = {
     imageRequired: 'اختر صورة للعرض.',
     priceTooHigh: 'سعر العرض لازم يكون أقل من السعر الأصلي ({original} ج.م).',
     uploadError: 'تعذر رفع الصورة.',
+    noPrice: 'الصنف ده ملوش سعر. اختار صنف بسعر أو حجم محدد.',
     items: 'الأصناف',
     addItem: 'إضافة صنف',
     quantity: 'الكمية',
@@ -654,6 +656,7 @@ const en: ManageCopy = {
     imageRequired: 'Choose an image for the offer.',
     priceTooHigh: 'The offer price must be below the original price ({original} EGP).',
     uploadError: 'Could not upload the image.',
+    noPrice: 'This item has no price. Pick an item with a price or a specific size.',
     items: 'Items',
     addItem: 'Add item',
     quantity: 'Qty',

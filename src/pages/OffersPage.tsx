@@ -38,7 +38,7 @@ export function offerItemId(id: string): string {
   return `00000000-0000-7000-8000-${hex.padStart(12, '0').slice(-12)}`
 }
 
-type Row = { menuItemId: string; quantity: number }
+type Row = { menuItemId: string; itemSizeId?: string | null; quantity: number }
 type Draft = {
   kind: OfferKind
   titleAr: string
@@ -54,7 +54,26 @@ type Draft = {
   file: File | null
 }
 
-function emptyDraft(firstItem: string): Draft {
+// A sized item is picked one size at a time, so the picker lists a choice per
+// size and the choice value carries both ids.
+type Choice = { value: string; item: MenuItem; sizeId: string | null; label: { ar: string; en: string }; price: number }
+const choiceValue = (menuItemId: string, sizeId?: string | null) => (sizeId ? `${menuItemId}|${sizeId}` : menuItemId)
+function menuChoices(menuItems: MenuItem[]): Choice[] {
+  return menuItems.flatMap((item): Choice[] => {
+    if (item.sizes && item.sizes.length > 0) {
+      return item.sizes.map((size) => ({
+        value: choiceValue(item.id, size.id),
+        item,
+        sizeId: size.id,
+        label: { ar: `${item.nameAr} - ${size.nameAr}`, en: `${item.nameEn} - ${size.nameEn}` },
+        price: size.price,
+      }))
+    }
+    return [{ value: choiceValue(item.id), item, sizeId: null, label: { ar: item.nameAr, en: item.nameEn }, price: item.price }]
+  })
+}
+
+function emptyDraft(first: { id: string; sizeId: string | null }): Draft {
   const start = new Date()
   const end = new Date(start.getTime() + 7 * 86_400_000)
   return {
@@ -68,7 +87,7 @@ function emptyDraft(firstItem: string): Draft {
     endsAt: toLocalInput(end.toISOString()),
     isActive: true,
     notifyCustomers: false,
-    rows: [{ menuItemId: firstItem, quantity: 1 }],
+    rows: [{ menuItemId: first.id, itemSizeId: first.sizeId, quantity: 1 }],
     file: null,
   }
 }
@@ -85,7 +104,7 @@ function draftFromOffer(offer: PromotionalOffer): Draft {
     endsAt: toLocalInput(offer.endsAtUtc),
     isActive: offer.isActive,
     notifyCustomers: false,
-    rows: offer.items.map((item) => ({ menuItemId: item.menuItemId, quantity: item.quantity })),
+    rows: offer.items.map((item) => ({ menuItemId: item.menuItemId, itemSizeId: item.itemSizeId, quantity: item.quantity })),
     file: null,
   }
 }
@@ -252,14 +271,15 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
 }) {
   const c = manageCopy[lang]
   const o = c.offers
-  const [draft, setDraft] = useState<Draft>(() => (offer ? draftFromOffer(offer) : emptyDraft(menuItems[0]?.id ?? '')))
+  const choices = menuChoices(menuItems)
+  const [draft, setDraft] = useState<Draft>(() => (offer ? draftFromOffer(offer) : emptyDraft({ id: choices[0]?.item.id ?? '', sizeId: choices[0]?.sizeId ?? null })))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
   const patchRow = (index: number, next: Partial<Row>) =>
     patch({ rows: draft.rows.map((row, i) => (i === index ? { ...row, ...next } : row)) })
-  const itemLabel = (item: MenuItem) => (lang === 'ar' ? item.nameAr : item.nameEn)
+  const choiceLabel = (choice: Choice) => (lang === 'ar' ? choice.label.ar : choice.label.en)
 
   const submit = async () => {
     setError(null)
@@ -274,13 +294,17 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       setError(o.imageRequired)
       return
     }
-    const items = draft.rows.filter((row) => row.menuItemId).map((row) => ({ menuItemId: offerItemId(row.menuItemId), quantity: Number(row.quantity) }))
+    const items = draft.rows.filter((row) => row.menuItemId).map((row) => ({ menuItemId: offerItemId(row.menuItemId), ...(row.itemSizeId ? { itemSizeId: row.itemSizeId } : {}), quantity: Number(row.quantity) }))
     // The API refuses an offer price that is not below the items' original
     // price, so say that here instead of sending a request that will fail.
     const originalTotal = draft.rows.reduce((sum, row) => {
-      const item = menuItems.find((entry) => entry.id === row.menuItemId)
-      return sum + (item ? item.price * (Number(row.quantity) || 0) : 0)
+      const choice = choices.find((entry) => entry.value === choiceValue(row.menuItemId, row.itemSizeId))
+      return sum + (choice ? choice.price * (Number(row.quantity) || 0) : 0)
     }, 0)
+    if (!offer && originalTotal <= 0) {
+      setError(o.noPrice)
+      return
+    }
     if (originalTotal > 0 && price >= originalTotal) {
       setError(o.priceTooHigh.replace('{original}', String(Math.round(originalTotal))))
       return
@@ -298,9 +322,13 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       items,
     }
     setSaving(true)
+    // Tell an image upload failure apart from a failure saving the offer, so the
+    // message names the step that failed instead of one generic error.
+    let stage: 'upload' | 'save' = 'save'
     try {
       let imageKey: string | null = null
       if (draft.file) {
+        stage = 'upload'
         if (!(OFFER_IMAGE_TYPES as readonly string[]).includes(draft.file.type)) {
           setError(o.uploadError)
           return
@@ -314,6 +342,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
           }
         }
         imageKey = upload.objectKey
+        stage = 'save'
       }
       if (offer) {
         const input: UpdateOfferInput = { ...common, imageKey, imageSource: imageKey ? 'ManualUpload' : null }
@@ -324,7 +353,9 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       }
       onDone(c.saved)
     } catch (cause) {
-      setError(offerSaveMessage(cause, o, c.saveError, originalTotal))
+      if (stage === 'upload') setError(cause instanceof ApiError && cause.code === 'forbidden' ? c.noAccess : o.uploadError)
+      else if (cause instanceof ApiError && cause.code === 'forbidden') setError(c.noAccess)
+      else setError(offerSaveMessage(cause, o, c.saveError, originalTotal))
     } finally {
       setSaving(false)
     }
@@ -403,9 +434,17 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
             {draft.rows.map((row, index) => (
               <li key={index} className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                <select aria-label={o.items} value={row.menuItemId} onChange={(event) => patchRow(index, { menuItemId: event.target.value })} className={INPUT}>
-                  {menuItems.map((item) => <option key={item.id} value={item.id}>{itemLabel(item)}</option>)}
-                  {!menuItems.some((item) => item.id === row.menuItemId) && <option value={row.menuItemId}>{row.menuItemId}</option>}
+                <select
+                  aria-label={o.items}
+                  value={choiceValue(row.menuItemId, row.itemSizeId)}
+                  onChange={(event) => {
+                    const choice = choices.find((entry) => entry.value === event.target.value)
+                    patchRow(index, { menuItemId: choice?.item.id ?? event.target.value, itemSizeId: choice?.sizeId ?? null })
+                  }}
+                  className={INPUT}
+                >
+                  {choices.map((choice) => <option key={choice.value} value={choice.value}>{choiceLabel(choice)}{choice.price > 0 ? ` (${choice.price})` : ''}</option>)}
+                  {!choices.some((choice) => choice.value === choiceValue(row.menuItemId, row.itemSizeId)) && <option value={choiceValue(row.menuItemId, row.itemSizeId)}>{row.menuItemId}</option>}
                 </select>
                 </div>
                 <div className="w-24 shrink-0">
@@ -418,7 +457,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
             ))}
           </ul>
           {draft.kind === 'Combo' && (
-            <button type="button" onClick={() => patch({ rows: [...draft.rows, { menuItemId: menuItems[0]?.id ?? '', quantity: 1 }] })} className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-brand-300 px-3 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+            <button type="button" onClick={() => patch({ rows: [...draft.rows, { menuItemId: choices[0]?.item.id ?? '', itemSizeId: choices[0]?.sizeId ?? null, quantity: 1 }] })} className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-brand-300 px-3 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
               <PlusIcon className="h-3.5 w-3.5" />
               {o.addItem}
             </button>
@@ -460,5 +499,12 @@ function offerSaveMessage(
     return originalTotal > 0 ? o.priceTooHigh.replace('{original}', String(Math.round(originalTotal))) : o.invalid
   }
   if (fields.some((key) => /title|description/i.test(key))) return o.invalid
+  // Unknown failure: show what the server said so the cause can be read off the
+  // screen instead of guessed (a field message, else the error code).
+  if (cause instanceof ApiError) {
+    const [key] = fields
+    const detail = key ? `${key}: ${cause.fieldErrors[key]}` : cause.code
+    return `${fallback} (${detail.slice(0, 160)})`
+  }
   return fallback
 }
