@@ -8,7 +8,7 @@ import { can, PERMISSIONS } from '../authz'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
-import { PlusIcon, SpinnerIcon } from '../icons'
+import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
@@ -31,7 +31,9 @@ export default function StaffPage({ t, lang, api, permissions, onToast }: StaffP
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [inviting, setInviting] = useState(false)
+  const [editingBranches, setEditingBranches] = useState<StaffUser | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [confirmDeactivateId, setConfirmDeactivateId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export default function StaffPage({ t, lang, api, permissions, onToast }: StaffP
     } finally {
       setBusyId(null)
       setConfirmId(null)
+      setConfirmDeactivateId(null)
     }
   }
 
@@ -116,11 +119,41 @@ export default function StaffPage({ t, lang, api, permissions, onToast }: StaffP
                       ))}
                     </select>
                   </Field>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-stone-600">{s.branches}:</span>
+                    {user.branchIds.length === 0 && <span className="text-xs text-stone-400">—</span>}
+                    {user.branchIds.map((id) => {
+                      const branch = data.branches.find((item) => item.id === id)
+                      const name = branch ? (lang === 'ar' ? branch.nameAr || branch.nameEn : branch.nameEn || branch.nameAr) : id
+                      return <Pill key={id} tone="muted">{name}</Pill>
+                    })}
+                    {canManage && !isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingBranches(user)}
+                        aria-label={s.editBranches}
+                        title={s.editBranches}
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-line text-stone-500 transition-colors hover:bg-cream-50 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                      >
+                        <EditIcon className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                   {canManage && !isOwner && (
                     <div className="flex flex-wrap gap-2">
                       {user.status === 'PendingInvitation' && (
                         <button type="button" disabled={busyId === user.id} onClick={() => void run(user.id, () => api.resendStaffInvitation(user.id), s.resent, false)} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
                           {s.resend}
+                        </button>
+                      )}
+                      {user.status === 'Active' && (
+                        <button
+                          type="button"
+                          disabled={busyId === user.id}
+                          onClick={() => (confirmDeactivateId === user.id ? void run(user.id, () => api.deactivateStaff(user.id), s.deactivated) : setConfirmDeactivateId(user.id))}
+                          className={`${BTN_GHOST} min-h-10 px-3 text-xs text-brand-700`}
+                        >
+                          {confirmDeactivateId === user.id ? s.confirmDeactivate : s.deactivate}
                         </button>
                       )}
                       <button
@@ -154,7 +187,90 @@ export default function StaffPage({ t, lang, api, permissions, onToast }: StaffP
           }}
         />
       )}
+      {editingBranches && (
+        <BranchForm
+          t={t}
+          lang={lang}
+          api={api}
+          user={editingBranches}
+          branches={data.branches}
+          onClose={() => setEditingBranches(null)}
+          onDone={(message) => {
+            setEditingBranches(null)
+            onToast(message)
+            reload()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function BranchForm({ t, lang, api, user, branches, onClose, onDone }: {
+  t: T
+  lang: Lang
+  api: Api
+  user: StaffUser
+  branches: BranchDetails[]
+  onClose: () => void
+  onDone: (message: string) => void
+}) {
+  const c = manageCopy[lang]
+  const s = c.staff
+  const [branchIds, setBranchIds] = useState<string[]>(user.branchIds)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const toggle = (id: string) => setBranchIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
+
+  const submit = async () => {
+    if (branchIds.length === 0) {
+      setError(s.atLeastOneBranch)
+      return
+    }
+    setSaving(true)
+    try {
+      await api.updateStaffBranches(user.id, branchIds)
+      onDone(s.branchesUpdated)
+    } catch {
+      setError(c.saveError)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={s.editBranches}
+      subtitle={user.fullName}
+      closeLabel={t.actions.close}
+      size="md"
+      footer={
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={BTN_GHOST}>{c.cancel}</button>
+          <button type="button" disabled={saving || branchIds.length === 0} onClick={() => void submit()} className={BTN_PRIMARY}>
+            {saving && <SpinnerIcon className="h-4 w-4" />}
+            {c.save}
+          </button>
+        </div>
+      }
+    >
+      <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-bold text-stone-600">{s.branches}</legend>
+          <div className="flex flex-wrap gap-3">
+            {branches.map((branch) => (
+              <label key={branch.id} className="flex items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" checked={branchIds.includes(branch.id)} onChange={() => toggle(branch.id)} />
+                {lang === 'ar' ? branch.nameAr || branch.nameEn : branch.nameEn || branch.nameAr}
+              </label>
+            ))}
+          </div>
+          {branchIds.length === 0 && <p className="mt-2 text-[11px] font-semibold text-stone-500">{s.atLeastOneBranch}</p>}
+        </fieldset>
+      </form>
+    </Modal>
   )
 }
 

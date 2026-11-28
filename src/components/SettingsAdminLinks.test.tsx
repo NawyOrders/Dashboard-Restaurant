@@ -11,7 +11,7 @@ function renderLinks(permissions: string[]) {
 
 describe('settings admin links', () => {
   it('shows Branches, Payments and Roles for a user with all three permissions', () => {
-    renderLinks([PERMISSIONS.branchesView, PERMISSIONS.restaurantSettingsView, PERMISSIONS.staffManage])
+    renderLinks([PERMISSIONS.branchesView, PERMISSIONS.restaurantSettingsView, PERMISSIONS.rolesManage])
     expect(screen.getAllByRole('button')).toHaveLength(3)
   })
 
@@ -26,7 +26,7 @@ describe('settings admin links', () => {
   })
 
   it('navigates to the chosen page', () => {
-    const { onNavigate } = renderLinks([PERMISSIONS.staffManage])
+    const { onNavigate } = renderLinks([PERMISSIONS.rolesManage])
     fireEvent.click(screen.getByRole('button'))
     expect(onNavigate).toHaveBeenCalledWith('/manage/roles')
   })

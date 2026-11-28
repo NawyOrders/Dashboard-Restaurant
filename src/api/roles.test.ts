@@ -25,11 +25,53 @@ const role = {
 beforeEach(() => fetchMock.mockReset())
 
 describe('roles HTTP adapter', () => {
-  it('lists the permission catalog', async () => {
-    respond([{ key: 'orders.view', module: 'orders', description: 'View orders' }])
+  it('lists the bilingual permission catalog with dependencies', async () => {
+    const permission = {
+      key: 'payments.view',
+      module: 'payments',
+      description: 'View payment details',
+      nameEn: 'View Payments',
+      nameAr: 'عرض المدفوعات',
+      descriptionEn: 'View payment details',
+      descriptionAr: 'عرض تفاصيل الدفع',
+      groupNameEn: 'Payments',
+      groupNameAr: 'المدفوعات',
+      dependsOn: ['orders.view'],
+    }
+    respond([permission])
     const result = await http().listPermissions()
     expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.test/api/v1/admin/permissions')
-    expect(result).toEqual([{ key: 'orders.view', module: 'orders', description: 'View orders' }])
+    expect(result).toEqual([permission])
+  })
+
+  it('defaults missing bilingual fields and dependencies', async () => {
+    respond([{ key: 'orders.view', module: 'orders', description: 'View orders' }])
+    const [permission] = await http().listPermissions()
+    expect(permission).toMatchObject({
+      key: 'orders.view',
+      nameEn: 'orders.view',
+      nameAr: '',
+      descriptionEn: 'View orders',
+      groupNameEn: '',
+      dependsOn: [],
+    })
+  })
+
+  it('lists role templates', async () => {
+    const template = {
+      key: 'kitchen-staff',
+      nameEn: 'Kitchen Display Staff',
+      nameAr: 'موظف مطبخ',
+      descriptionEn: 'View incoming orders',
+      descriptionAr: 'عرض الطلبات الواردة',
+      permissionKeys: ['orders.view', 'orders.receive'],
+    }
+    respond([template])
+    const result = await http().listRoleTemplates()
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.test/api/v1/admin/roles/templates')
+    expect(result).toEqual([template])
+    respond({ items: [] })
+    await expect(http().listRoleTemplates()).rejects.toMatchObject({ code: 'invalidResponse' })
   })
 
   it('lists roles as a plain array and rejects other shapes', async () => {
@@ -132,7 +174,28 @@ describe('roles mock', () => {
     await expect(api.getRole(created.id)).rejects.toMatchObject({ code: 'notFound' })
   })
 
-  it('lists all 24 permissions', async () => {
-    expect(await createMockApi({ latencyMs: 0 }).listPermissions()).toHaveLength(24)
+  it('lists the 14 assignable permissions with bilingual labels and dependencies', async () => {
+    const catalog = await createMockApi({ latencyMs: 0 }).listPermissions()
+    expect(catalog).toHaveLength(14)
+    const payments = catalog.find((item) => item.key === 'payments.view')
+    expect(payments).toMatchObject({ nameEn: 'View Payments', nameAr: 'عرض المدفوعات', dependsOn: ['orders.view'] })
+  })
+
+  it('lists role templates whose permissions come from the catalog', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    const [catalog, templates] = await Promise.all([api.listPermissions(), api.listRoleTemplates()])
+    const known = new Set(catalog.map((item) => item.key))
+    expect(templates.map((template) => template.key)).toEqual([
+      'branch-manager',
+      'order-staff',
+      'kitchen-staff',
+      'branch-analyst',
+    ])
+    for (const template of templates) {
+      expect(template.nameEn).not.toBe('')
+      expect(template.nameAr).not.toBe('')
+      expect(template.permissionKeys.length).toBeGreaterThan(0)
+      expect(template.permissionKeys.every((key) => known.has(key))).toBe(true)
+    }
   })
 })

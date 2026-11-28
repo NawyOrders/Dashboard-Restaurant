@@ -13,7 +13,7 @@ import type {
   ReorderCategoriesInput,
   UpdateCategoryInput,
 } from './categories'
-import type { CreateRoleInput, PermissionInfo, RoleSummary, UpdateRoleInput } from './roles'
+import type { CreateRoleInput, PermissionInfo, RoleSummary, RoleTemplate, UpdateRoleInput } from './roles'
 import type { InviteStaffInput, ListStaffQuery, StaffUser } from './staff'
 import type {
   BranchDetails,
@@ -98,6 +98,7 @@ export interface Api {
   reorderCategories(input: ReorderCategoriesInput, signal?: AbortSignal): Promise<void>
   deleteCategory(id: string, signal?: AbortSignal): Promise<void>
   listPermissions(signal?: AbortSignal): Promise<PermissionInfo[]>
+  listRoleTemplates(signal?: AbortSignal): Promise<RoleTemplate[]>
   listRoles(signal?: AbortSignal): Promise<RoleSummary[]>
   getRole(id: string, signal?: AbortSignal): Promise<RoleSummary>
   createRole(input: CreateRoleInput, signal?: AbortSignal): Promise<RoleSummary>
@@ -108,6 +109,8 @@ export interface Api {
   inviteStaff(input: InviteStaffInput, signal?: AbortSignal): Promise<StaffUser>
   resendStaffInvitation(id: string, signal?: AbortSignal): Promise<void>
   changeStaffRole(id: string, roleId: string, signal?: AbortSignal): Promise<void>
+  updateStaffBranches(id: string, branchIds: string[], signal?: AbortSignal): Promise<void>
+  deactivateStaff(id: string, signal?: AbortSignal): Promise<void>
   deleteStaff(id: string, signal?: AbortSignal): Promise<void>
   getDeliverySettings(signal?: AbortSignal): Promise<DeliverySettings>
   updateDeliverySettings(input: DeliverySettings, signal?: AbortSignal): Promise<DeliverySettings>

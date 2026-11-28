@@ -38,6 +38,8 @@ export type InviteStaffInput = {
   branchIds: string[]
 }
 
+export type UpdateStaffBranchesInput = { branchIds: string[] }
+
 const PHONE = /^\+?[0-9\s\-()]{7,20}$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -87,6 +89,14 @@ export function validateInviteStaff(input: InviteStaffInput): void {
   }
   if (!isUuid(input.roleId)) throw new ApiError('validation')
   if (input.branchIds.length < 1 || !input.branchIds.every(isUuid) || new Set(input.branchIds).size !== input.branchIds.length) {
+    throw new ApiError('validation')
+  }
+}
+
+// PUT /api/v1/staff/{id}/branches requires at least one branch and no duplicates.
+export function validateStaffBranches(input: UpdateStaffBranchesInput): void {
+  if (!Array.isArray(input.branchIds) || input.branchIds.length < 1) throw new ApiError('validation')
+  if (!input.branchIds.every(isUuid) || new Set(input.branchIds).size !== input.branchIds.length) {
     throw new ApiError('validation')
   }
 }

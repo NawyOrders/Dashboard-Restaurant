@@ -52,11 +52,13 @@ import {
   type CreateRoleInput,
   type PermissionInfo,
   type RoleSummary,
+  type RoleTemplate,
   type UpdateRoleInput,
 } from './roles'
 import { PERMISSIONS } from '../authz'
 import {
   validateInviteStaff,
+  validateStaffBranches,
   validateStaffListQuery,
   type InviteStaffInput,
   type ListStaffQuery,
@@ -103,6 +105,74 @@ const MOCK_ROLE_IDS = {
   owner: '00000000-0000-7000-8000-0000000000c1',
   orderStaff: '00000000-0000-7000-8000-0000000000c2',
 }
+
+// The server's assignable catalog: owner-only permissions are filtered out of
+// GET /api/v1/admin/permissions, so the mock mirrors the 14 remaining keys.
+const MOCK_PERMISSIONS: PermissionInfo[] = [
+  { key: PERMISSIONS.ordersView, module: 'orders', description: 'View live orders, order history, and customer details', nameEn: 'View Orders', nameAr: 'عرض الطلبات', descriptionEn: 'View live orders, order history, and customer details', descriptionAr: 'عرض الطلبات الحالية وسجل الطلبات وتفاصيل العملاء', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [] },
+  { key: PERMISSIONS.ordersReceive, module: 'orders', description: 'Receive incoming orders and listen to live order alerts', nameEn: 'Receive Live Orders', nameAr: 'استقبال الطلبات المباشرة', descriptionEn: 'Receive incoming orders and listen to live order alerts', descriptionAr: 'استقبال الطلبات الجديدة وتنبيهاتها الفورية', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView] },
+  { key: PERMISSIONS.ordersAccept, module: 'orders', description: 'Accept new customer orders', nameEn: 'Accept Orders', nameAr: 'قبول الطلبات', descriptionEn: 'Accept new customer orders', descriptionAr: 'قبول طلبات العملاء الجديدة', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView] },
+  { key: PERMISSIONS.ordersReject, module: 'orders', description: 'Reject customer orders with reason codes', nameEn: 'Reject Orders', nameAr: 'رفض الطلبات', descriptionEn: 'Reject customer orders with reason codes', descriptionAr: 'رفض طلبات العملاء مع تحديد السبب', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView] },
+  { key: PERMISSIONS.ordersStatusUpdate, module: 'orders', description: 'Update preparation and fulfillment statuses', nameEn: 'Update Order Status', nameAr: 'تحديث حالة الطلب', descriptionEn: 'Update preparation and fulfillment statuses', descriptionAr: 'تحديث مراحل تحضير وتجهيز وتسليم الطلب', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView] },
+  { key: PERMISSIONS.ordersCancel, module: 'orders', description: 'Cancel in-progress or accepted orders', nameEn: 'Cancel Orders', nameAr: 'إلغاء الطلبات', descriptionEn: 'Cancel in-progress or accepted orders', descriptionAr: 'إلغاء الطلبات المقبولة أو قيد التحضير', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView, PERMISSIONS.ordersStatusUpdate] },
+  { key: PERMISSIONS.paymentsView, module: 'payments', description: 'View payment details and uploaded proof receipts', nameEn: 'View Payments', nameAr: 'عرض المدفوعات', descriptionEn: 'View payment details and uploaded proof receipts', descriptionAr: 'عرض تفاصيل الدفع وإيصالات التحويل المرفوعة', groupNameEn: 'Payments', groupNameAr: 'المدفوعات', dependsOn: [PERMISSIONS.ordersView] },
+  { key: PERMISSIONS.paymentsProofConfirm, module: 'payments', description: 'Confirm and approve customer payment proofs', nameEn: 'Confirm Payment Proofs', nameAr: 'تأكيد إيصالات الدفع', descriptionEn: 'Confirm and approve customer payment proofs', descriptionAr: 'مراجعة وتأكيد إيصالات الدفع من العملاء', groupNameEn: 'Payments', groupNameAr: 'المدفوعات', dependsOn: [PERMISSIONS.paymentsView] },
+  { key: PERMISSIONS.paymentsProofReject, module: 'payments', description: 'Reject customer payment proofs', nameEn: 'Reject Payment Proofs', nameAr: 'رفض إيصالات الدفع', descriptionEn: 'Reject customer payment proofs', descriptionAr: 'رفض إيصالات الدفع غير المطابقة', groupNameEn: 'Payments', groupNameAr: 'المدفوعات', dependsOn: [PERMISSIONS.paymentsView] },
+  { key: PERMISSIONS.branchesView, module: 'branches', description: 'View assigned restaurant branches and location details', nameEn: 'View Branches', nameAr: 'عرض الفروع', descriptionEn: 'View assigned restaurant branches and location details', descriptionAr: 'عرض تفاصيل ومواقع الفروع المخصصة', groupNameEn: 'Branches', groupNameAr: 'الفروع', dependsOn: [] },
+  { key: PERMISSIONS.branchesManage, module: 'branches', description: 'Edit and configure assigned restaurant branches and working hours', nameEn: 'Manage Branches', nameAr: 'إدارة الفروع', descriptionEn: 'Edit and configure assigned restaurant branches and working hours', descriptionAr: 'تعديل وإعداد الفروع المخصصة وساعات العمل', groupNameEn: 'Branches', groupNameAr: 'الفروع', dependsOn: [PERMISSIONS.branchesView] },
+  { key: PERMISSIONS.reportsFinancialView, module: 'reports', description: 'View revenue, financial BI, and sales performance', nameEn: 'View Financial Reports', nameAr: 'عرض التقارير المالية', descriptionEn: 'View revenue, financial BI, and sales performance', descriptionAr: 'عرض الإيرادات والأداء المالي والمبيعات', groupNameEn: 'Reports', groupNameAr: 'التقارير', dependsOn: [] },
+  { key: PERMISSIONS.reportsBranchView, module: 'reports', description: 'View branch-level performance and metrics', nameEn: 'View Branch Reports', nameAr: 'عرض تقارير الفروع', descriptionEn: 'View branch-level performance and metrics', descriptionAr: 'عرض أداء ومؤشرات كل فرع', groupNameEn: 'Reports', groupNameAr: 'التقارير', dependsOn: [] },
+  { key: PERMISSIONS.reportsOperationalView, module: 'reports', description: 'View operational order times, throughput, and activity', nameEn: 'View Operational Reports', nameAr: 'عرض التقارير التشغيلية', descriptionEn: 'View operational order times, throughput, and activity', descriptionAr: 'عرض سرعة تجهيز الطلبات ومعدلات التشغيل', groupNameEn: 'Reports', groupNameAr: 'التقارير', dependsOn: [] },
+]
+
+const MOCK_ROLE_TEMPLATES: RoleTemplate[] = [
+  {
+    key: 'branch-manager',
+    nameEn: 'Branch Manager',
+    nameAr: 'مدير فرع',
+    descriptionEn: 'Full operational control over orders, payments, branches, and reports for assigned branches',
+    descriptionAr: 'إدارة كاملة للطلبات والمدفوعات والفروع والتقارير داخل الفروع المخصصة',
+    permissionKeys: [
+      PERMISSIONS.branchesView, PERMISSIONS.branchesManage,
+      PERMISSIONS.ordersView, PERMISSIONS.ordersReceive, PERMISSIONS.ordersAccept,
+      PERMISSIONS.ordersReject, PERMISSIONS.ordersStatusUpdate, PERMISSIONS.ordersCancel,
+      PERMISSIONS.paymentsView, PERMISSIONS.paymentsProofConfirm, PERMISSIONS.paymentsProofReject,
+      PERMISSIONS.reportsBranchView, PERMISSIONS.reportsOperationalView,
+    ],
+  },
+  {
+    key: 'order-staff',
+    nameEn: 'Order Staff / Cashier',
+    nameAr: 'موظف طلبات / كاشير',
+    descriptionEn: 'Receive, accept, reject, and update orders and verify payment proofs',
+    descriptionAr: 'استقبال الطلبات وقبولها ورفضها وتحديث حالتها ومراجعة إيصالات الدفع',
+    permissionKeys: [
+      PERMISSIONS.branchesView, PERMISSIONS.ordersView, PERMISSIONS.ordersReceive,
+      PERMISSIONS.ordersAccept, PERMISSIONS.ordersReject, PERMISSIONS.ordersStatusUpdate,
+      PERMISSIONS.paymentsView, PERMISSIONS.paymentsProofConfirm, PERMISSIONS.paymentsProofReject,
+      PERMISSIONS.reportsOperationalView,
+    ],
+  },
+  {
+    key: 'kitchen-staff',
+    nameEn: 'Kitchen Display Staff',
+    nameAr: 'موظف مطبخ',
+    descriptionEn: 'View incoming orders and update preparation statuses',
+    descriptionAr: 'عرض الطلبات الواردة وتحديث مراحل التجهيز والتحضير',
+    permissionKeys: [PERMISSIONS.ordersView, PERMISSIONS.ordersReceive, PERMISSIONS.ordersStatusUpdate],
+  },
+  {
+    key: 'branch-analyst',
+    nameEn: 'Branch Analyst',
+    nameAr: 'محلل تقارير',
+    descriptionEn: 'Read-only access to orders, payments, and branch/financial reports',
+    descriptionAr: 'صلاحية عرض فقط للطلبات والمدفوعات وتقارير الفروع والمبيعات',
+    permissionKeys: [
+      PERMISSIONS.branchesView, PERMISSIONS.ordersView, PERMISSIONS.paymentsView,
+      PERMISSIONS.reportsOperationalView, PERMISSIONS.reportsBranchView, PERMISSIONS.reportsFinancialView,
+    ],
+  },
+]
 
 const MOCK_PAYMENT_METHODS: RestaurantPaymentMethodConfig[] = [
   { paymentMethod: 'Cash', nameAr: 'الدفع عند الاستلام', nameEn: 'Cash on Delivery', accountIdentifier: null, isEnabled: true, requiresVerificationProof: false, instructionsAr: 'يرجى تجهيز المبلغ نقداً', instructionsEn: 'Please prepare exact cash upon delivery' },
@@ -423,6 +493,20 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       activationTokenExpiresAtUtc: null,
       lastLoginAt: null,
     },
+    {
+      id: '00000000-0000-7000-8000-0000000000a2',
+      fullName: 'Nour Hassan',
+      email: 'nour@mock.local',
+      phone: '+201000000002',
+      roleId: MOCK_ROLE_IDS.orderStaff,
+      role: 'OrderStaff',
+      branchIds: ['00000000-0000-7000-8000-0000000000b1'],
+      isActive: true,
+      status: 'Active',
+      mustSetInitialPassword: false,
+      activationTokenExpiresAtUtc: null,
+      lastLoginAt: null,
+    },
   ]
   let roles: RoleSummary[] = [
     {
@@ -442,7 +526,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       kind: 'Seeded',
       isProtected: false,
       canBeDeleted: false,
-      staffCount: 0,
+      staffCount: 1,
       permissionKeys: [PERMISSIONS.ordersView, PERMISSIONS.ordersAccept, PERMISSIONS.ordersReject],
     },
   ]
@@ -1127,7 +1211,12 @@ export function createMockApi(options: MockApiOptions = {}): Api {
 
     async listPermissions(signal?: AbortSignal): Promise<PermissionInfo[]> {
       await guard(signal)
-      return Object.values(PERMISSIONS).map((key) => ({ key, module: key.split('.')[0], description: key }))
+      return structuredClone(MOCK_PERMISSIONS)
+    },
+
+    async listRoleTemplates(signal?: AbortSignal): Promise<RoleTemplate[]> {
+      await guard(signal)
+      return structuredClone(MOCK_ROLE_TEMPLATES)
     },
 
     async listRoles(signal?: AbortSignal): Promise<RoleSummary[]> {
@@ -1267,6 +1356,30 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       if (!user) throw new ApiError('notFound')
       if (roleId === MOCK_ROLE_IDS.owner) throw new ApiError('conflict')
       user.roleId = roleId
+    },
+
+    async updateStaffBranches(id: string, branchIds: string[], signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      validateStaffBranches({ branchIds })
+      const user = staff.find((item) => item.id === id)
+      if (!user) throw new ApiError('notFound')
+      if (user.role === 'Owner') throw new ApiError('conflict')
+      if (!branchIds.every((branchId) => branches.some((branch) => branch.id === branchId))) {
+        throw new ApiError('notFound')
+      }
+      user.branchIds = [...branchIds]
+    },
+
+    async deactivateStaff(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      const user = staff.find((item) => item.id === id)
+      if (!user) throw new ApiError('notFound')
+      if (user.role === 'Owner') throw new ApiError('conflict')
+      if (user.status !== 'Active') throw new ApiError('conflict')
+      user.isActive = false
+      user.status = 'Inactive'
     },
 
     async deleteStaff(id: string, signal?: AbortSignal): Promise<void> {

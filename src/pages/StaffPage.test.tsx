@@ -57,12 +57,45 @@ describe('staff screen', () => {
     })
     const resend = vi.spyOn(api, 'resendStaffInvitation')
     const remove = vi.spyOn(api, 'deleteStaff')
-    await user.click(await screen.findByRole('button', { name: s.resend }))
+    const card = (await screen.findByText('Omar Z')).closest('li')!
+    await user.click(within(card).getByRole('button', { name: s.resend }))
     await waitFor(() => expect(resend).toHaveBeenCalledTimes(1))
-    await user.click(screen.getByRole('button', { name: manageCopy.en.delete }))
+    await user.click(within(card).getByRole('button', { name: manageCopy.en.delete }))
     expect(remove).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: manageCopy.en.confirmDelete }))
+    await user.click(within(card).getByRole('button', { name: manageCopy.en.confirmDelete }))
     await waitFor(() => expect(remove).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByText('Omar Z')).toBeNull())
+  })
+
+  it('edits branches and keeps at least one selected', async () => {
+    const { api, user, onToast } = await setup()
+    const update = vi.spyOn(api, 'updateStaffBranches')
+    const card = (await screen.findByText('Nour Hassan')).closest('li')!
+    await user.click(within(card).getByRole('button', { name: s.editBranches }))
+    const dialog = await screen.findByRole('dialog')
+    const branch = within(dialog).getByRole('checkbox', { name: /Main Branch/ })
+    expect(branch).toBeChecked()
+    await user.click(branch)
+    expect(within(dialog).getByText(s.atLeastOneBranch)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: manageCopy.en.save })).toBeDisabled()
+    await user.click(branch)
+    await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][1]).toHaveLength(1)
+    expect(onToast).toHaveBeenCalledWith(s.branchesUpdated)
+  })
+
+  it('deactivates active staff with a confirm step and never the owner', async () => {
+    const { api, user, onToast } = await setup()
+    const deactivate = vi.spyOn(api, 'deactivateStaff')
+    const ownerCard = (await screen.findByText('Demo Owner')).closest('li')!
+    expect(within(ownerCard).queryByRole('button', { name: s.deactivate })).toBeNull()
+
+    const card = (await screen.findByText('Nour Hassan')).closest('li')!
+    await user.click(within(card).getByRole('button', { name: s.deactivate }))
+    expect(deactivate).not.toHaveBeenCalled()
+    await user.click(within(card).getByRole('button', { name: s.confirmDeactivate }))
+    await waitFor(() => expect(deactivate).toHaveBeenCalledTimes(1))
+    expect(onToast).toHaveBeenCalledWith(s.deactivated)
   })
 })

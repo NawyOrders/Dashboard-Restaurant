@@ -45,7 +45,7 @@ export const MANAGE_MODULES: ManageModule[] = [
     path: '/manage/roles',
     title: (lang) => manageCopy[lang].roles.title,
     subtitle: (lang) => manageCopy[lang].roles.subtitle,
-    permissions: [PERMISSIONS.staffManage],
+    permissions: [PERMISSIONS.rolesView, PERMISSIONS.rolesManage],
   },
   {
     path: '/manage/categories',

@@ -86,6 +86,12 @@ export type ManageCopy = {
     changeRole: string
     invalid: string
     owner: string
+    deactivate: string
+    confirmDeactivate: string
+    deactivated: string
+    editBranches: string
+    branchesUpdated: string
+    atLeastOneBranch: string
   }
   categories: {
     title: string
@@ -163,6 +169,11 @@ export type ManageCopy = {
     permissions: string
     invalid: string
     protectedNote: string
+    templates: string
+    templatesBlank: string
+    selectAll: string
+    dependsOn: string
+    permissionsRequired: string
   }
   offers: {
     title: string
@@ -322,6 +333,12 @@ const ar: ManageCopy = {
     changeRole: 'تغيير الدور',
     invalid: 'تحقق من الحقول: الاسم والبريد صحيحان واختر الدور وفرعاً واحداً على الأقل.',
     owner: 'المالك',
+    deactivate: 'تعطيل الحساب',
+    confirmDeactivate: 'تأكيد التعطيل',
+    deactivated: 'تم تعطيل حساب الموظف',
+    editBranches: 'تعديل الفروع',
+    branchesUpdated: 'تم تحديث الفروع',
+    atLeastOneBranch: 'اختر فرعاً واحداً على الأقل',
   },
   categories: {
     title: 'أقسام القائمة',
@@ -399,6 +416,11 @@ const ar: ManageCopy = {
     permissions: 'الصلاحيات',
     invalid: 'اسم الدور مطلوب (حتى 100 حرف) والوصف حتى 500 حرف.',
     protectedNote: 'هذا دور محمي ولا يمكن تعديله.',
+    templates: 'ابدأ من قالب',
+    templatesBlank: 'ابدأ من الصفر',
+    selectAll: 'تحديد الكل',
+    dependsOn: 'يتطلب',
+    permissionsRequired: 'اختر صلاحية واحدة على الأقل.',
   },
   offers: {
     title: 'العروض',
@@ -558,6 +580,12 @@ const en: ManageCopy = {
     changeRole: 'Change role',
     invalid: 'Check the fields: valid name and email, pick a role and at least one branch.',
     owner: 'Owner',
+    deactivate: 'Deactivate',
+    confirmDeactivate: 'Confirm deactivate',
+    deactivated: 'Staff member deactivated',
+    editBranches: 'Edit branches',
+    branchesUpdated: 'Branches updated',
+    atLeastOneBranch: 'Select at least one branch',
   },
   categories: {
     title: 'Menu categories',
@@ -635,6 +663,11 @@ const en: ManageCopy = {
     permissions: 'Permissions',
     invalid: 'Role name is required (up to 100 characters) and the description up to 500.',
     protectedNote: 'This is a protected role and cannot be changed.',
+    templates: 'Start from a template',
+    templatesBlank: 'Start blank',
+    selectAll: 'Select all',
+    dependsOn: 'Requires',
+    permissionsRequired: 'Select at least one permission.',
   },
   offers: {
     title: 'Offers',

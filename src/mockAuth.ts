@@ -15,7 +15,7 @@ export const MOCK_API_ORIGIN = 'mock://local'
 // Development-only identities. They are never sent to the tenant API and are
 // not a substitute for server-issued roles or backend authorization.
 // Permission sets mirror the RBAC matrix in the API reference (section 5):
-// Owner receives all 24 permissions; Manager and Staff use the BranchManager
+// Owner receives every permission; Manager and Staff use the BranchManager
 // and OrderStaff defaults.
 const MOCK_ACCOUNTS: Record<MockRole, MockAccount> = {
   Owner: {

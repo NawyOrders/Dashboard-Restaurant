@@ -127,6 +127,30 @@ describe('staff HTTP adapter', () => {
     await expect(http().changeStaffRole(STAFF, 'bad')).rejects.toMatchObject({ code: 'validation' })
   })
 
+  it('updates branches with PUT { branchIds }', async () => {
+    respond(null)
+    await http().updateStaffBranches(STAFF, [BRANCH])
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe(`https://api.test/api/v1/staff/${STAFF}/branches`)
+    expect(init).toMatchObject({ method: 'PUT' })
+    expect(JSON.parse(init?.body as string)).toEqual({ branchIds: [BRANCH] })
+    await expect(http().updateStaffBranches(STAFF, [])).rejects.toMatchObject({ code: 'validation' })
+    await expect(http().updateStaffBranches('nope', [BRANCH])).rejects.toMatchObject({ code: 'validation' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('deactivates with POST and maps the owner/self 409', async () => {
+    respond(null)
+    await http().deactivateStaff(STAFF)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe(`https://api.test/api/v1/staff/${STAFF}/deactivate`)
+    expect(init).toMatchObject({ method: 'POST' })
+    expect(init?.body).toBeUndefined()
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 409 }))
+    await expect(http().deactivateStaff(STAFF)).rejects.toMatchObject({ code: 'conflict' })
+    await expect(http().deactivateStaff('nope')).rejects.toMatchObject({ code: 'validation' })
+  })
+
   it('deletes with DELETE and maps the owner/self 409', async () => {
     respond(null)
     await http().deleteStaff(STAFF)
@@ -158,5 +182,20 @@ describe('staff mock', () => {
     const [owner] = (await api.listStaff()).items
     await expect(api.deleteStaff(owner.id)).rejects.toMatchObject({ code: 'conflict' })
     await expect(api.inviteStaff({ ...invite, roleId: owner.roleId! })).rejects.toMatchObject({ code: 'conflict' })
+  })
+
+  it('updates branches and deactivates active staff', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    const [owner, member] = (await api.listStaff()).items
+    const branchIds = [member.branchIds[0]]
+    await api.updateStaffBranches(member.id, branchIds)
+    expect((await api.listStaff()).items.find((user) => user.id === member.id)?.branchIds).toEqual(branchIds)
+    await expect(api.updateStaffBranches(member.id, [])).rejects.toMatchObject({ code: 'validation' })
+    await expect(api.updateStaffBranches(owner.id, branchIds)).rejects.toMatchObject({ code: 'conflict' })
+
+    await api.deactivateStaff(member.id)
+    expect((await api.listStaff()).items.find((user) => user.id === member.id)?.status).toBe('Inactive')
+    await expect(api.deactivateStaff(member.id)).rejects.toMatchObject({ code: 'conflict' })
+    await expect(api.deactivateStaff(owner.id)).rejects.toMatchObject({ code: 'conflict' })
   })
 })

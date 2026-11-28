@@ -45,6 +45,7 @@ import {
 import {
   parsePermission,
   parseRole,
+  parseTemplate,
   validateCreateRole,
   validatePermissionKeys,
   validateUpdateRole,
@@ -54,6 +55,7 @@ import {
 import {
   parseStaffUser,
   validateInviteStaff,
+  validateStaffBranches,
   validateStaffListQuery,
   type InviteStaffInput,
   type ListStaffQuery,
@@ -738,6 +740,11 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return readEnvelopeList(response.body).map(parsePermission)
     },
 
+    async listRoleTemplates(signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/roles/templates', { signal })
+      return readEnvelopeList(response.body).map(parseTemplate)
+    },
+
     async listRoles(signal?: AbortSignal) {
       const response = await request('/api/v1/admin/roles', { signal })
       return readEnvelopeList(response.body).map(parseRole)
@@ -802,6 +809,16 @@ export function createHttpApi(options: HttpApiOptions): Api {
       requireId(id)
       requireId(roleId)
       await request(`/api/v1/staff/${id}/role`, { method: 'PUT', body: { roleId }, signal })
+    },
+
+    async updateStaffBranches(id: string, branchIds: string[], signal?: AbortSignal) {
+      requireId(id)
+      validateStaffBranches({ branchIds })
+      await request(`/api/v1/staff/${id}/branches`, { method: 'PUT', body: { branchIds }, signal })
+    },
+
+    async deactivateStaff(id: string, signal?: AbortSignal) {
+      await request(`/api/v1/staff/${requireId(id)}/deactivate`, { method: 'POST', signal })
     },
 
     async deleteStaff(id: string, signal?: AbortSignal) {
