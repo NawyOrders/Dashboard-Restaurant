@@ -92,8 +92,7 @@ describe('useNotifications', () => {
 
     await waitFor(() => expect(result.current.state.items).toHaveLength(2))
     expect(result.current.state.unreadCount).toBe(2)
-    // The dot turns live as soon as the hub handshake lands, without waiting for
-    // the first event to arrive.
+    // The dot turns live as soon as the hub handshake lands
     await waitFor(() => expect(result.current.status).toBe('live'))
 
     act(() => captured.handlers.onStateChange('reconnecting'))

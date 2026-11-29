@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import { SpinnerIcon } from '../icons'
 
-// Small shared pieces for the management screens. They reuse the exact
-// classes the Settings and Menu pages already use, so the look stays the same.
+// Small shared pieces for the management screens
 export const INPUT =
   'min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:bg-cream-50 disabled:text-stone-400'
 
@@ -73,7 +72,7 @@ export function EmptyPanel({ text }: { text: string }) {
   return <p className="dashboard-panel p-6 text-center text-sm font-semibold text-stone-500">{text}</p>
 }
 
-// ISO UTC <-> value of <input type="datetime-local"> (local time, no zone).
+// ISO UTC <-> value of <input type="datetime-local"> (local time, no zone)
 export function toLocalInput(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''

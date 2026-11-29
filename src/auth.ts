@@ -1,11 +1,6 @@
-// Contract: /swagger/v1/swagger.json on the configured Nawy Orders tenant API.
-// This adapter never validates passwords locally or invents roles/branch scopes.
-// Access and refresh tokens live in React memory only, not browser storage.
-// Authorization and tenant isolation MUST be enforced by the API on every request.
+// Contract: /swagger/v1/swagger.json on the configured Nawy Orders tenant API
 
-// One image serves every restaurant. The admin hostname carries the full tenant
-// slug ({slug}.admin.nawyorders.com), so the tenant API origin is derived from
-// the request host instead of being baked in at build time.
+// One image serves every restaurant
 const ADMIN_HOST_SUFFIX = '.admin.nawyorders.com'
 const API_HOST_SUFFIX = '.api.nawyorders.com'
 
@@ -35,16 +30,13 @@ function tenantSlugFromHostname(hostname: string): string | null {
   const host = stripPort(hostname)
   if (!host.endsWith(ADMIN_HOST_SUFFIX)) return null
   const slug = host.slice(0, -ADMIN_HOST_SUFFIX.length)
-  // Exactly one DNS label: the full tenant slug, including its hash suffix.
+  // Exactly one DNS label: the full tenant slug, including its hash suffix
   if (!slug || slug.includes('.')) return null
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug)) return null
   return slug
 }
 
-// Precedence: explicit VITE_API_BASE_URL override (local dev, Vitest, Playwright)
-// then hostname derivation, then a hard failure. There is deliberately no
-// fallback tenant: calling another restaurant's API is never an acceptable
-// default.
+// Precedence: explicit VITE_API_BASE_URL override (local dev, Vitest
 export function resolveApiOrigin(hostname: string, configured?: string | null): ApiOriginResolution {
   const override = (configured ?? '').trim()
   if (override) {
@@ -60,8 +52,7 @@ export function resolveApiOrigin(hostname: string, configured?: string | null): 
       : { ok: false, reason: 'invalidTenant' }
   }
 
-  // admin.nawyorders.com, localhost, 127.0.0.1, raw IPs and *.vercel.app all
-  // reach this branch. None of them identifies a tenant.
+  // admin.nawyorders.com, localhost, 127.0.0.1
   return { ok: false, reason: 'missingTenant' }
 }
 
@@ -73,8 +64,7 @@ const apiOriginResolution = resolveApiOrigin(
   configuredApiBaseUrl,
 )
 
-// Empty when the host cannot identify a tenant and no override is configured.
-// login() refuses to run in that state and the login screen explains why.
+// Empty when the host cannot identify a tenant and no override is configured
 export const API_BASE_URL = apiOriginResolution.ok ? apiOriginResolution.origin : ''
 export const API_BASE_URL_ERROR: ApiOriginFailure | null = apiOriginResolution.ok
   ? null
@@ -230,21 +220,16 @@ export interface RefreshResult {
   expiresAt: number
 }
 
-// The server rotates the refresh token on every refresh and revokes the whole
-// family when a token is reused, so concurrent refreshes of the same session
-// must share one in-flight request instead of racing the rotation.
+// The server rotates the refresh token on every refresh and revokes the whole // family
 let refreshFlight: Promise<RefreshResult> | null = null
-// A refresh that finishes and one that starts right after with the SAME (now
-// rotated) token is still the same logical refresh: hand back the rotated
-// result instead of reusing the revoked token and killing the session.
+// A refresh that finishes and one that starts right after with the SAME
 let lastRefresh: { fromToken: string; at: number; result: RefreshResult } | null = null
 
 export function refreshSession(session: Session, signal?: AbortSignal): Promise<RefreshResult> {
   if (!API_BASE_URL || !session.refreshToken || session.apiOrigin !== API_BASE_URL) {
     return Promise.reject(new AuthError('configuration'))
   }
-  // The replay only dedupes back-to-back refreshes; a later attempt with the
-  // same token is genuinely a reuse and must reach the server.
+  // The replay only dedupes back-to-back refreshes
   if (lastRefresh && lastRefresh.fromToken === session.refreshToken && Date.now() - lastRefresh.at < 60_000) {
     return Promise.resolve(lastRefresh.result)
   }
@@ -287,7 +272,7 @@ function parseRefresh(response: { status: number; ok: boolean; body: unknown }):
   }
 }
 
-// Sign-out always clears the local session in App, even if revocation is offline.
+// Sign-out always clears the local session in App, even if revocation is offline
 export async function revokeSession(session: Session): Promise<boolean> {
   if (!session.refreshToken) return true
   if (session.apiOrigin !== API_BASE_URL) return false
@@ -302,7 +287,7 @@ export async function revokeSession(session: Session): Promise<boolean> {
   }
 }
 
-// Delete only the obsolete demo token key. Never read it as authentication.
+// Delete only the obsolete demo token key
 export function clearLegacySession(): void {
   try {
     localStorage.removeItem('nawy_session')
@@ -311,12 +296,7 @@ export function clearLegacySession(): void {
   }
 }
 
-// Persisted session storage. The session lives in localStorage so a reload, a
-// new tab and a browser restart all land back on the dashboard instead of the
-// login screen. The stored copy is validated on load (shape and tenant origin)
-// and every request still has to carry a token the API accepts, so a forged
-// entry reaches no data. Signing out clears it, and the access token still
-// expires after an hour and is rotated with a single-use refresh token.
+// Persisted session storage
 const SESSION_STORAGE_KEY = 'nawy_dashboard_session'
 
 function browserStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
@@ -359,8 +339,7 @@ function readStored(store: Storage | null): Session | null {
 export function loadStoredSession(): Session | null {
   const stored = readStored(browserStorage('localStorage'))
   if (stored) return stored
-  // An older build kept the session in sessionStorage; adopt one that is still
-  // in this tab so an open tab does not have to sign in again.
+  // An older build kept the session in sessionStorage
   const legacy = readStored(browserStorage('sessionStorage'))
   if (legacy) {
     saveStoredSession(legacy)
@@ -377,8 +356,7 @@ export function saveStoredSession(session: Session): void {
   try {
     const store = browserStorage('localStorage')
     const existing = readStored(store)
-    // Another tab may already hold a fresher copy of this session; never
-    // overwrite it with an older one.
+    // Another tab may already hold a fresher copy of this session
     if (existing && existing.user.id === session.user.id && existing.expiresAt > session.expiresAt) return
     store?.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
   } catch {

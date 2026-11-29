@@ -1,8 +1,4 @@
-/**
- * Browser notifications. The in-app toast covers a visible dashboard; this is
- * the fallback for a tab that is behind another window, where a restaurant
- * would otherwise miss a new order entirely.
- */
+// Browser notifications
 const STORAGE_KEY = 'nawy-notifications-system'
 
 export type SystemPermission = NotificationPermission | 'unsupported'
@@ -16,7 +12,7 @@ export function systemPermission(): SystemPermission {
   return Notification.permission
 }
 
-/** Must be called from a user gesture: browsers ignore a prompt without one. */
+// Must be called from a user gesture: browsers ignore a prompt without one
 export async function requestSystemPermission(): Promise<SystemPermission> {
   if (!systemNotificationsSupported()) return 'unsupported'
   if (Notification.permission !== 'default') return Notification.permission
@@ -69,8 +65,7 @@ export function showSystemNotification(input: SystemNotificationInput): Notifica
     }
     return notification
   } catch {
-    // Some browsers refuse construction outside a service worker; the in-app
-    // toast is still on screen.
+    // Some browsers refuse construction outside a service worker
     return null
   }
 }

@@ -54,7 +54,7 @@ describe('system notification permission', () => {
 
   it('is unsupported without the API', () => {
     const saved = globalThis.Notification
-    // A browser without the API has no property at all, so delete rather than stub.
+    // A browser without the API has no property at all, so delete rather than stub
     delete (globalThis as { Notification?: unknown }).Notification
     expect(systemNotificationsSupported()).toBe(false)
     expect(systemPermission()).toBe('unsupported')

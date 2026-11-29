@@ -1,7 +1,6 @@
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from './auth'
 
-// POST /api/v1/auth/set-initial-password (reference section 8). Anonymous: it
-// needs the tenant subdomain (API_BASE_URL) but no access token.
+// POST /api/v1/auth/set-initial-password (reference section 8)
 export type SetPasswordErrorCode =
   | 'validation'
   | 'conflict'
@@ -30,8 +29,7 @@ export type SetInitialPasswordInput = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Mirrors the server rule: at least 8 characters, one uppercase, one lowercase,
-// one digit and one special character ([\W_]).
+// Mirrors the server rule: at least 8 characters, one uppercase, one lowercase
 export function isStrongPassword(password: string): boolean {
   return (
     password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[\W_]/.test(password)

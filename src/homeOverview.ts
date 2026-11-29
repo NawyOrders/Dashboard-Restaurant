@@ -7,9 +7,7 @@ const MAX_PAGES = 20
 const DETAIL_LIMIT = 40
 const DETAIL_BATCH = 5
 
-// Loads the real orders of the last 29 days (28 for the chart, plus yesterday's
-// comparison) and builds everything the Home page shows. Detail calls only feed
-// the top items; if they fail the rest of the page still loads.
+// Loads the real orders of the last 29 days (28 for the chart
 export async function loadHomeOverview(api: Api, now: Date, signal?: AbortSignal): Promise<HomeOverview> {
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 28)
   const orders: AdminOrderListItem[] = []

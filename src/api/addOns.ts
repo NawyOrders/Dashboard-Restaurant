@@ -13,7 +13,7 @@ export type AddOn = {
 
 export type ListAddOnsQuery = { isActive?: boolean; pageNumber?: number; pageSize?: number }
 export type CreateAddOnInput = { nameAr: string; nameEn: string; price: number }
-// PATCH: at least one field must be supplied. sortOrder is a 0-based position.
+// PATCH: at least one field must be supplied
 export type UpdateAddOnInput = {
   nameAr?: string
   nameEn?: string

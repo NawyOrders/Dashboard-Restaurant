@@ -1,11 +1,7 @@
 import type { NotificationFeed, NotificationItem, NotificationType } from '../api/notifications'
 import { parseNotificationItem } from '../api/notifications'
 
-/**
- * The inbox as the screens see it. Pure functions only: the hook that talks to
- * the API and the hub feeds these, and the tests drive them directly, so the
- * deduplication and catch-up rules are verifiable without a network.
- */
+// The inbox as the screens see it
 export type NotificationState = {
   items: NotificationItem[]
   unreadCount: number
@@ -59,11 +55,7 @@ export function appendNotifications(state: NotificationState, feed: Notification
   }
 }
 
-/**
- * Steps 3 and 4: a live event or a catch-up page. Returns the same state when
- * the event was already known, so a reconnect that replays the same order does
- * not raise the badge twice.
- */
+// Steps 3 and 4: a live event or a catch-up page
 export function receiveNotifications(
   state: NotificationState,
   incoming: NotificationItem[],
@@ -89,7 +81,7 @@ export function receiveNotifications(
   }
 }
 
-/** Step 5: another terminal accepted or rejected the order; its alert is over. */
+// Step 5: another terminal accepted or rejected the order; its alert is over
 export function resolveOrderAlert(state: NotificationState, orderId: string): NotificationState {
   if (!orderId) return state
   return { ...state, items: state.items.map((item) => (item.orderId === orderId ? { ...item, isRead: true } : item)) }
@@ -153,7 +145,7 @@ export function itemFromLiveEvent(
       : (payload.fulfilmentType ?? 'Delivery')
   try {
     return parseNotificationItem({
-    // The hub carries the persisted inbox id; older builds send only the event.
+    // The hub carries the persisted inbox id; older builds send only the event
     notificationId: payload.notificationId ?? payload.eventId,
     eventId: payload.eventId,
     type,
@@ -177,8 +169,7 @@ export function itemFromLiveEvent(
     createdAtLocal: atLocal,
     })
   } catch {
-    // A malformed event is dropped rather than shown as an empty card; the
-    // inbox REST feed remains the source of truth on the next hydrate.
+    // A malformed event is dropped rather than shown as an empty card
     return null
   }
 }

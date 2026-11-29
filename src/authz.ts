@@ -1,7 +1,4 @@
-// RBAC permission keys from the API reference (section 5, RBAC Roles &
-// Permissions Matrix). The login response carries them on Session.user.permissions
-// and the backend enforces them on every endpoint; this module only gates which
-// actions the UI offers so staff never see buttons that would fail with 403.
+// RBAC permission keys from the API reference (section 5
 export const PERMISSIONS = {
   ordersView: 'orders.view',
   ordersReceive: 'orders.receive',

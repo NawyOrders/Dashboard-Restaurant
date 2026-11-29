@@ -1,11 +1,7 @@
 import type { BranchDetails, BranchWorkingHour, DayOfWeekName } from '../api/branches'
 import { DAYS_OF_WEEK } from '../api/branches'
 
-/**
- * Open / closed from the branch schedule the API already returns. There is no
- * "open now" field on the admin side, so the clock is read here, in the
- * restaurant's own time zone (the notifications feed carries it).
- */
+// Open / closed from the branch schedule the API already returns
 
 const MINUTES_PER_DAY = 24 * 60
 
@@ -41,7 +37,7 @@ export function toMinutes(time: string | null): number | null {
 
 type Window = { start: number; end: number }
 
-/** The window a day opens, in minutes from that day's midnight; end may pass 24h. */
+// The window a day opens, in minutes from that day's midnight; end may pass 24h
 function windowOf(hour: BranchWorkingHour | undefined): Window | null {
   if (!hour || hour.isClosed) return null
   const start = toMinutes(hour.openTime)
@@ -78,11 +74,7 @@ export function nextOpening(branch: BranchDetails, clock: LocalClock): { daysAhe
   return null
 }
 
-/**
- * The branch that drives the dot. A branch-scoped staff member only receives
- * their own branches from the API, so the primary active one, else the first
- * active one, is the right pick for both cases.
- */
+// The branch that drives the dot
 export function pickStatusBranch(branches: BranchDetails[]): BranchDetails | null {
   const active = branches.filter((branch) => branch.isActive)
   return active.find((branch) => branch.isPrimary) ?? active[0] ?? null

@@ -31,7 +31,7 @@ export type UseNotificationsOptions = {
   /** Hub settings for the live events; null keeps the REST inbox only. */
   hub: OrdersHubConfig | null
   muted: boolean
-  /** Called for a live alert that is worth a toast and, unless muted, a chime. */
+  // Called for a live alert that is worth a toast and, unless muted, a chime
   onAlert?: (item: NotificationItem) => void
   /** Another terminal accepted or rejected the order: silence its alert. */
   onResolved?: (orderId: string) => void
@@ -51,12 +51,7 @@ export type UseNotificationsResult = {
 const PAGE_SIZE = 20
 const CATCH_UP_SIZE = 50
 
-/**
- * The six steps of the reference lifecycle: hydrate from REST, connect the hub,
- * deduplicate live events, catch up after a reconnect, honour the resolution
- * signal from sibling terminals, and read optimistically. The rules themselves
- * live in model.ts so they can be tested without a browser.
- */
+// The six steps of the reference lifecycle: hydrate from REST, connect the hub
 export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNotificationsOptions): UseNotificationsResult {
   const [state, setState] = useState<NotificationState>(emptyNotifications)
   const [status, setStatus] = useState<NotificationsStatus>('offline')
@@ -118,15 +113,13 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
     }
   }, [api])
 
-  // Steps 2 to 5: the hub, its reconnect catch-up, and the resolution signal.
+  // Steps 2 to 5: the hub, its reconnect catch-up, and the resolution signal
   useEffect(() => {
     if (!api || !hub) {
       setStatus('offline')
       return
     }
-    // A session refresh rebuilds the hub config, so this effect can run twice.
-    // Anything the replaced connection reports afterwards is stale and must not
-    // overwrite the status of the live one.
+    // A session refresh rebuilds the hub config, so this effect can run twice
     let cancelled = false
     const connection = createOrdersHub(
       hub.baseUrl,
@@ -167,9 +160,7 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
       },
     )
     setStatus('reconnecting')
-    // A cold start can lose the first handshake (a token refresh mid-flight, a
-    // flaky network). Retry a few times before giving up, so the dot only says
-    // offline when the browser really cannot reach the hub.
+    // A cold start can lose the first handshake (a token refresh mid-flight
     const retryDelays = [0, 3000, 8000, 20000]
     void (async () => {
       for (const delay of retryDelays) {
@@ -204,7 +195,7 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
         return next
       })
       void api?.markNotificationRead(notificationId).catch(() => {
-        // A failed read receipt only means the badge comes back on the next hydrate.
+        // A failed read receipt only means the badge comes back on the next hydrate
       })
     },
     [api],

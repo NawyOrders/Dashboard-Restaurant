@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from './types'
 import { isUuid, parsePaged, requireId, validatePaging } from './shared'
 
-/**
- * Every list endpoint answers through parsePaged, and every by-id endpoint
- * through requireId. These helpers are the last thing between a malformed
- * response and the screens, so the cases below pin the refusals as well as the
- * happy path: a page of orders that renders as empty when the API actually
- * failed is worse than an error the staff can see.
- */
+// Every list endpoint answers through parsePaged
 
 const id = '3f1d1c2b-4a5e-4c6d-8e7f-9012345678ab'
 

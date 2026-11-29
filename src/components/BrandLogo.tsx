@@ -14,8 +14,7 @@ const sizes: Record<NonNullable<Props['size']>, string> = {
   lg: 'h-14 w-14 rounded-2xl text-xl',
 }
 
-// Shows the restaurant's logo; without one (or if it fails to load) the first
-// letter of its name. No restaurant is hard-coded here.
+// Shows the restaurant's logo; without one
 export function BrandLogo({ size = 'md', className = '', logoUrl = null, name = '' }: Props) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [logoUrl])

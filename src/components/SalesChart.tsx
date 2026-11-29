@@ -148,8 +148,7 @@ function Chart({
 
 export type ChartSeries = { week: { values: number[]; labels: string[] }; month: { values: number[]; labels: string[] } }
 
-// `series` carries the real revenue numbers; without it the panel says there is
-// nothing to chart yet instead of drawing sample values.
+// series carries the real revenue numbers
 export function SalesChart({ t, series }: { t: T; series?: ChartSeries }) {
   const [tab, setTab] = useState<'week' | 'month'>('week')
   const { title, subtitle, monthSubtitle, week, month, days, monthLabels, currency, chartLabel, pointLabel } = t.chart

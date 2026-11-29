@@ -3,7 +3,7 @@ import type { Lang } from '../i18n'
 import { ChevronLeftIcon, ChevronRightIcon, SlidersIcon, StoreIcon, WalletIcon } from '../icons'
 import { MANAGE_MODULES } from '../manage/modules'
 
-// Set-up pages that are changed rarely. They live under Settings instead of the sidebar.
+// Set-up pages that are changed rarely
 export const SETTINGS_ADMIN_PATHS = ['/manage/branches', '/manage/payments', '/manage/roles'] as const
 
 const ICONS: Record<string, typeof StoreIcon> = {

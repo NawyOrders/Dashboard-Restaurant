@@ -20,8 +20,7 @@ export type CategoriesPageProps = {
 
 type Editing = { category: CategorySummary | null; parentId: string | null }
 
-// Menu categories (one level of subcategories). menu.view reads, menu.edit
-// shows add, edit, delete and reorder.
+// Menu categories (one level of subcategories)
 export default function CategoriesPage({ t, lang, api, permissions, onToast }: CategoriesPageProps) {
   const c = manageCopy[lang]
   const k = c.categories

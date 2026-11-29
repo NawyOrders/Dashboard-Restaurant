@@ -86,8 +86,7 @@ export default function App() {
 
   useEffect(() => { clearLegacySession() }, [])
 
-  // The click that signs in is the gesture browsers want for sound, so audio is
-  // opened from the very first touch, login screen included.
+  // The click that signs in is the gesture browsers want for sound
   useEffect(() => {
     const unlock = () => unlockAudio()
     window.addEventListener('pointerdown', unlock, { once: true })
@@ -98,14 +97,13 @@ export default function App() {
     }
   }, [])
 
-  // Keep the tab's copy of the session in sync so a reload, a direct link or
-  // a duplicated tab restores it instead of dropping to the login screen.
+  // Keep the tab's copy of the session in sync so a reload
   useEffect(() => {
     if (session) saveStoredSession(session)
     else clearStoredSession()
   }, [session])
 
-  // Direction applies to the login screen too, before any dashboard mounts.
+  // Direction applies to the login screen too, before any dashboard mounts
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = t.dir
@@ -127,9 +125,7 @@ export default function App() {
       clearTimeout(timer)
       const remaining = session.expiresAt - Date.now()
       if (remaining <= 0) {
-        // Another tab may already have rotated this session. Adopt its copy
-        // instead of spending the single-use refresh token twice, which the API
-        // treats as reuse and answers by ending the whole session.
+        // Another tab may already have rotated this session
         const stored = loadStoredSession()
         if (
           stored &&
@@ -144,8 +140,7 @@ export default function App() {
           signOutExpired()
           return
         }
-        // Rotate the session instead of forcing a new login. Refresh tokens are
-        // single-use: a failed or compromised rotation ends the session.
+        // Rotate the session instead of forcing a new login
         void refreshSession(session).then((next) => {
           if (sessionVersion.current !== version) return
           setSession({ ...session, ...next })
@@ -195,8 +190,7 @@ export default function App() {
   )
 }
 
-// The authenticated subtree has its own lifecycle. Logging out unmounts all
-// dashboard hooks, open dialogs, searches and operational preview state.
+// The authenticated subtree has its own lifecycle
 function Dashboard({ session, lang, setLang, onLogout }: {
   session: Session
   lang: Lang
@@ -226,8 +220,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         : null,
     [mockMode, search, session],
   )
-  // The orders board runs on the real API outside mock mode; pages whose
-  // endpoints are not confirmed yet keep the local preview adapter.
+  // The orders board runs on the real API outside mock mode
   const remoteApi = useMemo(
     () =>
       mockMode
@@ -239,8 +232,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           }),
     [mockMode, session],
   )
-  // Live order push settings; the connection itself opens only while the
-  // orders board is mounted (see useOrdersHub).
+  // Live order push settings; the connection itself opens only while the // orders board
   const ordersHub = useMemo<OrdersHubConfig | null>(
     () =>
       remoteApi
@@ -248,10 +240,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         : null,
     [remoteApi, session],
   )
-  // Sidebar badge: the number of NEW orders waiting for a decision. It reads
-  // the same list endpoint the board uses and refreshes whenever the section
-  // changes, when the board reports a mutation (ordersVersion), and on a
-  // 60-second poll so changes from other sessions show up too.
+  // Sidebar badge: the number of NEW orders waiting for a decision
   const [activeOrders, setActiveOrders] = useState(0)
   const [ordersVersion, setOrdersVersion] = useState(0)
   useEffect(() => {
@@ -278,7 +267,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
       window.clearInterval(interval)
     }
   }, [remoteApi, lang, section, ordersVersion])
-  // Preview pages use the local adapter until their endpoints are confirmed.
+  // Preview pages use the local adapter until their endpoints are confirmed
   const featureApi = useMemo(
     () =>
       api ??
@@ -292,15 +281,13 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     [api, session],
   )
 
-  // Home and search read the same order list the board uses: the live API
-  // whenever a real session exists, and nothing at all in mock mode without one.
+  // Home and search read the same order list the board uses
   const ordersApi = api ?? remoteApi
   const remote = useOrders(ordersApi, lang)
   const baseRows = ordersApi ? remote.rows : []
   const orders = useMemo(() => baseRows.map((row) => ({ ...row })), [baseRows])
   const filteredOrders = useMemo(() => filterOrders(orders, {}, query), [orders, query])
-  // Staff notifications: the bell reads the real inbox, the hub pushes new
-  // orders and payment proofs, and the same event opens the alert toast.
+  // Staff notifications: the bell reads the real inbox
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [muted, setMuted] = useState(() => readMuted())
   const [alerts, setAlerts] = useState<NotificationItem[]>([])
@@ -331,9 +318,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     })
   }, [])
   useEffect(() => {
-    // Browsers keep audio locked until the first gesture; the chime needs one.
-    // First touch in the dashboard: audio opens and the browser asks once for
-    // notification permission, so alerts work without any switch to flip.
+    // Browsers keep audio locked until the first gesture; the chime needs one
     const unlock = () => {
       unlockAudio()
       void requestSystemPermission().then(setSystemState)
@@ -346,8 +331,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     }
   }, [])
 
-  // An unacknowledged alert repeats every 30 seconds until someone acts on it:
-  // one chime is easy to miss in a busy restaurant.
+  // An unacknowledged alert repeats every 30 seconds until someone acts on it
   useEffect(() => {
     if (!alerts.length || muted) return
     const kind = chimeKindFor(alerts[0].type)
@@ -368,7 +352,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     document.title = flashTitle(`${brandName} — ${t.brandSub}`, unreadCount, t.notifications.newOrderTitle, titleFlash)
   }, [lang, t, brandName, unreadCount, titleFlash])
 
-  // A waiting alert in a hidden tab makes the title blink until someone acts.
+  // A waiting alert in a hidden tab makes the title blink until someone acts
   useEffect(() => {
     if (!alerts.length) {
       setTitleFlash(false)
@@ -379,7 +363,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   }, [alerts.length])
 
   useEffect(() => {
-    // NO_BRAND means branding has not loaded: keep whatever was painted from the cache.
+    // NO_BRAND means branding has not loaded: keep whatever was painted from the cache
     if (branding === NO_BRAND) return
     applyTheme(document.documentElement, branding.theme)
     saveThemeCache(window.localStorage, window.location.host, branding.theme)
@@ -389,8 +373,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     applyFavicon(document, faviconHref(branding.name, branding.logoUrl))
   }, [branding.name, branding.logoUrl])
 
-  // Menu images are object keys; the tenant's own public storage prefix (the one
-  // its logo already lives under) is what makes them loadable.
+  // Menu images are object keys; the tenant's own public storage prefix
   useEffect(() => {
     setMediaBase(branding.logoUrl)
   }, [branding.logoUrl])

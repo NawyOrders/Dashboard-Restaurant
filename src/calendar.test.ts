@@ -11,12 +11,7 @@ import {
   weekdayLabels,
 } from './calendar'
 
-/**
- * The reports range picker and the sales chart both lean on these helpers, and
- * a one-day slip moves a whole month of numbers. The cases below are the edges
- * a calendar actually hits: a month that starts on the last weekday, a leap
- * February, and a 31st that has no twin in the next month.
- */
+// The reports range picker and the sales chart both lean on these helpers
 
 describe('startOfDay', () => {
   it('drops the time but keeps the same calendar day', () => {

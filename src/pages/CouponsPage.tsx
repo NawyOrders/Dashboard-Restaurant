@@ -410,8 +410,7 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
   )
 }
 
-// Maps the API's answer to the message that names the problem. A 409 means the
-// code is already used; validation keys name the field. Anything else is generic.
+// Maps the API's answer to the message that names the problem
 function saveMessage(cause: unknown, o: { invalid: string; invalidCode: string; codeTaken: string }, fallback: string): string {
   if (cause instanceof ApiError) {
     if (cause.code === 'conflict') return o.codeTaken

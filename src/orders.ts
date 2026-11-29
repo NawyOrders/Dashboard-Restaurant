@@ -4,10 +4,7 @@ import type { LiveOrder, LiveOrderStatus, OrderRow, OrderStatus } from './types'
 
 export const ORDER_STATUSES: OrderStatus[] = ['new', 'preparing', 'done']
 
-// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected,
-// 3=Preparing, 4=Ready, 5=OutForDelivery, 6=Completed, 7=CancelledByRestaurant,
-// 8=Closed. Accept/reject have their own endpoints; transition-status only
-// advances 3/4/5 (delivery) / 6 (pickup) / 8, so board columns map like this.
+// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected
 export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   0: 'new',
   1: 'preparing',
@@ -22,8 +19,7 @@ export function mapLiveOrderStatus(code: number): LiveOrderStatus | null {
   return LIVE_STATUS_BY_CODE[code] ?? null
 }
 
-// Next transition-status target: Accepted -> Preparing -> Ready ->
-// OutForDelivery (delivery) or Completed (pickup). Anything else is invalid.
+// Next transition-status target: Accepted -> Preparing -> Ready -> // OutForDelivery
 export function transitionCodeFor(currentCode: number, fulfilment: 'delivery' | 'pickup'): number | null {
   if (currentCode === 1) return 3
   if (currentCode === 3) return 4
@@ -36,9 +32,7 @@ export function numberLocale(lang: Lang): string {
   return lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
 }
 
-// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected,
-// 3=Preparing, 4=Ready, 5=OutForDelivery, 6=Completed, 7=CancelledByRestaurant,
-// 8=Closed. The table view groups them into new / preparing / done.
+// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected
 export const ORDER_STATUS_BY_CODE: Record<number, OrderStatus> = {
   0: 'new',
   1: 'preparing',
@@ -80,8 +74,7 @@ export function formatOrderTime(iso: string, lang: Lang): string {
   }).format(date)
 }
 
-// The admin list endpoint does not return line items, so the mapped row shows a
-// neutral placeholder until the order-detail endpoint is wired.
+// The admin list endpoint does not return line items
 export function mapAdminOrder(item: AdminOrderListItem, lang: Lang): OrderRow {
   return {
     id: item.orderNumber ? `#${item.orderNumber}` : `#${item.orderId.slice(0, 8)}`,
@@ -98,8 +91,7 @@ export function mapAdminOrders(items: AdminOrderListItem[], lang: Lang): OrderRo
   return items.map((item) => mapAdminOrder(item, lang))
 }
 
-// The admin list endpoint does not return line items or the customer phone, so
-// board cards show item counts/lines once the order-detail endpoint is wired.
+// The admin list endpoint does not return line items or the customer phone
 export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
   const created = Date.parse(item.createdAtUtc)
   const minutes = Number.isFinite(created) ? Math.max(0, Math.round((Date.now() - created) / 60_000)) : 0

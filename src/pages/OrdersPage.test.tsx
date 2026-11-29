@@ -7,8 +7,7 @@ import { createMockSession } from '../mockAuth'
 import OrdersPage from './OrdersPage'
 
 const t = translations.ar
-// The board's action buttons are RBAC-gated; these tests exercise them as
-// order staff, who hold accept/reject/status-update by default.
+// The board's action buttons are RBAC-gated
 const ORDER_STAFF_PERMISSIONS = createMockSession('Staff').user.permissions
 
 function setup() {

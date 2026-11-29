@@ -17,7 +17,7 @@ export type RolesPageProps = {
   onToast: (message: string) => void
 }
 
-// Display order for the assignable permission groups; unknown modules follow.
+// Display order for the assignable permission groups; unknown modules follow
 const GROUP_ORDER = ['orders', 'payments', 'branches', 'reports']
 
 export default function RolesPage({ t, lang, api, permissions, onToast }: RolesPageProps) {
@@ -396,7 +396,7 @@ function addWithDeps(key: string, current: Set<string>, dependsOn: Map<string, s
   return next
 }
 
-// Unchecking a permission unchecks everything that requires it, transitively.
+// Unchecking a permission unchecks everything that requires it, transitively
 function removeWithDependents(key: string, current: Set<string>, dependedOnBy: Map<string, string[]>): Set<string> {
   const next = new Set(current)
   const queue = [key]

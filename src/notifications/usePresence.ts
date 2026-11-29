@@ -13,7 +13,7 @@ const REFRESH_MS = 10 * 60_000
 
 type BranchSource = Pick<Api, 'listBranches'>
 
-/** The branch list the dot is computed from; refreshed so schedule edits show up. */
+// The branch list the dot is computed from; refreshed so schedule edits show up
 export function useStatusBranch(api: BranchSource | null, enabled: boolean): BranchDetails | null {
   const [branch, setBranch] = useState<BranchDetails | null>(null)
   useEffect(() => {
@@ -52,10 +52,7 @@ function formatWeekday(dayIndex: number, lang: Lang): string {
   return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { timeZone: 'UTC', weekday: 'long' }).format(date)
 }
 
-/**
- * Pure mapping used by the hook and the tests. The sidebar open/closed switch
- * is untouched and does not feed the dot: status comes from the schedule.
- */
+// Pure mapping used by the hook and the tests
 export function describePresence(
   presence: BranchPresence,
   socket: NotificationsStatus,

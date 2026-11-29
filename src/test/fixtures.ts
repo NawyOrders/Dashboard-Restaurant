@@ -1,4 +1,4 @@
-// Synthetic contract fixtures: never used by the application or sent to a server.
+// Synthetic contract fixtures: never used by the application or sent to a server
 export function staffLoginResponse(role = 'Owner', expiresIn = 3600) {
   return {
     statusCode: 200,

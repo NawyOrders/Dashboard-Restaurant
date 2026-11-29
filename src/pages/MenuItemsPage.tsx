@@ -25,9 +25,7 @@ export type MenuItemsPageProps = {
 type CategoryChoice = { id: string; label: string }
 type SizeDraft = { nameAr: string; nameEn: string; price: string; isDefault: boolean }
 
-// Menu items. The reference has no single-item read, so the list comes from
-// the menu read (GET /menu/categories feeds the choices, the menu read feeds
-// the cards) and the form sends exactly what the reference allows.
+// Menu items
 export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnabled, onToast }: MenuItemsPageProps) {
   const c = manageCopy[lang]
   const m = c.items
@@ -38,7 +36,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ item: MenuItem | null } | null>(null)
-  // Items created in this session, so they show even before the menu read includes them.
+  // Items created in this session, so they show even before the menu read includes them
   const [created, setCreated] = useState<MenuItem[]>([])
 
   useEffect(() => {

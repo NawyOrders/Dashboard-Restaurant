@@ -27,8 +27,7 @@ const item: AdminOrderListItem = {
 
 describe('mapOrderStatus', () => {
   it('maps the backend state-machine codes onto dashboard buckets', () => {
-    // OrderStatus codes: 0=New, 1=Accepted, 2=Rejected, 3=Preparing, 4=Ready,
-    // 5=OutForDelivery, 6=Completed, 7=CancelledByRestaurant, 8=Closed.
+    // OrderStatus codes: 0=New, 1=Accepted, 2=Rejected, 3=Preparing, 4=Ready
     expect(mapOrderStatus(0)).toBe('new')
     expect(mapOrderStatus(1)).toBe('preparing')
     expect(mapOrderStatus(2)).toBe('done')

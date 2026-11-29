@@ -36,8 +36,7 @@ type HomeStat = {
   iconClass: string
 }
 
-// No delta is shown until the server has a previous period to compare with:
-// an invented percentage is worse than no percentage.
+// No delta is shown until the server has a previous period to compare with
 function formatDelta(value: number | null): { text: string; up: boolean } | null {
   if (value === null) return null
   return { text: `${Math.abs(value)}%`, up: value >= 0 }

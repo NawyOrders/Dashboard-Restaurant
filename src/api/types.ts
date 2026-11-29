@@ -1,5 +1,4 @@
-// Contract types derived from the Nawy Orders Tenant API OpenAPI document
-// (swagger/v1/swagger.json). Optional fields mirror the nullable spec columns.
+// Contract types derived from the Nawy Orders Tenant API OpenAPI document //
 
 export type ApiEnvelope<T> = {
   statusCode?: number
@@ -244,13 +243,11 @@ export type ApiErrorCode =
   | 'service'
   | 'invalidResponse'
 
-// Errors carry a stable code only; server messages are never surfaced verbatim
-// so sensitive backend detail cannot leak into the UI.
+// Errors carry a stable code only; server messages are never surfaced verbatim // so
 export class ApiError extends Error {
   constructor(
     public readonly code: ApiErrorCode,
-    // Per-field messages from the API's `errors` map, keyed by the API's own
-    // field names. Forms use the keys to name the exact field that failed.
+    // Per-field messages from the API's errors map, keyed by the API's own // field names
     public readonly fieldErrors: Record<string, string> = {},
   ) {
     super(code)
@@ -272,8 +269,7 @@ export type RestaurantPaymentMethodConfig = {
   instructionsEn: string | null
 }
 
-// Omitted or null keeps the stored value; an empty string clears a nullable
-// text field (accountIdentifier, instructionsAr, instructionsEn).
+// Omitted or null keeps the stored value
 export type UpdatePaymentMethodInput = {
   nameAr?: string | null
   nameEn?: string | null

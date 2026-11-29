@@ -210,8 +210,7 @@ function draftFromConfig(config: LoyaltyConfig): Draft {
   }
 }
 
-// Builds the request from the form. Price ranges, tiers and streaks are not
-// edited on this screen, so they go back exactly as the API returned them.
+// Builds the request from the form
 export function inputFromDraft(config: LoyaltyConfig, draft: Draft): SaveLoyaltyConfigInput {
   const base = configToInput(config)
   const milestone = optionalNumber(draft.everyNthOrderMilestone)

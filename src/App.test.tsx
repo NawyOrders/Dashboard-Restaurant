@@ -8,12 +8,7 @@ import { translations } from './i18n'
 import { staffLoginResponse, staffRefreshResponse } from './test/fixtures'
 import { manageCopy } from './manage/text'
 
-// The signed-out screens read the restaurant's public branding over the same
-// fetch. That request is covered in loginBranding.test.ts; these tests assert
-// what the login form itself sends, so the hook stays neutral here.
-// The orders hub is transport, not app logic, and jsdom has no transport: a
-// real connection would fail negotiation and log through console.error, which
-// the sign-in tests below use to catch conditional-hook errors.
+// The signed-out screens read the restaurant's public branding over the same // fetch
 vi.mock('./realtime/ordersHub', () => ({
   createOrdersHub: () => ({ on: () => {}, start: async () => {}, stop: async () => {} }),
   createOrderPlacedSource: () => ({ subscribe: () => () => {}, emit: () => {} }),
@@ -48,8 +43,7 @@ let loginCount = 0
 async function signIn(role = 'Owner') {
   loginCount += 1
   const body = staffLoginResponse(role)
-  // Unique refresh token per login: the refresh dedupe cache is module-level,
-  // so a shared token would replay one test's refresh into the next.
+  // Unique refresh token per login: the refresh dedupe cache is module-level
   body.data.refreshToken = `test-refresh-token-${loginCount}`
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body)))
   fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
@@ -95,8 +89,7 @@ describe('authentication lifecycle', () => {
     const view = mount()
     await signIn()
     view.unmount()
-    // A new tab starts with an empty sessionStorage but shares localStorage, so
-    // the stored session must bring the dashboard back without a password.
+    // A new tab starts with an empty sessionStorage but shares localStorage
     sessionStorage.clear()
     mount()
     expect(await screen.findByText(ar.auth.liveTitle)).toBeInTheDocument()
@@ -117,8 +110,7 @@ describe('authentication lifecycle', () => {
     await waitFor(() => {
       expect((JSON.parse(localStorage.getItem(key)!) as { accessToken: string }).accessToken).toBe('rotated-access-token')
     })
-    // The single-use refresh token belongs to the other tab; spending it here
-    // would have the API revoke the whole session family.
+    // The single-use refresh token belongs to the other tab
     expect(fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v1/auth/refresh'))).toBeUndefined()
     expect(screen.getByText(ar.auth.liveTitle)).toBeInTheDocument()
   })
@@ -187,7 +179,7 @@ describe('authentication lifecycle', () => {
     })
     mount()
     await signIn()
-    // Two of the four orders are New (status 0); the badge must show 2, not 3.
+    // Two of the four orders are New (status 0); the badge must show 2, not 3
     expect(await screen.findByRole('button', { name: /الطلبات\s*2/ })).toBeInTheDocument()
   })
 
@@ -195,8 +187,7 @@ describe('authentication lifecycle', () => {
     const first = mount()
     await signIn()
     first.unmount()
-    // A reload re-mounts the app from scratch; the stored session must bring
-    // the dashboard back without asking for the password again.
+    // A reload re-mounts the app from scratch
     mount()
     expect(await screen.findByText(ar.auth.liveTitle)).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()

@@ -348,7 +348,7 @@ describe('rewards tab', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('tab', { name: l.tabRewards }))
     await user.click(await screen.findByRole('button', { name: l.rewardsAdd }))
-    // fireEvent skips the accept filter so the page's own check is what is tested.
+    // fireEvent skips the accept filter so the page's own check is what is tested
     fireEvent.change(screen.getByLabelText(l.image), { target: { files: [new File([new Uint8Array(Math.min(size, 10))], name, { type })].map((f) => Object.defineProperty(f, 'size', { value: size })) } })
     expect(await screen.findByText(l.imageBad)).toBeInTheDocument()
     expect(upload).not.toHaveBeenCalled()

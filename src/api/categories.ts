@@ -1,8 +1,7 @@
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 import { isUuid } from './shared'
 
-// Menu categories (reference section 11). Reads are anonymous / JWT; writes
-// need menu.edit. Hierarchy is one level: root -> subcategory.
+// Menu categories (reference section 11)
 export type CategorySummary = {
   id: string
   nameAr: string

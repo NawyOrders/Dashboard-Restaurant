@@ -425,8 +425,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
           Authorization: `Bearer ${accessToken}`,
           ...(requestOptions.etag ? { 'If-None-Match': requestOptions.etag } : {}),
         },
-        // Tokens travel in the Authorization header only; never send cookies,
-        // never follow credentialed redirects, never leak the referrer.
+        // Tokens travel in the Authorization header only; never send cookies
         credentials: 'omit',
         redirect: 'error',
         cache: 'no-store',
@@ -448,8 +447,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
         }
       }
       if (!response.ok) {
-        // The API answers validation failures with an `errors` map. Keep it so a
-        // form can point at the field instead of showing one generic failure.
+        // The API answers validation failures with an errors map
         const fieldErrors: Record<string, string> = {}
         try {
           const failure: unknown = await response.json()
@@ -509,7 +507,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parseOrderDetails(readEnvelopeData(response.body))
     },
 
-    // The receipt endpoint returns raw text/html on 200, not the JSON envelope.
+    // The receipt endpoint returns raw text/html on 200, not the JSON envelope
     async getOrderReceiptHtml(id: string, signal?: AbortSignal): Promise<string> {
       if (!id.trim()) throw new ApiError('validation')
       const response = await request(`/api/v1/admin/orders/${encodeURIComponent(id)}/receipt`, {
@@ -536,15 +534,13 @@ export function createHttpApi(options: HttpApiOptions): Api {
       })
     },
 
-    // Payment proof review: POST /api/v1/orders/{id}/confirm-payment (no body)
-    // needs payments.proof.confirm; the reviewer comes from the JWT.
+    // Payment proof review: POST /api/v1/orders/{id}/confirm-payment
     async confirmPayment(id: string, signal?: AbortSignal) {
       if (!id.trim()) throw new ApiError('validation')
       await request(`/api/v1/orders/${encodeURIComponent(id)}/confirm-payment`, { method: 'POST', signal })
     },
 
-    // POST /api/v1/orders/{id}/reject-proof needs payments.proof.reject and a
-    // reason that is non-empty after trimming and at most 1000 characters.
+    // POST /api/v1/orders/{id}/reject-proof needs payments.proof.reject and a // reason
     async rejectPaymentProof(id: string, rejectionReason: string, signal?: AbortSignal) {
       const reason = rejectionReason.trim()
       if (!id.trim() || !reason || reason.length > 1000) throw new ApiError('validation')
@@ -561,8 +557,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return readEnvelopeList(response.body).map(parsePaymentMethod)
     },
 
-    // PATCH /api/v1/admin/payment-methods/{paymentMethod} needs
-    // restaurant.settings.manage. The route takes the method NAME, never a number.
+    // PATCH /api/v1/admin/payment-methods/{paymentMethod} needs //
     async updatePaymentMethod(method: PaymentMethodName, input: UpdatePaymentMethodInput, signal?: AbortSignal) {
       validatePaymentMethodUpdate(method, input)
       const response = await request(`/api/v1/admin/payment-methods/${method}`, {
@@ -573,8 +568,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parsePaymentMethod(readEnvelopeData(response.body))
     },
 
-    // Offers (reference section 14). offers.view reads, offers.manage writes.
-    // POST /api/v1/admin/offers/image-upload-url returns a presigned PUT URL.
+    // Offers (reference section 14)
     async createOfferImageUploadUrl(input: OfferImageUploadRequest, signal?: AbortSignal) {
       validateOfferImageRequest(input)
       const response = await request('/api/v1/admin/offers/image-upload-url', { method: 'POST', body: input, signal })
@@ -619,7 +613,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/admin/offers/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Coupons: offers.manage for every call. A removed limit needs its clear flag.
+    // Coupons: offers.manage for every call
     async listCoupons(query: ListCouponsQuery = {}, signal?: AbortSignal) {
       validateCouponListQuery(query)
       validatePaging(query.pageNumber, query.pageSize)
@@ -647,9 +641,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/admin/coupons/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Admin menu items and images (reference section 12), all menu.edit.
-    // Upload the bytes to uploadUrl with a plain PUT (no Authorization header),
-    // then pass objectKey as imageKey on create or update.
+    // Admin menu items and images (reference section 12), all menu.edit
     async createMenuItemImageUploadUrl(input: MenuItemImageUploadRequest, signal?: AbortSignal) {
       validateMenuItemImageRequest(input)
       const response = await request('/api/v1/admin/menu/items/image-upload-url', { method: 'POST', body: input, signal })
@@ -710,8 +702,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/admin/menu/items/${requireId(itemId)}/addons/${requireId(addOnId)}`, { method: 'DELETE', signal })
     },
 
-    // Menu categories (reference section 11). Writes need menu.edit and share
-    // the /api/v1/menu/categories path with the public reads.
+    // Menu categories (reference section 11)
     async listRootCategories(signal?: AbortSignal) {
       const response = await request('/api/v1/menu/categories', { signal })
       return readEnvelopeList(response.body).map(parseCategorySummary)
@@ -735,7 +726,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parseManagedCategory(readEnvelopeData(response.body))
     },
 
-    // PUT /api/v1/menu/categories/reorder must list every active category at that level once.
+    // PUT /api/v1/menu/categories/reorder must list every active category at that level
     async reorderCategories(input: ReorderCategoriesInput, signal?: AbortSignal) {
       validateReorder(input)
       await request('/api/v1/menu/categories/reorder', { method: 'PUT', body: input, signal })
@@ -745,7 +736,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/menu/categories/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Roles and permissions (reference section 18): Owner / RestaurantOwner only.
+    // Roles and permissions (reference section 18): Owner / RestaurantOwner only
     async listPermissions(signal?: AbortSignal) {
       const response = await request('/api/v1/admin/permissions', { signal })
       return readEnvelopeList(response.body).map(parsePermission)
@@ -789,7 +780,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/admin/roles/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Staff (reference section 17): Owner / RestaurantOwner only, prefix /api/v1/staff.
+    // Staff (reference section 17): Owner / RestaurantOwner only, prefix /api/v1/staff
     async listStaff(query: ListStaffQuery = {}, signal?: AbortSignal) {
       validateStaffListQuery(query)
       const response = await request('/api/v1/staff', {
@@ -836,9 +827,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/staff/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Branches and delivery settings (reference section 15).
-    // branches.view reads, branches.manage writes.
-    // Loyalty (owner only). Rewards need the leftover-field clean-up before send.
+    // Branches and delivery settings (reference section 15)
     async getLoyaltyConfig(signal?: AbortSignal) {
       const response = await request('/api/v1/admin/loyalty/config', { signal })
       return parseLoyaltyConfig(readEnvelopeData(response.body))
@@ -924,7 +913,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parseBranch(readEnvelopeData(response.body))
     },
 
-    // GET/PUT /api/v1/admin/delivery-settings: view needs branches.view, PUT needs branches.manage.
+    // GET/PUT /api/v1/admin/delivery-settings: view needs branches.view
     async getDeliverySettings(signal?: AbortSignal) {
       const response = await request('/api/v1/admin/delivery-settings', { signal })
       return parseDeliverySettings(readEnvelopeData(response.body))
@@ -945,9 +934,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return { notModified: false, branding, etag: response.etag ?? branding.eTag }
     },
 
-    // Dashboard menu reads use the public endpoints: categories for the list,
-    // items grouped client-side. Items hidden from customers (isVisibleToCustomers
-    // false) are simply not returned by the public read.
+    // Dashboard menu reads use the public endpoints: categories for the list
     async listMenu(signal?: AbortSignal): Promise<MenuCategory[]> {
       const categoriesResponse = await request('/api/v1/menu/categories', { signal })
       const rawCategories = readEnvelopeList(categoriesResponse.body)
@@ -956,8 +943,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
         const id = stringOrNull(value.id)
         return id ? [{ id, value }] : []
       })
-      // The public items read is paged ({ items, totalCount, ... }) and its items
-      // carry no categoryId, so read each category's items on its own.
+      // The public items read is paged ({ items, totalCount,
       return Promise.all(
         categories.map(async ({ id, value }) => {
           const itemsResponse = await request('/api/v1/menu/items', {
@@ -981,7 +967,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       )
     },
 
-    // Availability is per branch: PATCH .../items/{itemId}/branches/{branchId}/availability.
+    // Availability is per branch: PATCH .../items/{itemId}/branches/{branchId}/availability
     async updateMenuItemAvailability(itemId: string, branchId: string, available: boolean, signal?: AbortSignal): Promise<void> {
       if (!itemId.trim() || !branchId.trim()) throw new ApiError('validation')
       await request(`/api/v1/admin/menu/items/${encodeURIComponent(itemId)}/branches/${encodeURIComponent(branchId)}/availability`, {
@@ -991,8 +977,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       })
     },
 
-    // The backend has no reports endpoint, so the report is computed from the
-    // real orders of the current and the previous window (see reportsFromOrders).
+    // The backend has no reports endpoint
     async getReportsSummary(range: ReportRange, signal?: AbortSignal): Promise<ReportsSummary> {
       const now = new Date()
       const window = reportWindow(range, now)

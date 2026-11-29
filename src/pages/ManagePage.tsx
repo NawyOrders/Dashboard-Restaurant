@@ -18,7 +18,7 @@ import {
 import { canOpenModule, MANAGE_MODULES } from '../manage/modules'
 import { manageCopy } from '../manage/text'
 
-// One icon per module so the cards are easy to tell apart. Unknown paths keep the old receipt icon.
+// One icon per module so the cards are easy to tell apart
 const MODULE_ICONS: Record<string, typeof ReceiptIcon> = {
   '/manage/offers': StarIcon,
   '/manage/loyalty': CoinsIcon,

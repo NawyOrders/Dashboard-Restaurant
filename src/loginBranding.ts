@@ -8,10 +8,7 @@ function text(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-// The login screen has no session yet, so it reads the restaurant's public
-// branding straight from GET /api/v1/Branding. Nothing is hard-coded: without a
-// tenant origin, or when the request fails, the caller keeps the neutral
-// defaults it already shows.
+// The login screen has no session yet
 export async function fetchLoginBrand(lang: Lang, signal?: AbortSignal): Promise<TenantBrand> {
   if (!API_BASE_URL) return NO_BRAND
   try {

@@ -1,7 +1,4 @@
-// Tenant theme: turns the restaurant's own brand colors (primary, secondary,
-// accent from its branding data) into the CSS variables the whole dashboard
-// uses. Nothing here is specific to one restaurant. Invalid or unusable colors
-// are ignored, and the default palette in index.css stays in effect.
+// Tenant theme: turns the restaurant's own brand colors (primary, secondary
 
 export type ThemeColors = {
   primary: string
@@ -27,7 +24,7 @@ export function luminance([r, g, b]: Rgb): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
-// amount 0 keeps `from`, 1 gives `to`.
+// amount 0 keeps from, 1 gives to
 export function mix(from: Rgb, to: Rgb, amount: number): Rgb {
   return [0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * amount)) as Rgb
 }
@@ -38,8 +35,7 @@ const tint = (color: Rgb, amount: number) => mix(color, WHITE, amount)
 const shade = (color: Rgb, amount: number) => mix(color, BLACK, amount)
 const triplet = ([r, g, b]: Rgb) => `${r} ${g} ${b}`
 
-// Only colors that are dark enough to carry white text are usable as the
-// primary; a very light accent is fine because text on it is set dark.
+// Only colors that are dark enough to carry white text are usable as the // primary
 export function pickThemeColors(input: {
   primary: string | null | undefined
   secondary: string | null | undefined
@@ -104,8 +100,7 @@ export function applyTheme(root: HTMLElement, colors: ThemeColors | null): void 
   for (const [name, value] of Object.entries(deriveTheme(colors))) root.style.setProperty(name, value)
 }
 
-// The last theme is remembered per host so the next visit paints with the
-// restaurant's colors from the first frame instead of flashing the default.
+// The last theme is remembered per host so the next visit paints with the //
 const cacheKey = (host: string) => `nawy-theme:${host}`
 
 export function saveThemeCache(

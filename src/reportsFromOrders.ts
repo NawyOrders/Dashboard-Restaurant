@@ -8,8 +8,7 @@ import type {
   ReportsSummary,
 } from './api/types'
 
-// Orders that count as sales: accepted and later. New (0, not yet accepted),
-// rejected (2) and cancelled by the restaurant (7) are left out.
+// Orders that count as sales: accepted and later
 const COUNTED_STATUSES = new Set([1, 3, 4, 5, 6, 8])
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -17,8 +16,7 @@ const RANGE_DAYS: Record<ReportRange, number> = { today: 1, week: 7, month: 30 }
 
 export type ReportWindow = { from: Date; to: Date; previousFrom: Date }
 
-// "today" starts at local midnight; week and month are the last 7 / 30 local
-// days including today. The previous window has the same length right before.
+// "today" starts at local midnight; week and month are the last 7 / 30 local // days
 export function reportWindow(range: ReportRange, now: Date): ReportWindow {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const days = RANGE_DAYS[range]
@@ -49,7 +47,7 @@ export function ordersInWindow(orders: AdminOrderListItem[], from: Date, to: Dat
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
-// 0 = cash, 2 = wallet, anything else = InstaPay (same mapping as the orders page).
+// 0 = cash, 2 = wallet, anything else = InstaPay (same mapping as the orders page)
 export function buildPayments(orders: AdminOrderListItem[]): PaymentBreakdown[] {
   const counts = { cash: 0, instapay: 0, wallet: 0 }
   for (const order of orders) {
@@ -101,8 +99,7 @@ function ymd(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-// Builds the dashboard report from real orders because the backend has no
-// reports endpoint. Net profit is revenue without VAT (no cost data exists).
+// Builds the dashboard report from real orders because the backend has no // reports
 export function buildReportSummary(
   range: ReportRange,
   allOrders: AdminOrderListItem[],
@@ -133,7 +130,7 @@ export function buildReportSummary(
 
 export const REPORT_DAY_MS = DAY_MS
 
-// Revenue per local day, oldest first, for the last `days` days including today.
+// Revenue per local day, oldest first, for the last days days including today
 export function buildDailyRevenue(orders: AdminOrderListItem[], days: number, now: Date): { date: Date; revenue: number }[] {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
   const buckets = Array.from({ length: Math.max(days, 0) }, (_, index) => ({
@@ -148,7 +145,7 @@ export function buildDailyRevenue(orders: AdminOrderListItem[], days: number, no
   return buckets
 }
 
-// Percent change as text input for the stat cards: null when there is nothing to compare with.
+// Percent change as text input for the stat cards
 export function percentChange(current: number, previous: number): number | null {
   if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null
   return round2(((current - previous) / previous) * 100)
@@ -203,7 +200,7 @@ export function buildHomeOverview(allOrders: AdminOrderListItem[], details: Admi
   }
 }
 
-// Sums consecutive days into buckets of `size` (the month chart uses 4 weeks).
+// Sums consecutive days into buckets of size (the month chart uses 4 weeks)
 export function bucketDays(days: { date: Date; revenue: number }[], size: number): { date: Date; revenue: number }[] {
   if (size <= 0) return []
   const out: { date: Date; revenue: number }[] = []

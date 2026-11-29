@@ -15,8 +15,7 @@ export type CreateApiOptions = {
   mockLatencyMs?: number
 }
 
-// `?mock=1` opts into seeded sample data; `?mockError=1` additionally simulates
-// a failing backend so error states can be exercised without touching the API.
+// ?mock=1 opts into seeded sample data
 export function isMockRequested(search: string): boolean {
   const params = new URLSearchParams(search)
   return params.get('mock') === '1' || params.get('mockError') === '1'

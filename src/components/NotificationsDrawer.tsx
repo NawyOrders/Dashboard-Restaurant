@@ -227,12 +227,7 @@ type ToastProps = {
   onReject: () => void
 }
 
-/**
- * The live alert card. It carries the actions a cashier actually needs, and
- * only the ones their session allows: the backend enforces the same
- * permissions, so showing a button the staff cannot use would only produce a
- * 403.
- */
+// The live alert card
 export function AlertToastCard({ t, lang, item, permissions, onDismiss, onView, onAccept, onReject }: ToastProps) {
   const labels = t.notifications
   const canAccept = can(permissions, PERMISSIONS.ordersAccept) && item.type === 'OrderPlaced'
@@ -312,10 +307,7 @@ type ToastsProps = {
   onOpenAll: () => void
 }
 
-/**
- * Up to two alerts on screen at once, with the rest counted underneath: during
- * a rush the newest order must never sit behind an older toast.
- */
+// Up to two alerts on screen at once, with the rest counted underneath
 export function NotificationsToasts({ t, lang, alerts, permissions, onDismiss, onView, onAccept, onReject, onOpenAll }: ToastsProps) {
   const labels = t.notifications
   const shown = visibleAlerts(alerts)

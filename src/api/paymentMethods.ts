@@ -23,9 +23,7 @@ export function parsePaymentMethod(value: unknown): RestaurantPaymentMethodConfi
   }
 }
 
-// Client-side checks that mirror the reference limits and invariants, so
-// obviously invalid requests never reach the server. The server stays the
-// source of truth and re-validates everything.
+// Client-side checks that mirror the reference limits and invariants
 export function validatePaymentMethodUpdate(method: PaymentMethodName, input: UpdatePaymentMethodInput): void {
   if (!isPaymentMethodName(method)) throw new ApiError('validation')
   for (const name of [input.nameAr, input.nameEn]) {

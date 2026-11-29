@@ -9,7 +9,7 @@ export type ManageModule = {
   title: (lang: Lang) => string
   subtitle: (lang: Lang) => string
   permissions: PermissionKey[]
-  // Visible to the restaurant owner only. The API checks the role, not a permission key.
+  // Visible to the restaurant owner only
   ownerOnly?: boolean
 }
 

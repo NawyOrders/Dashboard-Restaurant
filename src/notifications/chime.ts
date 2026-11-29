@@ -1,9 +1,4 @@
-/**
- * The new-order chime. Browsers refuse to start audio before the staff member
- * has interacted with the page, so the context is created on the first click or
- * key press and reused afterwards. Muting is a preference, stored next to the
- * other dashboard settings.
- */
+// The new-order chime
 const MUTE_KEY = 'nawy-notifications-muted'
 
 let context: AudioContext | null = null
@@ -34,7 +29,7 @@ function audioCtor(): AudioContextCtor | null {
   return ctor ?? null
 }
 
-/** Called on the first gesture; a no-op when the browser has no Web Audio. */
+// Called on the first gesture; a no-op when the browser has no Web Audio
 export function unlockAudio(): void {
   const Ctor = audioCtor()
   if (!Ctor) return
@@ -52,14 +47,13 @@ export function unlockAudio(): void {
 
 export type ChimeKind = 'order' | 'proof'
 
-// A new order rises (two sine notes); a payment proof falls (three softer
-// triangle notes), so the cashier can tell them apart without looking.
+// A new order rises (two sine notes); a payment proof falls
 export const CHIME_NOTES: Record<ChimeKind, { type: OscillatorType; frequencies: number[]; step: number; peak: number }> = {
   order: { type: 'sine', frequencies: [880, 1320], step: 0.18, peak: 0.7 },
   proof: { type: 'triangle', frequencies: [988, 784, 659], step: 0.16, peak: 0.6 },
 }
 
-/** Short notes at a high but unclipped level, so a busy counter hears them. */
+// Short notes at a high but unclipped level, so a busy counter hears them
 export function playChime(kind: ChimeKind = 'order'): void {
   if (!context || context.state !== 'running') return
   const now = context.currentTime

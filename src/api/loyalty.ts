@@ -1,7 +1,6 @@
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 
-// Owner-only loyalty program: /api/v1/admin/loyalty (config, status, rewards).
-// The staff token is the tenant identity. Roles Owner and RestaurantOwner only.
+// Owner-only loyalty program: /api/v1/admin/loyalty (config, status, rewards)
 export type LoyaltyRewardType = 'FreeMenuItem' | 'FixedDiscountVoucher' | 'PercentageDiscountVoucher' | 'FreeDeliveryVoucher'
 
 export const LOYALTY_REWARD_TYPES: readonly LoyaltyRewardType[] = [
@@ -264,8 +263,7 @@ export function parseLoyaltyReward(value: unknown): LoyaltyReward {
   }
 }
 
-// Only https addresses are used for images and uploads. Anything else (a
-// javascript: or data: address, plain http) is dropped or refused.
+// Only https addresses are used for images and uploads
 export function safeHttpsUrl(value: string | null): string | null {
   if (!value) return null
   try {
@@ -289,8 +287,7 @@ export function parseLoyaltyImageUploadUrl(value: unknown): LoyaltyImageUploadUr
   }
 }
 
-// Clears the fields the chosen reward type must not carry. The API answers 422
-// when a leftover value from a previous type is sent.
+// Clears the fields the chosen reward type must not carry
 export function normalizeRewardPayload(input: SaveLoyaltyRewardInput): SaveLoyaltyRewardInput {
   const base = { ...input }
   switch (input.rewardType) {
@@ -340,8 +337,7 @@ export function validateLoyaltyReward(input: SaveLoyaltyRewardInput): void {
   }
 }
 
-// Returns the list of problems with a program config, as keys the page can
-// translate. An empty list means the config can be saved.
+// Returns the list of problems with a program config, as keys the page can // translate
 export type LoyaltyIssue =
   | 'names'
   | 'pointValue'
@@ -402,8 +398,7 @@ export function configToInput(config: LoyaltyConfig): SaveLoyaltyConfigInput {
   return structuredClone(input)
 }
 
-// Same maths as the API: net food spend is subtotal minus product discount,
-// without delivery or VAT. Used by the live preview box.
+// Same maths as the API: net food spend is subtotal minus product discount
 export function simulateOrderLoyaltyPoints(params: {
   isEnabled: boolean
   orderSubTotal: number

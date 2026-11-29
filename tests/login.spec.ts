@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test'
 import { staffLoginResponse } from '../src/test/fixtures'
 import { translations } from '../src/i18n'
 
-// Every authentication response here is intercepted. These tests never submit
-// credentials to the real tenant server and do not prove real-account login.
+// Every authentication response here is intercepted
 for (const width of [320, 390, 768, 1280, 1440]) {
   for (const lang of ['ar', 'en'] as const) {
     test(`login layout ${lang} ${width}px`, async ({ page }, testInfo) => {

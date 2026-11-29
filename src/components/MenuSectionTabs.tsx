@@ -2,8 +2,7 @@ import { canAny } from '../authz'
 import type { Lang } from '../i18n'
 import { MANAGE_MODULES } from '../manage/modules'
 
-// The three pages that make up menu management. They share one tab bar so
-// Categories and Add-ons are reached from inside Menu items.
+// The three pages that make up menu management
 export const MENU_SECTION_PATHS = ['/manage/menu-items', '/manage/categories', '/manage/addons'] as const
 
 type Props = {

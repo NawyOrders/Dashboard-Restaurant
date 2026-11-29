@@ -9,12 +9,7 @@ import { TopItems } from './TopItems'
 
 const t = translations.en
 
-/**
- * The dashboard's small shared widgets. They look decorative, but the status
- * badge is how staff read an order at a glance and the stat card is the only
- * way into the details dialog, so the tests pin what they show and what they
- * open rather than the classes behind them.
- */
+// The dashboard's small shared widgets
 
 describe('StatusBadge', () => {
   it('shows the label the caller translated', () => {

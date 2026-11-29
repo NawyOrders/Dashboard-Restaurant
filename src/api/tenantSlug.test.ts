@@ -6,7 +6,7 @@ function ok(data: unknown) {
   return new Response(JSON.stringify({ statusCode: 200, isSuccess: true, data }), { status: 200 })
 }
 
-// The dashboard is multi-tenant: the restaurant comes from the host name only.
+// The dashboard is multi-tenant: the restaurant comes from the host name only
 describe('the restaurant slug in the host decides which API is called', () => {
   it.each(['pablo', 'burger-house', 'cafe-7', 'a'])('reads the menu from %s.api.nawyorders.com', async (slug) => {
     const resolution = resolveApiOrigin(`${slug}.admin.nawyorders.com`, '')

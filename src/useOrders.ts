@@ -13,8 +13,7 @@ export type RemoteOrders = {
   reload: () => void
 }
 
-// Fetches restaurant-scoped orders through the Api contract. The backend owns
-// tenant isolation and permissions; this hook only manages view state.
+// Fetches restaurant-scoped orders through the Api contract
 export function useOrders(api: Api | null, lang: Lang): RemoteOrders {
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [rows, setRows] = useState<OrderRow[]>([])
@@ -48,8 +47,7 @@ export type RemoteLiveOrders = {
   reload: () => void
 }
 
-// Fetches the restaurant-scoped order list for the live board. The backend
-// owns tenant isolation and permissions; this hook only manages view state.
+// Fetches the restaurant-scoped order list for the live board
 export function useLiveOrders(
   api: Api | null,
   lang: Lang,
@@ -79,8 +77,7 @@ export function useLiveOrders(
     return () => controller.abort()
   }, [api, lang, nonce])
 
-  // A new order pushed over SignalR re-runs the list fetch so the board
-  // reflects the server state (group routing already filtered by branch).
+  // A new order pushed over SignalR re-runs the list fetch so the board // reflects the
   useEffect(() => {
     if (!live) return
     return live.subscribe((payload) => {

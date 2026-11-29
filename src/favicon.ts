@@ -1,6 +1,4 @@
-// Browser-tab icon from the restaurant's own branding. The logo is used when
-// there is a safe (https) one; otherwise a small SVG with the first letter of
-// the restaurant name, or a plain neutral mark when there is no name either.
+// Browser-tab icon from the restaurant's own branding
 
 const NEUTRAL_BG = '#1f2937'
 
@@ -24,8 +22,7 @@ export function letterFaviconHref(name: string | null | undefined): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-// `logoUrl` is expected to be already checked by safeLogoUrl (https only);
-// it is checked again here so this function is safe on its own.
+// logoUrl is expected to be already checked by safeLogoUrl (https only)
 export function faviconHref(name: string | null | undefined, logoUrl: string | null | undefined): string {
   if (logoUrl) {
     try {

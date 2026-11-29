@@ -1,14 +1,9 @@
-// Menu images come back as an object key, not a URL. The key is only readable
-// under the tenant's own public storage prefix, which the tenant's branding
-// already points at (its logo lives in the same bucket). Nothing about a
-// specific restaurant is hard-coded here: without a branding URL, or when the
-// key is not under a public storage prefix, the item keeps no image.
+// Menu images come back as an object key, not a URL
 const PUBLIC_PREFIX = '/storage/v1/object/public/'
 
 let mediaBase: string | null = null
 
-// Derives https://<project>/storage/v1/object/public/<bucket> from any public
-// storage URL of the same tenant (its logo, favicon or banner).
+// Derives https://<project>/storage/v1/object/public/<bucket> from any public //
 export function mediaBaseFromUrl(url: string | null | undefined): string | null {
   if (!url) return null
   let parsed: URL
@@ -34,7 +29,7 @@ export function currentMediaBase(): string | null {
   return mediaBase
 }
 
-// An explicit URL wins; otherwise the key is resolved under the media base.
+// An explicit URL wins; otherwise the key is resolved under the media base
 export function resolveItemImageUrl(
   imageKey: string | null | undefined,
   imageUrl: string | null | undefined,

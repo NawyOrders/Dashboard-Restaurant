@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { T } from '../i18n'
 import { isAudioLocked, subscribeAudioState, unlockAudio } from '../notifications/chime'
 
-/** True until the browser lets the page make sound; updates when that changes. */
+// True until the browser lets the page make sound; updates when that changes
 export function useAudioLocked(): boolean {
   const [locked, setLocked] = useState(() => isAudioLocked())
   useEffect(() => {
@@ -15,10 +15,7 @@ export function useAudioLocked(): boolean {
 
 type Props = { t: T; visible: boolean }
 
-/**
- * Browsers refuse sound until the person touches the page once. This bar stays
- * on top until they do, so a silent dashboard is never a surprise.
- */
+// Browsers refuse sound until the person touches the page once
 export function AudioLockBanner({ t, visible }: Props) {
   if (!visible) return null
   return (

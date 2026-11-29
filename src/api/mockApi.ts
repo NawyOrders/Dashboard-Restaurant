@@ -113,14 +113,13 @@ import {
 import { requireId, validatePaging } from './shared'
 import { validatePaymentMethodUpdate } from './paymentMethods'
 
-// Role ids used by the mock staff directory. Real ids come from GET /api/v1/admin/roles.
+// Role ids used by the mock staff directory
 const MOCK_ROLE_IDS = {
   owner: '00000000-0000-7000-8000-0000000000c1',
   orderStaff: '00000000-0000-7000-8000-0000000000c2',
 }
 
-// The server's assignable catalog: owner-only permissions are filtered out of
-// GET /api/v1/admin/permissions, so the mock mirrors the 14 remaining keys.
+// The server's assignable catalog: owner-only permissions are filtered out of // GET
 const MOCK_PERMISSIONS: PermissionInfo[] = [
   { key: PERMISSIONS.ordersView, module: 'orders', description: 'View live orders, order history, and customer details', nameEn: 'View Orders', nameAr: 'عرض الطلبات', descriptionEn: 'View live orders, order history, and customer details', descriptionAr: 'عرض الطلبات الحالية وسجل الطلبات وتفاصيل العملاء', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [] },
   { key: PERMISSIONS.ordersReceive, module: 'orders', description: 'Receive incoming orders and listen to live order alerts', nameEn: 'Receive Live Orders', nameAr: 'استقبال الطلبات المباشرة', descriptionEn: 'Receive incoming orders and listen to live order alerts', descriptionAr: 'استقبال الطلبات الجديدة وتنبيهاتها الفورية', groupNameEn: 'Orders', groupNameAr: 'الطلبات', dependsOn: [PERMISSIONS.ordersView] },
@@ -193,9 +192,7 @@ const MOCK_PAYMENT_METHODS: RestaurantPaymentMethodConfig[] = [
   { paymentMethod: 'MobileWallet', nameAr: 'محفظة إلكترونية', nameEn: 'Mobile Wallet', accountIdentifier: '01001234567', isEnabled: false, requiresVerificationProof: true, instructionsAr: null, instructionsEn: null },
 ]
 
-// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected,
-// 3=Preparing, 4=Ready, 5=OutForDelivery, 6=Completed, 7=CancelledByRestaurant,
-// 8=Closed. The mock covers every board column.
+// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected
 const MOCK_BRANDING: RestaurantBranding = {
   tenantId: '00000000-0000-4000-8000-0000000000aa',
   nameAr: 'كرم الشام',
@@ -567,7 +564,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
     if (fail) throw new ApiError('service')
   }
 
-  // The real server prices items from the menu; the mock uses a flat unit price.
+  // The real server prices items from the menu; the mock uses a flat unit price
   const MOCK_UNIT_PRICE = 100
 
   function offerStatus(offer: Pick<PromotionalOffer, 'isActive' | 'startsAtUtc' | 'endsAtUtc'>): PromotionalOffer['status'] {
@@ -604,7 +601,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       descriptionAr: input.descriptionAr ?? null,
       descriptionEn: input.descriptionEn ?? null,
       imageKey,
-      // The preview has no CDN; screens show a placeholder instead of a dead URL.
+      // The preview has no CDN; screens show a placeholder instead of a dead URL
       imageUrl: null,
       imageSource: keepImage ? previous.imageSource : (input.imageSource ?? 'ManualUpload'),
       originalPrice,
@@ -738,8 +735,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
         target.status = targetStatus
         return
       }
-      // Live-order IDs are page-seeded; keep their transition state inside the
-      // mock adapter so a reload of the page can be wired later.
+      // Live-order IDs are page-seeded; keep their transition state inside the // mock
       if (/^#\d{3,}$/.test(id)) {
         liveStatuses.set(id, targetStatus)
         return
@@ -763,7 +759,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       target.status = 2
     },
 
-    // Mirrors the reference: non-cash needs ProofSubmitted (2), cash needs CashDue (0).
+    // Mirrors the reference: non-cash needs ProofSubmitted (2), cash needs CashDue (0)
     async confirmPayment(id: string, signal?: AbortSignal): Promise<void> {
       await guard(signal)
       if (!id.trim()) throw new ApiError('validation')
@@ -1630,7 +1626,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
         ...category,
         items: category.items.map((entry) => ({ ...entry })),
       }))
-      // Items created through the admin endpoints show up under their category.
+      // Items created through the admin endpoints show up under their category
       const added = categories
         .filter((category) => category.isActive && managedItems.some((item) => item.isActive && item.categoryId === category.id))
         .map((category) => {
@@ -1669,8 +1665,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       return cloneReport(reports[range])
     },
 
-    // Mock mode has no inbox: an empty feed is the honest answer, and the bell
-    // stays at zero instead of showing made-up orders.
+    // Mock mode has no inbox: an empty feed is the honest answer
     async listNotifications(): Promise<NotificationFeed> {
       return { items: [], unreadCount: 0, nextCursor: null, hasMore: false, timeZoneId: null }
     },

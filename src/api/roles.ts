@@ -1,13 +1,13 @@
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 
-// Roles and permissions (reference section 18). Owner / RestaurantOwner only.
+// Roles and permissions (reference section 18)
 export type RoleKind = 'Owner' | 'Seeded' | 'Custom'
 export const ROLE_KINDS: readonly RoleKind[] = ['Owner', 'Seeded', 'Custom']
 
 export type PermissionInfo = {
   key: string
   module: string
-  /** Alias of descriptionEn, kept for callers that only read one description. */
+  // Alias of descriptionEn, kept for callers that only read one description
   description: string
   nameEn: string
   nameAr: string
@@ -108,7 +108,7 @@ function validateDescription(description: string | null | undefined): void {
   if (description != null && description.length > 500) throw new ApiError('validation')
 }
 
-// Unknown keys are rejected by the server (422); the client only checks shape.
+// Unknown keys are rejected by the server (422); the client only checks shape
 export function validatePermissionKeys(keys: string[]): void {
   if (!Array.isArray(keys)) throw new ApiError('validation')
   if (!keys.every((key) => typeof key === 'string' && key.trim().length > 0)) throw new ApiError('validation')

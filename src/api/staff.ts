@@ -1,8 +1,7 @@
 import { ApiError, isRecord, stringOrNull } from './types'
 import { isUuid } from './shared'
 
-// Staff management (reference section 17). Owner / RestaurantOwner only; the
-// route prefix is /api/v1/staff (no /admin).
+// Staff management (reference section 17)
 export type StaffStatus = 'Active' | 'Inactive' | 'PendingInvitation'
 export const STAFF_STATUSES: readonly StaffStatus[] = ['Active', 'Inactive', 'PendingInvitation']
 
@@ -93,7 +92,7 @@ export function validateInviteStaff(input: InviteStaffInput): void {
   }
 }
 
-// PUT /api/v1/staff/{id}/branches requires at least one branch and no duplicates.
+// PUT /api/v1/staff/{id}/branches requires at least one branch and no duplicates
 export function validateStaffBranches(input: UpdateStaffBranchesInput): void {
   if (!Array.isArray(input.branchIds) || input.branchIds.length < 1) throw new ApiError('validation')
   if (!input.branchIds.every(isUuid) || new Set(input.branchIds).size !== input.branchIds.length) {

@@ -17,8 +17,7 @@ type Props = {
   onToggleLang: () => void
   onSuccess: (session: Session) => void
   initialNotice?: string
-  // The restaurant's own name and logo from its public branding. Without it the
-  // screen keeps the neutral defaults.
+  // The restaurant's own name and logo from its public branding
   brand?: TenantBrand
 }
 

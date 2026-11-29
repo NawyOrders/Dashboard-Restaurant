@@ -1,10 +1,6 @@
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 
-/**
- * Staff notifications (API reference: admin order & payment-proof
- * notifications). Two kinds arrive on the hub and both are persisted in the
- * same inbox, so one shape carries them to the UI.
- */
+// Staff notifications (API reference: admin order & payment-proof notifications)
 export type NotificationType = 'OrderPlaced' | 'PaymentProofSubmitted'
 
 export type NotificationFulfilment = 'Delivery' | 'Pickup'
@@ -65,8 +61,7 @@ function fulfilment(value: unknown): NotificationFulfilment {
 }
 
 function notificationType(value: unknown): NotificationType {
-  // The hub calls the second event OrderPaymentProofSubmitted; the inbox row
-  // persists it as PaymentProofSubmitted. Both reach the same UI.
+  // The hub calls the second event OrderPaymentProofSubmitted
   const text = stringOrNull(value) ?? ''
   if (text === 'OrderPlaced') return 'OrderPlaced'
   if (text === 'PaymentProofSubmitted' || text === 'OrderPaymentProofSubmitted') return 'PaymentProofSubmitted'
@@ -96,8 +91,7 @@ export function parseNotificationItem(value: unknown): NotificationItem {
     currency: stringOrNull(value.currency) ?? 'EGP',
     paymentMethod: stringOrNull(value.paymentMethod) ?? '',
     requiresPaymentProof: value.requiresPaymentProof === true,
-    // OrderPlaced uses placedAtUtc, the proof event uses submittedAtUtc and the
-    // inbox uses createdAtUtc. One field downstream, as the reference asks.
+    // OrderPlaced uses placedAtUtc, the proof event uses submittedAtUtc and the // inbox
     createdAtUtc:
       stringOrNull(value.createdAtUtc) ??
       stringOrNull(value.placedAtUtc) ??

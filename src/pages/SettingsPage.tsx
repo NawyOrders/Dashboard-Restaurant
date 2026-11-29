@@ -26,7 +26,7 @@ export type SettingsPageProps = {
   onToast: (message: string) => void
   // Opens the management hub (offers and the other admin modules).
   onOpenManage?: () => void
-  // Set-up pages (branches, payments, roles) shown above the settings cards.
+  // Set-up pages (branches, payments, roles) shown above the settings cards
   adminLinks?: ReactNode
 }
 

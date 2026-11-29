@@ -25,15 +25,11 @@ export type OrdersPageProps = {
   onToast: (message: string) => void
   // SignalR hub settings for live "OrderPlaced" events; null in mock mode.
   ordersHub?: OrdersHubConfig | null
-  /** Hours-aware status badge; falls back to a plain connected badge when absent. */
+  // Hours-aware status badge; falls back to a plain connected badge when absent
   presence?: Presence
-  // Permission keys from the signed-in session (API reference section 5).
-  // Action buttons the user is not entitled to are hidden; the backend still
-  // enforces the same permissions server-side.
+  // Permission keys from the signed-in session (API reference section 5)
   permissions?: readonly string[]
-  // Called after any successful order mutation (accept, reject, status
-  // transition, payment proof decision) so the shell can refresh the sidebar
-  // badge immediately instead of waiting for the next poll.
+  // Called after any successful order mutation (accept, reject, status // transition
   onOrdersChanged?: () => void
 }
 
@@ -83,8 +79,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   // Rejected (2), cancelled (7) and closed (8) orders leave the board.
   const [details, setDetails] = useState<Record<string, AdminOrderDetails>>({})
 
-  // The list endpoint omits lines and phone; fetch details for the detailed
-  // (new-column) cards only.
+  // The list endpoint omits lines and phone; fetch details for the detailed //
   useEffect(() => {
     const fresh = remoteOrders.filter((order) => order.statusCode === 0 && order.orderId)
     if (!fresh.length) return
@@ -130,8 +125,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     [remoteOrders, overrides, rejected, paymentOverrides, details],
   )
 
-  // Count from the merged board (optimistic overrides included) so the
-  // subtitle drops as soon as an order moves on, not after the next reload.
+  // Count from the merged board (optimistic overrides included) so the // subtitle drops
   const activeCount = orders.filter((order) => order.status !== 'delivered').length
 
   const grouped = useMemo(() => {

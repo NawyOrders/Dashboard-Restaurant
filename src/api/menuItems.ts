@@ -8,8 +8,7 @@ import {
   type OfferImageUploadUrl,
 } from './offers'
 
-// Admin menu items and images (reference section 12). All need menu.edit.
-// The branch availability PATCH lives with the menu availability PR (#21).
+// Admin menu items and images (reference section 12)
 export type MenuItemImageUploadRequest = OfferImageUploadRequest
 export type MenuItemImageUploadUrl = OfferImageUploadUrl
 export const parseMenuItemImageUploadUrl = parseOfferImageUploadUrl
@@ -65,8 +64,7 @@ export type CreateMenuItemInput = {
   branchAvailabilities?: MenuItemBranchAvailabilityInput[] | null
 }
 
-// PUT: imageKey null keeps the image; sizes null keeps sizes, [] clears them,
-// a non-empty array replaces them all.
+// PUT: imageKey null keeps the image; sizes null keeps sizes, [] clears them
 export type UpdateMenuItemInput = CreateMenuItemInput
 
 function parseSize(value: unknown): MenuItemSize {

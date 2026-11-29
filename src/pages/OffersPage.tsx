@@ -18,7 +18,7 @@ export type OffersPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  // True when the API is the real backend: banner bytes are PUT to the signed URL.
+  // True when the API is the real backend: banner bytes are PUT to the signed URL
   uploadsEnabled: boolean
   onToast: (message: string) => void
 }
@@ -30,7 +30,7 @@ const TONES: Record<OfferStatus, 'good' | 'gold' | 'muted' | 'bad'> = {
   Expired: 'bad',
 }
 
-// The preview menu uses short ids; the offers API wants UUIDs. Real UUIDs pass through.
+// The preview menu uses short ids; the offers API wants UUIDs
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function offerItemId(id: string): string {
   if (UUID.test(id)) return id
@@ -54,8 +54,7 @@ type Draft = {
   file: File | null
 }
 
-// A sized item is picked one size at a time, so the picker lists a choice per
-// size and the choice value carries both ids.
+// A sized item is picked one size at a time
 type Choice = { value: string; item: MenuItem; sizeId: string | null; label: { ar: string; en: string }; price: number }
 const choiceValue = (menuItemId: string, sizeId?: string | null) => (sizeId ? `${menuItemId}|${sizeId}` : menuItemId)
 function menuChoices(menuItems: MenuItem[]): Choice[] {
@@ -295,8 +294,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       return
     }
     const items = draft.rows.filter((row) => row.menuItemId).map((row) => ({ menuItemId: offerItemId(row.menuItemId), ...(row.itemSizeId ? { itemSizeId: row.itemSizeId } : {}), quantity: Number(row.quantity) }))
-    // The API refuses an offer price that is not below the items' original
-    // price, so say that here instead of sending a request that will fail.
+    // The API refuses an offer price that is not below the items' original // price
     const originalTotal = draft.rows.reduce((sum, row) => {
       const choice = choices.find((entry) => entry.value === choiceValue(row.menuItemId, row.itemSizeId))
       return sum + (choice ? choice.price * (Number(row.quantity) || 0) : 0)
@@ -322,8 +320,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       items,
     }
     setSaving(true)
-    // Tell an image upload failure apart from a failure saving the offer, so the
-    // message names the step that failed instead of one generic error.
+    // Tell an image upload failure apart from a failure saving the offer
     let stage: 'upload' | 'presign' | 'storage' | 'save' = 'save'
     try {
       let imageKey: string | null = null
@@ -493,8 +490,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
   )
 }
 
-// Maps the API's validation keys to the message that names the failing field.
-// Unknown keys fall back to the generic save failure.
+// Maps the API's validation keys to the message that names the failing field
 function offerSaveMessage(
   cause: unknown,
   o: { imageRequired: string; priceTooHigh: string; invalid: string },
@@ -507,8 +503,7 @@ function offerSaveMessage(
     return originalTotal > 0 ? o.priceTooHigh.replace('{original}', String(Math.round(originalTotal))) : o.invalid
   }
   if (fields.some((key) => /title|description/i.test(key))) return o.invalid
-  // Unknown failure: show what the server said so the cause can be read off the
-  // screen instead of guessed (a field message, else the error code).
+  // Unknown failure: show what the server said so the cause can be read off the // screen
   if (cause instanceof ApiError) {
     const [key] = fields
     const detail = key ? `${key}: ${cause.fieldErrors[key]}` : cause.code

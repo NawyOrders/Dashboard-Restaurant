@@ -182,8 +182,7 @@ describe('restaurant staff API adapter', () => {
     respond(staffRefreshResponse())
     const first = await refreshSession(session)
     expect(first.refreshToken).toBe('test-refresh-token-rotated')
-    // A second refresh attempt with the OLD (now rotated) token must not hit
-    // the server again: reusing it would revoke the whole session family.
+    // A second refresh attempt with the OLD
     const second = await refreshSession(session)
     expect(second).toEqual(first)
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -285,9 +284,7 @@ describe('tenant API origin resolution', () => {
 })
 
 describe('session refresh', () => {
-  // A finished refresh replays its rotated pair to a caller still holding the
-  // revoked token (remount race), so each case mints its own token to exercise
-  // the server path.
+  // A finished refresh replays its rotated pair to a caller still holding the // revoked
   let tokenSeq = 0
   const session = () => ({
     apiOrigin: API_BASE_URL,

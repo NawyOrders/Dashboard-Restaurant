@@ -1,8 +1,6 @@
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 
-// Discount coupons: GET/POST /api/v1/admin/coupons, PATCH/DELETE /{couponId}.
-// The endpoints need offers.manage. The storefront checks a code with
-// POST /api/v1/coupons/validate, so what staff save here is what customers get.
+// Discount coupons: GET/POST /api/v1/admin/coupons, PATCH/DELETE /{couponId}
 export type CouponDiscountType = 'Percentage' | 'FixedAmount' | 'FreeDelivery'
 export type CouponStatus = 'Scheduled' | 'Active' | 'Expired' | 'Exhausted' | 'Disabled'
 
@@ -50,8 +48,7 @@ export type CreateCouponInput = {
   notifyCustomers: boolean
 }
 
-// PATCH only changes what is sent. A limit is removed with its clear flag,
-// because a missing field means "leave as is".
+// PATCH only changes what is sent
 export type UpdateCouponInput = {
   code?: string
   titleAr?: string

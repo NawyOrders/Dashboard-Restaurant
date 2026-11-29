@@ -8,9 +8,7 @@ import { translations } from './i18n'
 import MenuPage from './pages/MenuPage'
 import SettingsPage from './pages/SettingsPage'
 
-// Security regression suite: guards the hardening invariants (transport
-// safety, storage hygiene, markup injection, deployment headers) so a future
-// change cannot silently weaken them.
+// Security regression suite: guards the hardening invariants (transport // safety
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -66,9 +64,7 @@ describe('deployment security headers', () => {
   })
 
   it('keeps the container that actually serves production in step with vercel.json', () => {
-    // Production is the nginx container on the VPS, so the header list above is
-    // only a promise while nginx.conf sends the same values. Read both files and
-    // compare them instead of trusting that a change reached both.
+    // Production is the nginx container on the VPS
     const nginx = readFileSync(process.cwd() + '/nginx.conf', 'utf8')
     const nginxHeaders = new Map(
       [...nginx.matchAll(/add_header\s+([A-Za-z-]+)\s+"([^"]*)"/g)].map((match) => [
@@ -83,15 +79,13 @@ describe('deployment security headers', () => {
   })
 
   it('asks browsers to stay on HTTPS', () => {
-    // The API and the storefront already send this; the dashboard is served by
-    // the same Caddy edge, so it must not be the one host that allows a downgrade.
+    // The API and the storefront already send this
     expect(globalHeaders.get('Strict-Transport-Security')).toBe('max-age=31536000')
     const nginx = readFileSync(process.cwd() + '/nginx.conf', 'utf8')
     const hsts = [...nginx.matchAll(/add_header\s+Strict-Transport-Security\s+"([^"]*)"/g)].map(
       (match) => match[1],
     )
-    // Both locations that add their own headers need it: nginx drops inherited
-    // add_header directives once a location declares one.
+    // Both locations that add their own headers need it
     expect(hsts).toEqual(['max-age=31536000', 'max-age=31536000'])
   })
 

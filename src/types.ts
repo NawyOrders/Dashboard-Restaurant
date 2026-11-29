@@ -11,7 +11,7 @@ export type LiveOrderLine = {
 }
 
 export type LiveOrder = {
-  // Display id shown on the card; orderId is the backend id used by the API.
+  // Display id shown on the card; orderId is the backend id used by the API
   id: string
   orderId?: string
   statusCode?: number
@@ -24,7 +24,7 @@ export type LiveOrder = {
   status: LiveOrderStatus
   payment: LiveOrderPayment
   paymentConfirmed?: boolean
-  // PaymentStatus code: 0 CashDue, 1 AwaitingProof, 2 ProofSubmitted, 3 Confirmed, 4 ProofRejected.
+  // PaymentStatus code: 0 CashDue, 1 AwaitingProof, 2 ProofSubmitted, 3 Confirmed
   paymentStatus?: number
   lines: LiveOrderLine[]
 }

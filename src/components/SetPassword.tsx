@@ -5,9 +5,7 @@ import type { SetPasswordErrorCode } from '../setPassword'
 import type { Lang } from '../i18n'
 import { SpinnerIcon, UtensilsIcon } from '../icons'
 
-// Public activation page for an invited staff member (reference section 8).
-// The emailed link carries the address and the raw token as `email` and
-// `token` query parameters; both stay editable in case a link is cut short.
+// Public activation page for an invited staff member (reference section 8)
 const copy = {
   ar: {
     dir: 'rtl' as const,

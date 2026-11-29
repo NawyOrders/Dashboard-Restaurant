@@ -21,7 +21,7 @@ export type AddOnsPageProps = {
 type ItemChoice = { id: string; label: string }
 const PAGE_SIZE = 20
 
-// Menu add-ons. All endpoints need menu.edit, so the screen is for menu.edit only.
+// Menu add-ons
 export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOnsPageProps) {
   const c = manageCopy[lang]
   const a = c.addons

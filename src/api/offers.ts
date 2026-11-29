@@ -173,8 +173,7 @@ export function validateOfferImageRequest(input: OfferImageUploadRequest): void 
   }
 }
 
-// Checks the rules the reference lists for the request body. The server still
-// computes originalPrice and enforces offerPrice < originalPrice.
+// Checks the rules the reference lists for the request body
 function validateCommon(input: UpdateOfferInput | CreateOfferInput): void {
   if (!OFFER_KINDS.includes(input.kind)) throw new ApiError('validation')
   for (const title of [input.titleAr, input.titleEn]) {

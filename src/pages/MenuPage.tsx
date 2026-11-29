@@ -72,7 +72,7 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
     }
   }, [api, reloadKey])
 
-  // Availability is per branch: load the branch list to know the toggle target.
+  // Availability is per branch: load the branch list to know the toggle target
   useEffect(() => {
     let cancelled = false
     api

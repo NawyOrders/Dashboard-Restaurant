@@ -358,8 +358,7 @@ function InviteForm({ t, lang, api, roles, branches, onClose, onDone }: {
   )
                       }
 
-// Names the field the API rejected instead of one generic failure. Unknown keys
-// keep the generic message.
+// Names the field the API rejected instead of one generic failure
 function inviteMessage(cause: unknown, s: { emailTaken: string; roleOrBranch: string; invalid: string }, fallback: string): string {
   const fields = cause instanceof ApiError ? Object.keys(cause.fieldErrors) : []
   if (fields.some((key) => /email/i.test(key))) return s.emailTaken

@@ -7,7 +7,7 @@ export type TenantBrand = { name: string | null; logoUrl: string | null; theme: 
 
 export const NO_BRAND: TenantBrand = { name: null, logoUrl: null, theme: null }
 
-// Only https images are shown; anything else (javascript:, data:, http:) is dropped.
+// Only https images are shown; anything else (javascript:, data:, http:) is dropped
 export function safeLogoUrl(value: string | null | undefined): string | null {
   if (!value) return null
   try {
@@ -43,8 +43,7 @@ export function pickBrand(
   }
 }
 
-// The restaurant's own name and logo from its public branding. Without an api
-// (mock mode) or when the request fails the caller keeps its neutral defaults.
+// The restaurant's own name and logo from its public branding
 export function useBranding(api: Api | null | undefined, lang: Lang): TenantBrand {
   const [brand, setBrand] = useState<TenantBrand>(NO_BRAND)
   useEffect(() => {
