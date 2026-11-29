@@ -2,11 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Lang } from './i18n'
 import { translations } from './i18n'
-import type { RefreshResult, Session } from './auth'
+import type { Session } from './auth'
 import { canOpenModule, MANAGE_MODULES } from './manage/modules'
 import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
-import { AuthGate, AuthProvider, useAuth } from './authContext'
+import { AuthProvider, useAuth } from './authContext'
 import { BranchScopeProvider, useBranchScope } from './branches/BranchScopeProvider'
 import { createApi, isMockErrorRequested, isMockRequested } from './api'
 import type { OrdersHubConfig } from './realtime/ordersHub'
@@ -175,19 +175,6 @@ export default function App() {
     setSession(next)
   }
 
-  const applyRefreshedSession = (next: RefreshResult) => {
-    setSession((current) => (current ? { ...current, ...next } : current))
-  }
-
-  // A rejected or revoked session returns to the sign-in screen, never to a default role
-  const handleSessionInvalid = () => {
-    if (!session) return
-    sessionVersion.current += 1
-    setSession(null)
-    setNotice('sessionExpired')
-    void revokeSession(session)
-  }
-
   const mockSession = session
     ? session.apiOrigin.startsWith('mock:') ||
       isMockRequested(typeof window === 'undefined' ? '' : window.location.search)
@@ -196,17 +183,10 @@ export default function App() {
   return (
     <BrowserRouter>
       {session ? (
-        <AuthProvider
-          session={session}
-          mock={mockSession}
-          onSessionRefreshed={applyRefreshedSession}
-          onUnauthorized={handleSessionInvalid}
-        >
-          <AuthGate t={t} onSignOut={handleSessionInvalid}>
-            <BranchScopeProvider>
-              <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
-            </BranchScopeProvider>
-          </AuthGate>
+        <AuthProvider session={session} mock={mockSession}>
+          <BranchScopeProvider>
+            <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
+          </BranchScopeProvider>
         </AuthProvider>
       ) : typeof window !== 'undefined' && window.location.pathname === SET_PASSWORD_PATH ? (
         <SetPassword

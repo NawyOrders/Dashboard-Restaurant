@@ -93,23 +93,6 @@ export interface AssignedBranch {
   nameEn: string
 }
 
-export interface BranchScopeContext {
-  isTenantWide: boolean
-  branches: AssignedBranch[]
-}
-
-// GET /api/v1/auth/me: the single source of truth for authorization
-export interface CurrentUserContext {
-  user: {
-    id: string
-    fullName: string | null
-    email: string | null
-    roles: string[]
-  }
-  permissions: string[]
-  branchScope: BranchScopeContext
-}
-
 export type AuthErrorCode =
   | 'invalidCredentials'
   | 'unauthorized'
@@ -191,107 +174,6 @@ async function request(
   } finally {
     clearTimeout(timeout)
     signal?.removeEventListener('abort', abort)
-  }
-}
-
-async function getJson(
-  path: string,
-  accessToken: string,
-  signal?: AbortSignal,
-): Promise<{ status: number; ok: boolean; body: unknown }> {
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  let timedOut = false
-  const timeout = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, REQUEST_TIMEOUT_MS)
-  signal?.addEventListener('abort', abort, { once: true })
-  if (signal?.aborted) controller.abort()
-
-  try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      credentials: 'omit',
-      redirect: 'error',
-      cache: 'no-store',
-      referrerPolicy: 'no-referrer',
-      signal: controller.signal,
-    })
-    let payload: unknown = null
-    if (response.ok) {
-      try {
-        payload = await response.json()
-      } catch {
-        if (controller.signal.aborted) throw new DOMException('Request cancelled', 'AbortError')
-        throw new AuthError('invalidResponse')
-      }
-    }
-    return { status: response.status, ok: response.ok, body: payload }
-  } catch (error) {
-    if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
-    if (error instanceof AuthError) throw error
-    throw new AuthError(timedOut ? 'timeout' : 'network')
-  } finally {
-    clearTimeout(timeout)
-    signal?.removeEventListener('abort', abort)
-  }
-}
-
-function optionalString(value: unknown): string | null {
-  if (value == null) return null
-  if (typeof value !== 'string') throw new AuthError('invalidResponse')
-  return value
-}
-
-function parseBranchScope(value: unknown): BranchScopeContext {
-  if (value == null) return { isTenantWide: false, branches: [] }
-  if (!isRecord(value) || typeof value.isTenantWide !== 'boolean') throw new AuthError('invalidResponse')
-  if (value.branches == null) return { isTenantWide: value.isTenantWide, branches: [] }
-  if (!Array.isArray(value.branches)) throw new AuthError('invalidResponse')
-  const branches = value.branches.map((entry) => {
-    if (!isRecord(entry) || !nonEmptyString(entry.id)) throw new AuthError('invalidResponse')
-    return {
-      id: entry.id,
-      nameAr: optionalString(entry.nameAr) ?? '',
-      nameEn: optionalString(entry.nameEn) ?? '',
-    }
-  })
-  return { isTenantWide: value.isTenantWide, branches }
-}
-
-// Loads the authenticated staff context; 401 means the session needs a refresh
-export async function fetchCurrentUserContext(
-  session: Session,
-  signal?: AbortSignal,
-): Promise<CurrentUserContext> {
-  if (!API_BASE_URL || session.apiOrigin !== API_BASE_URL) throw new AuthError('configuration')
-  const response = await getJson('/api/v1/auth/me', session.accessToken, signal)
-  if (response.status === 401) throw new AuthError('unauthorized')
-  if (response.status === 403) throw new AuthError('forbidden')
-  if (response.status === 429) throw new AuthError('rateLimited')
-  if (!response.ok) throw new AuthError('service')
-
-  const envelope = response.body
-  if (!isRecord(envelope) || envelope.isSuccess !== true || !isRecord(envelope.data)) {
-    throw new AuthError('invalidResponse')
-  }
-  const data = envelope.data
-  if (!isRecord(data.user) || !nonEmptyString(data.user.id)) throw new AuthError('invalidResponse')
-
-  return {
-    user: {
-      id: data.user.id,
-      fullName: optionalString(data.user.fullName),
-      email: optionalString(data.user.email),
-      roles: stringArray(data.user.roles),
-    },
-    permissions: stringArray(data.permissions),
-    branchScope: parseBranchScope(data.branchScope),
   }
 }
 

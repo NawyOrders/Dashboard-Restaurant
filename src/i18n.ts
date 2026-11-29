@@ -242,12 +242,6 @@ export const translations = {
       langToggle: 'English',
       ordersBadge: 12,
     },
-    sessionGate: {
-      loading: 'جارٍ تحميل صلاحيات الحساب…',
-      title: 'تعذّر تحميل صلاحيات حسابك',
-      body: 'لم نتمكن من تأكيد صلاحياتك من الخادم. أعد المحاولة أو سجّل الدخول من جديد.',
-      forbidden: 'هذا الحساب لا يملك صلاحية الوصول إلى لوحة التحكم.',
-    },
     notif: 'الإشعارات',
     auth: {
       welcome: 'أهلاً بعودتك',
@@ -659,12 +653,6 @@ export const translations = {
       settingsSub: 'Restaurant & account management',
       langToggle: 'العربية',
       ordersBadge: 12,
-    },
-    sessionGate: {
-      loading: 'Loading your account access…',
-      title: 'Could not load your account access',
-      body: 'We could not confirm your permissions from the server. Retry or sign in again.',
-      forbidden: 'This account is not allowed to access the dashboard.',
     },
     notif: 'Notifications',
     auth: {
