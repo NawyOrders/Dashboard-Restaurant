@@ -16,6 +16,7 @@ const CAT = '0193a8b0-2222-7000-8000-000000000009'
 const BRANCH = '0193a8b0-0000-7000-8000-000000000010'
 
 const size = (n: string, order: number, isDefault = false) => ({ nameAr: n, nameEn: n, price: 100 + order, sortOrder: order, isDefault })
+const addOn = (n: string, order: number) => ({ nameAr: n, nameEn: n, price: 10 + order, sortOrder: order, isActive: true })
 
 const input: CreateMenuItemInput = {
   categoryId: CAT,
@@ -26,6 +27,7 @@ const input: CreateMenuItemInput = {
   imageKey: 'tenants/1/menu/items/a.webp',
   isVisibleToCustomers: true,
   sizes: [size('Single', 0, true), size('Double', 1)],
+  addOns: [addOn('Cheese', 0)],
   branchAvailabilities: [{ branchId: BRANCH, isAvailable: true }],
 }
 
@@ -43,6 +45,7 @@ const itemRow = {
   isActive: true,
   isVisibleToCustomers: true,
   sizes: [{ id: 's1', nameAr: 'سنجل', nameEn: 'Single', price: 120, isDefault: true, sortOrder: 0 }],
+  addOns: [{ id: '00000000-0000-7000-8000-0000000000c1', nameAr: 'جبنة', nameEn: 'Cheese', price: 10, sortOrder: 0, isActive: true }],
   branchAvailabilities: [{ branchId: BRANCH, isAvailable: true, updatedBy: 'u1', updatedAt: '2026-11-25T10:26:00Z' }],
 }
 
@@ -60,7 +63,7 @@ describe('menu items HTTP adapter', () => {
     await expect(http().createMenuItemImageUploadUrl({ fileName: 'a.png', contentType: 'image/png', sizeBytes: 5242881 })).rejects.toMatchObject({ code: 'validation' })
   })
 
-  it('creates with POST and parses sizes and availabilities', async () => {
+  it('creates with POST and parses sizes, add-ons and availabilities', async () => {
     respond(itemRow, 201)
     const created = await http().createMenuItem(input)
     const [url, init] = fetchMock.mock.calls[0]
@@ -68,6 +71,7 @@ describe('menu items HTTP adapter', () => {
     expect(init).toMatchObject({ method: 'POST' })
     expect(JSON.parse(init?.body as string)).toEqual(input)
     expect(created.sizes[0]).toMatchObject({ isDefault: true, price: 120 })
+    expect(created.addOns[0]).toMatchObject({ nameEn: 'Cheese', price: 10, isActive: true })
     expect(created.branchAvailabilities[0].isAvailable).toBe(true)
   })
 
@@ -83,6 +87,10 @@ describe('menu items HTTP adapter', () => {
     ['duplicate size order', { sizes: [size('A', 0), size('B', 0)] }],
     ['duplicate size name (case-insensitive)', { sizes: [size('Single', 0), size('SINGLE', 1)] }],
     ['negative size price', { sizes: [{ ...size('A', 0), price: -5 }] }],
+    ['duplicate add-on name (case-insensitive)', { addOns: [addOn('Cheese', 0), addOn('CHEESE', 1)] }],
+    ['duplicate add-on order', { addOns: [addOn('A', 0), addOn('B', 0)] }],
+    ['bad add-on id', { addOns: [{ ...addOn('A', 0), id: 'x' }] }],
+    ['negative add-on price', { addOns: [{ ...addOn('A', 0), price: -1 }] }],
     ['duplicate branch', { branchAvailabilities: [{ branchId: BRANCH, isAvailable: true }, { branchId: BRANCH, isAvailable: false }] }],
     ['bad branch id', { branchAvailabilities: [{ branchId: 'x', isAvailable: true }] }],
   ])('rejects create: %s', async (_name, patch) => {
@@ -143,17 +151,22 @@ describe('menu items HTTP adapter', () => {
 })
 
 describe('menu items mock', () => {
-  it('creates, updates (keep/clear/replace sizes), removes image and deletes', async () => {
+  it('creates, updates (keep/clear/replace sizes and add-ons), removes image and deletes', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const category = await api.createCategory({ nameAr: 'أ', nameEn: 'A', sortOrder: 0 })
     await expect(api.createMenuItem({ ...input, categoryId: CAT })).rejects.toMatchObject({ code: 'notFound' })
     const created = await api.createMenuItem({ ...input, categoryId: category.id })
     expect(created.sizes).toHaveLength(2)
-    const kept = await api.updateMenuItem(created.id, { ...input, categoryId: category.id, imageKey: null, sizes: null, basePrice: 130 })
+    expect(created.addOns).toHaveLength(1)
+    const kept = await api.updateMenuItem(created.id, { ...input, categoryId: category.id, imageKey: null, sizes: null, addOns: null, basePrice: 130 })
     expect(kept.sizes).toHaveLength(2)
+    expect(kept.addOns).toHaveLength(1)
     expect(kept.imageKey).toBe(input.imageKey)
     expect(kept.basePrice).toBe(130)
-    expect((await api.updateMenuItem(created.id, { ...input, categoryId: category.id, sizes: [] })).sizes).toHaveLength(0)
+    const cleared = await api.updateMenuItem(created.id, { ...input, categoryId: category.id, sizes: [], addOns: [], basePrice: 130 })
+    expect(cleared.sizes).toHaveLength(0)
+    expect(cleared.addOns).toHaveLength(0)
+    expect((await api.listAddOns()).items).toHaveLength(0)
     expect((await api.removeMenuItemImage(created.id)).imageUrl).toBeNull()
     await api.deleteMenuItem(created.id)
     await expect(api.deleteMenuItem(created.id)).rejects.toMatchObject({ code: 'notFound' })

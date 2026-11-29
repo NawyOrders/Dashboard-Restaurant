@@ -15,6 +15,7 @@ describe('menu management', () => {
 
     render(<MenuPage t={t} lang="ar" api={api} onToast={onToast} />)
 
+    expect(screen.getByText(t.menuPage.previewNote)).toBeInTheDocument()
     const toggle = await screen.findByRole('switch', { name: 'ريش غنم مشوية' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
 

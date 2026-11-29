@@ -133,6 +133,15 @@ export type ManageCopy = {
     sizeNameEn: string
     sizeDefault: string
     sizesNote: string
+    addOns: string
+    addAddOn: string
+    addOnNameAr: string
+    addOnNameEn: string
+    addOnPrice: string
+    addOnActive: string
+    remove: string
+    addOnsLoading: string
+    addOnsError: string
     descNote: string
     invalid: string
     uploadError: string
@@ -380,6 +389,15 @@ const ar: ManageCopy = {
     sizeNameEn: 'اسم الحجم بالإنجليزية',
     sizeDefault: 'افتراضي',
     sizesNote: 'الأحجام الحالية تبقى كما هي عند التعديل.',
+    addOns: 'إضافات هذا الصنف',
+    addAddOn: 'إضافة خيار',
+    addOnNameAr: 'اسم الإضافة بالعربية',
+    addOnNameEn: 'اسم الإضافة بالإنجليزية',
+    addOnPrice: 'سعر الإضافة',
+    addOnActive: 'نشطة',
+    remove: 'إزالة',
+    addOnsLoading: 'جارٍ تحميل الإضافات…',
+    addOnsError: 'تعذّر تحميل إضافات الصنف. عند الحفظ تبقى الإضافات الحالية دون تغيير.',
     descNote: 'الخادم لا يرسل الوصف مع القائمة، لذلك الحفظ يستبدل الوصف بما تكتبه هنا.',
     invalid: 'اختر القسم، واكتب الاسمين بالعربية والإنجليزية وسعراً صحيحاً، وأحجاماً صحيحة بدون تكرار.',
     uploadError: 'تعذّر رفع الصورة. استخدم JPEG أو PNG أو WebP.',
@@ -627,6 +645,15 @@ const en: ManageCopy = {
     sizeNameEn: 'Size name (English)',
     sizeDefault: 'Default',
     sizesNote: 'Existing sizes stay as they are when you edit.',
+    addOns: 'Add-ons for this item',
+    addAddOn: 'Add add-on',
+    addOnNameAr: 'Add-on name (Arabic)',
+    addOnNameEn: 'Add-on name (English)',
+    addOnPrice: 'Add-on price',
+    addOnActive: 'Active',
+    remove: 'Remove',
+    addOnsLoading: 'Loading add-ons…',
+    addOnsError: 'Could not load this item’s add-ons. Saving keeps the existing ones unchanged.',
     descNote: 'The server does not send descriptions with the menu list, so saving replaces them with what you type here.',
     invalid: 'Pick a category, write both names and a valid price, and use valid sizes without duplicates.',
     uploadError: 'Could not upload the image. Use JPEG, PNG or WebP.',

@@ -46,9 +46,18 @@ describe('menu items screen', () => {
     await user.type(within(dialog).getByLabelText(m.sizeNameAr), 'كبير')
     await user.type(within(dialog).getByLabelText(m.sizeNameEn), 'Large')
     await user.type(within(dialog).getByLabelText(`${m.price} 1`), '150')
+    await user.click(within(dialog).getByRole('button', { name: m.addAddOn }))
+    await user.type(within(dialog).getByLabelText(`${m.addOnNameAr} 1`), 'جبنة')
+    await user.type(within(dialog).getByLabelText(`${m.addOnNameEn} 1`), 'Cheese')
+    await user.type(within(dialog).getByLabelText(`${m.addOnPrice} 1`), '10')
     await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
-    expect(create.mock.calls[0][0]).toMatchObject({ nameEn: 'Kebab', basePrice: 120, sizes: [{ nameEn: 'Large', price: 150, sortOrder: 0 }] })
+    expect(create.mock.calls[0][0]).toMatchObject({
+      nameEn: 'Kebab',
+      basePrice: 120,
+      sizes: [{ nameEn: 'Large', price: 150, sortOrder: 0 }],
+      addOns: [{ nameEn: 'Cheese', price: 10, sortOrder: 0, isActive: true }],
+    })
 
     const card = (await screen.findByText('Kebab', { selector: 'h3' })).closest('li')!
     await user.click(within(card).getByRole('button', { name: manageCopy.en.edit }))

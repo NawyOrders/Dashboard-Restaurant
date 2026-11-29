@@ -31,6 +31,8 @@ import {
   validateMenuItemInput,
   type CreateMenuItemInput,
   type ManagedMenuItem,
+  type MenuItemAddOn,
+  type MenuItemAddOnInput,
   type MenuItemImageUploadRequest,
   type MenuItemImageUploadUrl,
   type UpdateMenuItemInput,
@@ -545,6 +547,23 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   let itemSeq = 0
   let addOns: AddOn[] = []
   let addOnSeq = 0
+  const nextAddOnId = () => {
+    addOnSeq += 1
+    return `00000000-0000-7000-8000-a${String(addOnSeq).padStart(11, '0')}`
+  }
+  // Mirrors the API: supplied ids are kept, new entries get ids, omitted entries are dropped
+  const replaceItemAddOns = (itemId: string, inputs: MenuItemAddOnInput[]): MenuItemAddOn[] => {
+    const resolved = inputs.map((entry) => ({
+      id: (entry.id && addOns.find((addOn) => addOn.id === entry.id && addOn.menuItemId === itemId)?.id) || nextAddOnId(),
+      nameAr: entry.nameAr.trim(),
+      nameEn: entry.nameEn.trim(),
+      price: entry.price,
+      sortOrder: entry.sortOrder,
+      isActive: entry.isActive,
+    }))
+    addOns = [...addOns.filter((addOn) => addOn.menuItemId !== itemId), ...resolved.map((addOn) => ({ ...addOn, menuItemId: itemId }))]
+    return resolved
+  }
   let categorySeq = 0
   let roleSeq = 2
   let staffSeq = 1
@@ -1122,6 +1141,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
         isActive: true,
         isVisibleToCustomers: input.isVisibleToCustomers ?? true,
         sizes: (input.sizes ?? []).map((size, index) => ({ ...size, id: `${id}-size-${index + 1}` })),
+        addOns: replaceItemAddOns(id, input.addOns ?? []),
         branchAvailabilities: (input.branchAvailabilities ?? []).map((entry) => ({
           ...entry,
           updatedBy: null,
@@ -1154,6 +1174,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
         isVisibleToCustomers: input.isVisibleToCustomers ?? current.isVisibleToCustomers,
         sizes:
           input.sizes == null ? current.sizes : input.sizes.map((size, index) => ({ ...size, id: `${id}-size-${index + 1}` })),
+        addOns: input.addOns == null ? current.addOns : replaceItemAddOns(id, input.addOns),
       }
       for (const entry of input.branchAvailabilities ?? []) {
         const existing = next.branchAvailabilities.find((item) => item.branchId === entry.branchId)
@@ -1181,6 +1202,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       requireId(id)
       if (!managedItems.some((item) => item.id === id && item.isActive)) throw new ApiError('notFound')
       managedItems = managedItems.filter((item) => item.id !== id)
+      addOns = addOns.filter((addOn) => addOn.menuItemId !== id)
     },
 
     async listAddOns(query: ListAddOnsQuery = {}, signal?: AbortSignal): Promise<PagedResult<AddOn>> {

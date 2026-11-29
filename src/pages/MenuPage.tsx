@@ -174,6 +174,10 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
         }
       />
 
+      <p className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-3 py-2 text-xs font-semibold text-gold-800">
+        {t.menuPage.previewNote}
+      </p>
+
       {branches.length > 1 && (
         <div className="mb-4 flex items-center gap-2">
           <label htmlFor="branch-select" className="text-sm font-bold text-stone-600">{t.menuPage.branch}</label>

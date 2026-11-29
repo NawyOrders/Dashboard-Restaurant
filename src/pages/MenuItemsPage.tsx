@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Api } from '../api'
+import type { AddOn } from '../api/addOns'
 import type { CategorySummary } from '../api/categories'
-import type { CreateMenuItemInput, MenuItemSizeInput } from '../api/menuItems'
+import type { CreateMenuItemInput, MenuItemAddOnInput, MenuItemSizeInput } from '../api/menuItems'
 import { OFFER_IMAGE_TYPES } from '../api/offers'
 import type { MenuItem } from '../api/types'
 import { can, PERMISSIONS } from '../authz'
@@ -24,6 +25,7 @@ export type MenuItemsPageProps = {
 
 type CategoryChoice = { id: string; label: string }
 type SizeDraft = { nameAr: string; nameEn: string; price: string; isDefault: boolean }
+type AddOnDraft = { id: string | null; nameAr: string; nameEn: string; price: string; isActive: boolean }
 
 // Menu items
 export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnabled, onToast }: MenuItemsPageProps) {
@@ -164,10 +166,45 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
   const [price, setPrice] = useState(item ? String(item.price) : '')
   const [visible, setVisible] = useState(item?.available ?? true)
   const [sizes, setSizes] = useState<SizeDraft[]>([])
+  const [addOns, setAddOns] = useState<AddOnDraft[]>([])
+  // Edit saves add-ons only after the current list loaded, so a failed read never clears them
+  const [addOnsState, setAddOnsState] = useState<'loading' | 'ready' | 'error'>(item ? 'loading' : 'ready')
   const [file, setFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!item) return
+    let cancelled = false
+    const load = async () => {
+      try {
+        const all: AddOn[] = []
+        for (let pageNumber = 1; ; pageNumber += 1) {
+          const page = await api.listAddOns({ pageNumber, pageSize: 100 })
+          all.push(...page.items)
+          if (!page.hasNextPage) break
+        }
+        if (cancelled) return
+        setAddOns(
+          all
+            .filter((addOn) => addOn.menuItemId === item.id)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((addOn) => ({ id: addOn.id, nameAr: addOn.nameAr, nameEn: addOn.nameEn, price: String(addOn.price), isActive: addOn.isActive })),
+        )
+        setAddOnsState('ready')
+      } catch {
+        if (!cancelled) setAddOnsState('error')
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [api, item])
+
+  const patchAddOn = (index: number, patch: Partial<AddOnDraft>) =>
+    setAddOns((list) => list.map((addOn, position) => (position === index ? { ...addOn, ...patch } : addOn)))
 
   const patchSize = (index: number, patch: Partial<SizeDraft>) =>
     setSizes((list) => list.map((size, position) => (position === index ? { ...size, ...patch } : patch.isDefault ? { ...size, isDefault: false } : size)))
@@ -183,7 +220,18 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
     }))
     const sizesOk = sizeInputs.every((size) => size.nameAr && size.nameEn && size.price >= 0 && Number.isFinite(size.price)) &&
       new Set(sizeInputs.map((size) => size.nameEn.toLowerCase())).size === sizeInputs.length
-    if (!categoryId || !nameAr.trim() || !nameEn.trim() || price.trim() === '' || !Number.isFinite(basePrice) || basePrice < 0 || !sizesOk) {
+    const addOnInputs: MenuItemAddOnInput[] = addOns.map((addOn, index) => ({
+      ...(addOn.id ? { id: addOn.id } : {}),
+      nameAr: addOn.nameAr.trim(),
+      nameEn: addOn.nameEn.trim(),
+      price: Number(addOn.price),
+      sortOrder: index,
+      isActive: addOn.isActive,
+    }))
+    const addOnsOk = addOnInputs.every((addOn) => addOn.nameAr && addOn.nameEn && addOn.price >= 0 && Number.isFinite(addOn.price)) &&
+      new Set(addOnInputs.map((addOn) => addOn.nameEn.toLowerCase())).size === addOnInputs.length &&
+      addOns.every((addOn) => addOn.price.trim() !== '')
+    if (!categoryId || !nameAr.trim() || !nameEn.trim() || price.trim() === '' || !Number.isFinite(basePrice) || basePrice < 0 || !sizesOk || !addOnsOk) {
       setError(m.invalid)
       return
     }
@@ -213,12 +261,14 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
         nameEn: nameEn.trim(),
         basePrice,
         sortOrder: 0,
-        descriptionAr: descAr.trim() || null,
-        descriptionEn: descEn.trim() || null,
+        descriptionAr: item && !descAr.trim() && !descEn.trim() ? undefined : descAr.trim() || null,
+        descriptionEn: item && !descAr.trim() && !descEn.trim() ? undefined : descEn.trim() || null,
         imageKey,
         isVisibleToCustomers: visible,
         // Create sends the sizes; edit sends null so existing sizes are kept.
         sizes: item ? null : sizeInputs,
+        // Edit sends null when the current add-ons could not be loaded, keeping them as they are.
+        addOns: addOnsState === 'ready' ? addOnInputs : null,
       }
       const saved = item ? await api.updateMenuItem(item.id, input) : await api.createMenuItem(input)
       onDone(c.saved, { id: saved.id, nameAr: saved.nameAr, nameEn: saved.nameEn, price: saved.basePrice, available: saved.isVisibleToCustomers, imageUrl: saved.imageUrl, categoryId: saved.categoryId })
@@ -304,6 +354,38 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
         <Field id="item-image" label={m.image}>
           <input id="item-image" type="file" accept={OFFER_IMAGE_TYPES.join(',')} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className={`${INPUT} py-2`} />
         </Field>
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-bold text-stone-600">{m.addOns}</p>
+            <button
+              type="button"
+              disabled={addOnsState !== 'ready'}
+              onClick={() => setAddOns((list) => [...list, { id: null, nameAr: '', nameEn: '', price: '', isActive: true }])}
+              className={`${BTN_GHOST} min-h-9 px-3 text-xs`}
+            >
+              <PlusIcon className="h-4 w-4" />
+              {m.addAddOn}
+            </button>
+          </div>
+          {addOnsState === 'loading' && <p className="text-xs text-stone-500">{m.addOnsLoading}</p>}
+          {addOnsState === 'error' && <p role="alert" className="rounded-xl bg-cream-50 px-3 py-2 text-xs text-stone-600">{m.addOnsError}</p>}
+          <div className="grid gap-2">
+            {addOns.map((addOn, index) => (
+              <div key={addOn.id ?? `new-${index}`} className="grid gap-2 rounded-xl border border-line p-2 sm:grid-cols-[1fr_1fr_6rem_auto_auto] sm:items-center">
+                <input aria-label={`${m.addOnNameAr} ${index + 1}`} value={addOn.nameAr} onChange={(event) => patchAddOn(index, { nameAr: event.target.value })} className={INPUT} placeholder={m.addOnNameAr} />
+                <input aria-label={`${m.addOnNameEn} ${index + 1}`} dir="ltr" value={addOn.nameEn} onChange={(event) => patchAddOn(index, { nameEn: event.target.value })} className={INPUT} placeholder={m.addOnNameEn} />
+                <input aria-label={`${m.addOnPrice} ${index + 1}`} type="number" min={0} step="0.01" dir="ltr" value={addOn.price} onChange={(event) => patchAddOn(index, { price: event.target.value })} className={INPUT} />
+                <label className="flex items-center gap-1 text-xs font-bold text-stone-600">
+                  <input type="checkbox" checked={addOn.isActive} onChange={(event) => patchAddOn(index, { isActive: event.target.checked })} />
+                  {m.addOnActive}
+                </label>
+                <button type="button" aria-label={`${m.remove} ${index + 1}`} onClick={() => setAddOns((list) => list.filter((_, position) => position !== index))} className={`${BTN_GHOST} min-h-9 px-2 text-xs`}>
+                  {m.remove}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
         {item ? (
           <p className="text-[11px] text-stone-500">{m.sizesNote}</p>
         ) : (
