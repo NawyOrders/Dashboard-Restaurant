@@ -3,8 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import type { Lang } from './i18n'
 import { translations } from './i18n'
 import type { Session } from './auth'
-import { canAny } from './authz'
-import { MANAGE_MODULES } from './manage/modules'
+import { canOpenModule, MANAGE_MODULES } from './manage/modules'
 import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
 import { createApi, isMockErrorRequested, isMockRequested } from './api'
@@ -46,6 +45,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const ManagePage = lazy(() => import('./pages/ManagePage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
+const LoyaltyPage = lazy(() => import('./pages/LoyaltyPage'))
 const CouponsPage = lazy(() => import('./pages/CouponsPage'))
 const BranchesPage = lazy(() => import('./pages/BranchesPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
@@ -64,7 +64,7 @@ const PATH_BY_SECTION: Record<SectionKey, string> = {
 }
 
 // Management pages used day to day, shown directly in the sidebar.
-const QUICK_MANAGE_PATHS = ['/manage/menu-items', '/manage/offers', '/manage/coupons', '/manage/staff']
+const QUICK_MANAGE_PATHS = ['/manage/menu-items', '/manage/offers', '/manage/coupons', '/manage/loyalty', '/manage/staff']
 
 function sectionFromPath(pathname: string): SectionKey {
   if (pathname.startsWith('/orders')) return 'orders'
@@ -442,7 +442,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
 
   const quickLinks = QUICK_MANAGE_PATHS.flatMap((path) => {
     const module = MANAGE_MODULES.find((item) => item.path === path)
-    return module && canAny(session.user.permissions, ...module.permissions) ? [{ path, label: module.title(lang), alsoActiveOn: path === '/manage/menu-items' ? ['/manage/categories', '/manage/addons'] : [] }] : []
+    return module && canOpenModule(module, session.user.permissions, session.user.roles) ? [{ path, label: module.title(lang), alsoActiveOn: path === '/manage/menu-items' ? ['/manage/categories', '/manage/addons'] : [] }] : []
   })
   const quickNav = {
     quickLinks,
@@ -567,9 +567,10 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                 <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={session.user.permissions} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
                 <Route path="/menu" element={<MenuPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
                 <Route path="/reports" element={<ReportsPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
-                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks lang={lang} dir={t.dir} permissions={session.user.permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={canAny(session.user.permissions, ...MANAGE_MODULES.flatMap((module) => module.permissions)) ? () => navigate('/manage') : undefined} />} />
-                <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={session.user.permissions} />} />
+                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks lang={lang} dir={t.dir} permissions={session.user.permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, session.user.permissions, session.user.roles)) ? () => navigate('/manage') : undefined} />} />
+                <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={session.user.permissions} roles={session.user.roles} />} />
                 <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
+                <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={session.user.roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
                 <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
                 <Route path="/manage/branches" element={<BranchesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />

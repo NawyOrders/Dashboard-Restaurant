@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom'
-import { canAny } from '../authz'
 import type { Lang } from '../i18n'
 import { PageHeading } from '../components/PageHeading'
 import {
@@ -10,17 +9,19 @@ import {
   CupIcon,
   ReceiptIcon,
   SlidersIcon,
+  CoinsIcon,
   StarIcon,
   StoreIcon,
   UsersIcon,
   WalletIcon,
 } from '../icons'
-import { MANAGE_MODULES } from '../manage/modules'
+import { canOpenModule, MANAGE_MODULES } from '../manage/modules'
 import { manageCopy } from '../manage/text'
 
 // One icon per module so the cards are easy to tell apart. Unknown paths keep the old receipt icon.
 const MODULE_ICONS: Record<string, typeof ReceiptIcon> = {
   '/manage/offers': StarIcon,
+  '/manage/loyalty': CoinsIcon,
   '/manage/branches': StoreIcon,
   '/manage/payments': WalletIcon,
   '/manage/staff': UsersIcon,
@@ -30,11 +31,11 @@ const MODULE_ICONS: Record<string, typeof ReceiptIcon> = {
   '/manage/addons': CupIcon,
 }
 
-export default function ManagePage({ lang, dir, permissions }: { lang: Lang; dir: 'rtl' | 'ltr'; permissions: readonly string[] }) {
+export default function ManagePage({ lang, dir, permissions, roles = [] }: { lang: Lang; dir: 'rtl' | 'ltr'; permissions: readonly string[]; roles?: readonly string[] }) {
   const c = manageCopy[lang]
   const navigate = useNavigate()
   const Chevron = dir === 'rtl' ? ChevronLeftIcon : ChevronRightIcon
-  const visible = MANAGE_MODULES.filter((module) => canAny(permissions, ...module.permissions))
+  const visible = MANAGE_MODULES.filter((module) => canOpenModule(module, permissions, roles))
   return (
     <div>
       <PageHeading title={c.hubTitle} subtitle={c.hubSubtitle} />

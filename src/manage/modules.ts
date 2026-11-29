@@ -1,5 +1,7 @@
-import { PERMISSIONS, type PermissionKey } from '../authz'
+import { isLoyaltyOwner } from '../api/loyalty'
+import { canAny, PERMISSIONS, type PermissionKey } from '../authz'
 import type { Lang } from '../i18n'
+import { loyaltyCopy } from './loyaltyText'
 import { manageCopy } from './text'
 
 export type ManageModule = {
@@ -7,6 +9,12 @@ export type ManageModule = {
   title: (lang: Lang) => string
   subtitle: (lang: Lang) => string
   permissions: PermissionKey[]
+  // Visible to the restaurant owner only. The API checks the role, not a permission key.
+  ownerOnly?: boolean
+}
+
+export function canOpenModule(module: ManageModule, permissions: readonly string[], roles: readonly string[] = []): boolean {
+  return module.ownerOnly ? isLoyaltyOwner(roles) : canAny(permissions, ...module.permissions)
 }
 
 // Each management PR adds its module here and a route in App.tsx.
@@ -22,6 +30,13 @@ export const MANAGE_MODULES: ManageModule[] = [
     title: (lang) => manageCopy[lang].coupons.title,
     subtitle: (lang) => manageCopy[lang].coupons.subtitle,
     permissions: [PERMISSIONS.offersManage],
+  },
+  {
+    path: '/manage/loyalty',
+    title: (lang) => loyaltyCopy[lang].title,
+    subtitle: (lang) => loyaltyCopy[lang].subtitle,
+    permissions: [],
+    ownerOnly: true,
   },
   {
     path: '/manage/branches',

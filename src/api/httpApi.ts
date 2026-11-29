@@ -102,6 +102,17 @@ import {
   type UpdateAddOnInput,
 } from './addOns'
 import { buildReportSummary, ordersInWindow, reportWindow } from '../reportsFromOrders'
+import {
+  normalizeRewardPayload,
+  parseLoyaltyConfig,
+  parseLoyaltyImageUploadUrl,
+  parseLoyaltyReward,
+  validateLoyaltyImageRequest,
+  validateLoyaltyReward,
+  type LoyaltyImageUploadRequest,
+  type SaveLoyaltyConfigInput,
+  type SaveLoyaltyRewardInput,
+} from './loyalty'
 import { parsePaged, requireId, validatePaging } from './shared'
 import { parseNotificationFeed, type NotificationListQuery } from './notifications'
 import { parsePaymentMethod, validatePaymentMethodUpdate } from './paymentMethods'
@@ -827,6 +838,65 @@ export function createHttpApi(options: HttpApiOptions): Api {
 
     // Branches and delivery settings (reference section 15).
     // branches.view reads, branches.manage writes.
+    // Loyalty (owner only). Rewards need the leftover-field clean-up before send.
+    async getLoyaltyConfig(signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/loyalty/config', { signal })
+      return parseLoyaltyConfig(readEnvelopeData(response.body))
+    },
+
+    async saveLoyaltyConfig(input: SaveLoyaltyConfigInput, signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/loyalty/config', { method: 'PUT', body: input, signal })
+      return parseLoyaltyConfig(readEnvelopeData(response.body))
+    },
+
+    async setLoyaltyStatus(isEnabled: boolean, signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/loyalty/status', { method: 'PATCH', body: { isEnabled }, signal })
+      return parseLoyaltyConfig(readEnvelopeData(response.body))
+    },
+
+    async createLoyaltyImageUploadUrl(input: LoyaltyImageUploadRequest, signal?: AbortSignal) {
+      validateLoyaltyImageRequest(input)
+      const response = await request('/api/v1/admin/loyalty/rewards/image-upload-url', { method: 'POST', body: input, signal })
+      return parseLoyaltyImageUploadUrl(readEnvelopeData(response.body))
+    },
+
+    async listLoyaltyRewards(isActive?: boolean, signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/loyalty/rewards', {
+        query: isActive === undefined ? undefined : { isActive: String(isActive) },
+        signal,
+      })
+      return readEnvelopeList(response.body).map(parseLoyaltyReward)
+    },
+
+    async createLoyaltyReward(input: SaveLoyaltyRewardInput, signal?: AbortSignal) {
+      validateLoyaltyReward(input)
+      const response = await request('/api/v1/admin/loyalty/rewards', { method: 'POST', body: normalizeRewardPayload(input), signal })
+      return parseLoyaltyReward(readEnvelopeData(response.body))
+    },
+
+    async updateLoyaltyReward(id: string, input: SaveLoyaltyRewardInput, signal?: AbortSignal) {
+      validateLoyaltyReward(input)
+      const response = await request(`/api/v1/admin/loyalty/rewards/${requireId(id)}`, {
+        method: 'PUT',
+        body: normalizeRewardPayload(input),
+        signal,
+      })
+      return parseLoyaltyReward(readEnvelopeData(response.body))
+    },
+
+    async setLoyaltyRewardStatus(id: string, isActive: boolean, signal?: AbortSignal) {
+      const response = await request(`/api/v1/admin/loyalty/rewards/${requireId(id)}/status`, {
+        method: 'PATCH',
+        body: { isActive },
+        signal,
+      })
+      return parseLoyaltyReward(readEnvelopeData(response.body))
+    },
+
+    async deleteLoyaltyReward(id: string, signal?: AbortSignal) {
+      await request(`/api/v1/admin/loyalty/rewards/${requireId(id)}`, { method: 'DELETE', signal })
+    },
+
     async listBranches(query: ListBranchesQuery = {}, signal?: AbortSignal) {
       validatePaging(query.pageNumber, query.pageSize)
       const response = await request('/api/v1/admin/branches', {

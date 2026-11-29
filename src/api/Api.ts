@@ -32,6 +32,14 @@ import type {
   UpdateOfferInput,
 } from './offers'
 import type { Coupon, CreateCouponInput, ListCouponsQuery, UpdateCouponInput } from './coupons'
+import type {
+  LoyaltyConfig,
+  LoyaltyImageUploadRequest,
+  LoyaltyImageUploadUrl,
+  LoyaltyReward,
+  SaveLoyaltyConfigInput,
+  SaveLoyaltyRewardInput,
+} from './loyalty'
 import type { NotificationFeed, NotificationListQuery } from './notifications'
 import type {
   AdminOrderDetails,
@@ -78,6 +86,16 @@ export interface Api {
   createCoupon(input: CreateCouponInput, signal?: AbortSignal): Promise<Coupon>
   updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal): Promise<Coupon>
   deleteCoupon(id: string, signal?: AbortSignal): Promise<void>
+  // Loyalty program (owner only): /api/v1/admin/loyalty.
+  getLoyaltyConfig(signal?: AbortSignal): Promise<LoyaltyConfig>
+  saveLoyaltyConfig(input: SaveLoyaltyConfigInput, signal?: AbortSignal): Promise<LoyaltyConfig>
+  setLoyaltyStatus(isEnabled: boolean, signal?: AbortSignal): Promise<LoyaltyConfig>
+  createLoyaltyImageUploadUrl(input: LoyaltyImageUploadRequest, signal?: AbortSignal): Promise<LoyaltyImageUploadUrl>
+  listLoyaltyRewards(isActive?: boolean, signal?: AbortSignal): Promise<LoyaltyReward[]>
+  createLoyaltyReward(input: SaveLoyaltyRewardInput, signal?: AbortSignal): Promise<LoyaltyReward>
+  updateLoyaltyReward(id: string, input: SaveLoyaltyRewardInput, signal?: AbortSignal): Promise<LoyaltyReward>
+  setLoyaltyRewardStatus(id: string, isActive: boolean, signal?: AbortSignal): Promise<LoyaltyReward>
+  deleteLoyaltyReward(id: string, signal?: AbortSignal): Promise<void>
   listBranches(query?: ListBranchesQuery, signal?: AbortSignal): Promise<PagedResult<BranchDetails>>
   getBranch(id: string, signal?: AbortSignal): Promise<BranchDetails>
   createBranch(input: CreateBranchInput, signal?: AbortSignal): Promise<BranchDetails>

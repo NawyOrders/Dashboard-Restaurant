@@ -3,6 +3,7 @@ import type { T } from '../i18n'
 import type { SectionKey } from '../types'
 import {
   ChartIcon,
+  CoinsIcon,
   ClipboardIcon,
   DotsIcon,
   BowlIcon,
@@ -39,6 +40,7 @@ const QUICK_LINK_ICONS: Record<string, typeof HomeIcon> = {
   '/manage/menu-items': BowlIcon,
   '/manage/offers': StarIcon,
   '/manage/coupons': ReceiptIcon,
+  '/manage/loyalty': CoinsIcon,
   '/manage/staff': UsersIcon,
 }
 

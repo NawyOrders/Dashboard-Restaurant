@@ -231,3 +231,113 @@ describe('HTTP API adapter', () => {
     }
   })
 })
+
+describe('HTTP API adapter: loyalty (owner only)', () => {
+  const ID = '00000000-0000-4000-8000-0000000000a1'
+  const ok = (data: unknown, status = 200) => respond({ statusCode: status, isSuccess: true, data, errors: null }, status)
+  const reward = {
+    id: ID,
+    titleAr: 'خصم',
+    titleEn: 'Off',
+    rewardType: 'FixedDiscountVoucher',
+    pointsCost: 100,
+    discountValue: 20,
+    isActive: true,
+    sortOrder: 0,
+  }
+
+  it('loads the config from the admin loyalty path with the bearer token', async () => {
+    ok({ isEnabled: false, version: 0 })
+    const config = await api().getLoyaltyConfig()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('https://api.test/api/v1/admin/loyalty/config')
+    expect(init?.method).toBe('GET')
+    expect(headerOf(init, 'Authorization')).toBe('Bearer server-token')
+    expect(init?.credentials).toBe('omit')
+    expect(config.version).toBe(0)
+  })
+
+  it('refuses every call without a session token and never touches the network', async () => {
+    const a = api(null)
+    await expect(a.getLoyaltyConfig()).rejects.toMatchObject({ code: 'unauthorized' })
+    await expect(a.setLoyaltyStatus(true)).rejects.toMatchObject({ code: 'unauthorized' })
+    await expect(a.listLoyaltyRewards()).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('PUTs the whole config and PATCHes the status with a boolean body', async () => {
+    ok({ isEnabled: true, version: 2 })
+    await api().setLoyaltyStatus(true)
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.test/api/v1/admin/loyalty/status')
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PATCH')
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ isEnabled: true })
+  })
+
+  it.each([[403, 'forbidden'], [401, 'unauthorized'], [409, 'conflict'], [422, 'validation'], [500, 'service']])(
+    'maps HTTP %d to %s and keeps field errors out of thrown messages',
+    async (status, code) => {
+      respond({ statusCode: status, isSuccess: false, data: null, errors: { 'Loyalty.BaseTierMissing': 'secret detail' } }, status)
+      const error = await api().saveLoyaltyConfig({} as never).catch((e) => e)
+      expect(error.code).toBe(code)
+      expect(String(error.message)).toBe(code)
+    },
+  )
+
+  it('rejects a 200 envelope that says failure', async () => {
+    respond({ statusCode: 200, isSuccess: false, data: null, errors: { x: 'y' } })
+    await expect(api().getLoyaltyConfig()).rejects.toMatchObject({ code: 'invalidResponse' })
+  })
+
+  it('lists rewards with the isActive filter and parses an array', async () => {
+    ok([reward])
+    const list = await api().listLoyaltyRewards(false)
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.test/api/v1/admin/loyalty/rewards?isActive=false')
+    expect(list[0]).toMatchObject({ id: ID, rewardType: 'FixedDiscountVoucher' })
+    ok([reward])
+    await api().listLoyaltyRewards()
+    expect(String(fetchMock.mock.calls[1][0])).toBe('https://api.test/api/v1/admin/loyalty/rewards')
+  })
+
+  it('sends only the fields the reward type allows, even when stale ones are passed', async () => {
+    ok(reward, 201)
+    await api().createLoyaltyReward({
+      titleAr: 'توصيل',
+      titleEn: 'Delivery',
+      rewardType: 'FreeDeliveryVoucher',
+      pointsCost: 50,
+      discountValue: null,
+      menuItemId: null,
+    })
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(body).toMatchObject({ rewardType: 'FreeDeliveryVoucher', menuItemId: null, itemSizeId: null, discountValue: null, maxDiscountAmount: null })
+  })
+
+  it('does not call the network for a reward the rules reject', async () => {
+    await expect(api().createLoyaltyReward({ titleAr: 'a', titleEn: 'b', rewardType: 'FreeMenuItem', pointsCost: 5 })).rejects.toMatchObject({ code: 'validation' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('blocks path injection through the reward id', async () => {
+    const a = api()
+    for (const bad of ['../config', `${ID}/../../x`, 'abc', '', `${ID}?x=1`]) {
+      await expect(a.deleteLoyaltyReward(bad)).rejects.toMatchObject({ code: 'validation' })
+      await expect(a.setLoyaltyRewardStatus(bad, true)).rejects.toMatchObject({ code: 'validation' })
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('soft-deletes with DELETE and accepts a null data envelope', async () => {
+    ok(null)
+    await expect(api().deleteLoyaltyReward(ID)).resolves.toBeUndefined()
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE')
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`https://api.test/api/v1/admin/loyalty/rewards/${ID}`)
+  })
+
+  it('validates an image request before asking for a signed address', async () => {
+    await expect(api().createLoyaltyImageUploadUrl({ fileName: 'x.svg', contentType: 'image/svg+xml', sizeBytes: 10 })).rejects.toMatchObject({ code: 'validation' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    ok({ objectKey: 'tenant/k.webp', uploadUrl: 'https://s3.test/put', contentType: 'image/webp', maximumSizeBytes: 5242880, expiresAtUtc: '2026-11-29T00:00:00Z' })
+    const url = await api().createLoyaltyImageUploadUrl({ fileName: 'x.webp', contentType: 'image/webp', sizeBytes: 10 })
+    expect(url.objectKey).toBe('tenant/k.webp')
+  })
+})
