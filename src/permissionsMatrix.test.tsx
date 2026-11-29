@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS, canAny } from './authz'
 import { MenuSectionTabs, MENU_SECTION_PATHS } from './components/MenuSectionTabs'
 import { SettingsAdminLinks, SETTINGS_ADMIN_PATHS } from './components/SettingsAdminLinks'
-import { MANAGE_MODULES } from './manage/modules'
+import { canOpenModule, MANAGE_MODULES } from './manage/modules'
 import ManagePage from './pages/ManagePage'
 
 afterEach(cleanup)
@@ -103,7 +103,7 @@ describe('permission input edge cases', () => {
   it('module list has unique paths and every module requires at least one permission', () => {
     const paths = MANAGE_MODULES.map((m) => m.path)
     expect(new Set(paths).size).toBe(paths.length)
-    for (const m of MANAGE_MODULES) expect(m.permissions.length).toBeGreaterThan(0)
+    for (const m of MANAGE_MODULES) if (!m.ownerOnly) expect(m.permissions.length).toBeGreaterThan(0)
   })
 
   it('every settings and menu path is a real management module', () => {
@@ -113,5 +113,21 @@ describe('permission input edge cases', () => {
   it('settings links and menu tabs do not overlap', () => {
     const overlap = SETTINGS_ADMIN_PATHS.filter((p) => (MENU_SECTION_PATHS as readonly string[]).includes(p))
     expect(overlap).toEqual([])
+  })
+})
+
+describe('loyalty module visibility', () => {
+  const loyalty = () => MANAGE_MODULES.find((m) => m.path === '/manage/loyalty')!
+  it('is owner only and ignores permission keys', () => {
+    expect(loyalty().ownerOnly).toBe(true)
+    expect(canOpenModule(loyalty(), Object.values(PERMISSIONS), ['Manager'])).toBe(false)
+    expect(canOpenModule(loyalty(), [], ['Owner'])).toBe(true)
+    expect(canOpenModule(loyalty(), [], ['RestaurantOwner'])).toBe(true)
+    expect(canOpenModule(loyalty(), [], undefined)).toBe(false)
+  })
+  it('leaves every other module on permissions', () => {
+    const offers = MANAGE_MODULES.find((m) => m.path === '/manage/offers')!
+    expect(canOpenModule(offers, [PERMISSIONS.offersView], [])).toBe(true)
+    expect(canOpenModule(offers, [], ['Owner'])).toBe(false)
   })
 })

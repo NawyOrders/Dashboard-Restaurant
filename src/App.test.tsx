@@ -416,8 +416,8 @@ describe('development account defaults', () => {
 })
 
 describe('sidebar management shortcuts', () => {
-  async function signInWith(permissions: string[]) {
-    const response = staffLoginResponse('Owner')
+  async function signInWith(permissions: string[], role = 'Manager') {
+    const response = staffLoginResponse(role)
     response.data.permissions = permissions
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(response)))
     fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })

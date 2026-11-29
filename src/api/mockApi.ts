@@ -97,6 +97,19 @@ import {
   type ListCouponsQuery,
   type UpdateCouponInput,
 } from './coupons'
+import {
+  emptyLoyaltyConfig,
+  normalizeRewardPayload,
+  validateLoyaltyConfig,
+  validateLoyaltyImageRequest,
+  validateLoyaltyReward,
+  type LoyaltyConfig,
+  type LoyaltyImageUploadRequest,
+  type LoyaltyImageUploadUrl,
+  type LoyaltyReward,
+  type SaveLoyaltyConfigInput,
+  type SaveLoyaltyRewardInput,
+} from './loyalty'
 import { requireId, validatePaging } from './shared'
 import { validatePaymentMethodUpdate } from './paymentMethods'
 
@@ -544,6 +557,9 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   let offerSeq = 0
   let coupons: Coupon[] = []
   let couponSeq = 0
+  let loyaltyConfig: LoyaltyConfig = emptyLoyaltyConfig()
+  let loyaltyRewards: LoyaltyReward[] = []
+  let loyaltySeq = 0
   let paymentMethods = MOCK_PAYMENT_METHODS.map((item) => ({ ...item }))
 
   async function guard(signal?: AbortSignal): Promise<void> {
@@ -954,6 +970,127 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       await guard(signal)
       findCoupon(id)
       coupons = coupons.filter((coupon) => coupon.id !== id)
+    },
+
+    async getLoyaltyConfig(signal?: AbortSignal): Promise<LoyaltyConfig> {
+      await guard(signal)
+      return structuredClone(loyaltyConfig)
+    },
+
+    async saveLoyaltyConfig(input: SaveLoyaltyConfigInput, signal?: AbortSignal): Promise<LoyaltyConfig> {
+      await guard(signal)
+      if (validateLoyaltyConfig(input).length > 0) throw new ApiError('validation')
+      loyaltyConfig = { ...structuredClone(input), version: loyaltyConfig.version + 1, updatedAtUtc: new Date().toISOString() }
+      return structuredClone(loyaltyConfig)
+    },
+
+    async setLoyaltyStatus(isEnabled: boolean, signal?: AbortSignal): Promise<LoyaltyConfig> {
+      await guard(signal)
+      if (isEnabled && loyaltyConfig.version === 0) throw new ApiError('validation', { 'Loyalty.ProgramNotConfigured': 'not configured' })
+      loyaltyConfig = { ...loyaltyConfig, isEnabled, version: loyaltyConfig.version + 1, updatedAtUtc: new Date().toISOString() }
+      return structuredClone(loyaltyConfig)
+    },
+
+    async createLoyaltyImageUploadUrl(input: LoyaltyImageUploadRequest, signal?: AbortSignal): Promise<LoyaltyImageUploadUrl> {
+      await guard(signal)
+      validateLoyaltyImageRequest(input)
+      const objectKey = `tenants/mock/loyalty/rewards/${Date.now()}.${input.contentType.split('/')[1]}`
+      return {
+        objectKey,
+        uploadUrl: `https://uploads.example.test/${objectKey}`,
+        expiresAtUtc: new Date(Date.now() + 15 * 60_000).toISOString(),
+        contentType: input.contentType,
+        maximumSizeBytes: 5 * 1024 * 1024,
+      }
+    },
+
+    async listLoyaltyRewards(isActive?: boolean, signal?: AbortSignal): Promise<LoyaltyReward[]> {
+      await guard(signal)
+      return structuredClone(
+        loyaltyRewards
+          .filter((reward) => isActive === undefined || reward.isActive === isActive)
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.pointsCost - b.pointsCost),
+      )
+    },
+
+    async createLoyaltyReward(input: SaveLoyaltyRewardInput, signal?: AbortSignal): Promise<LoyaltyReward> {
+      await guard(signal)
+      validateLoyaltyReward(input)
+      loyaltySeq += 1
+      const now = new Date().toISOString()
+      const n = normalizeRewardPayload(input)
+      const created: LoyaltyReward = {
+        id: `00000000-0000-7000-8000-${String(900000 + loyaltySeq).padStart(12, '0')}`,
+        titleAr: n.titleAr,
+        titleEn: n.titleEn,
+        descriptionAr: n.descriptionAr || null,
+        descriptionEn: n.descriptionEn || null,
+        imageKey: n.imageKey ?? null,
+        imageUrl: null,
+        rewardType: n.rewardType,
+        pointsCost: n.pointsCost,
+        menuItemId: n.menuItemId ?? null,
+        itemSizeId: n.itemSizeId ?? null,
+        discountValue: n.discountValue ?? null,
+        maxDiscountAmount: n.maxDiscountAmount ?? null,
+        minOrderSubTotal: n.minOrderSubTotal ?? null,
+        redemptionValidityDays: n.redemptionValidityDays ?? null,
+        maxRedemptionsPerCustomer: n.maxRedemptionsPerCustomer ?? null,
+        sortOrder: n.sortOrder ?? 0,
+        isActive: n.isActive ?? true,
+        createdAtUtc: now,
+        modifiedAtUtc: null,
+      }
+      loyaltyRewards = [...loyaltyRewards, created]
+      return structuredClone(created)
+    },
+
+    async updateLoyaltyReward(id: string, input: SaveLoyaltyRewardInput, signal?: AbortSignal): Promise<LoyaltyReward> {
+      await guard(signal)
+      requireId(id)
+      const previous = loyaltyRewards.find((reward) => reward.id === id)
+      if (!previous) throw new ApiError('notFound')
+      validateLoyaltyReward(input)
+      const n = normalizeRewardPayload(input)
+      const next: LoyaltyReward = {
+        ...previous,
+        titleAr: n.titleAr,
+        titleEn: n.titleEn,
+        descriptionAr: n.descriptionAr || null,
+        descriptionEn: n.descriptionEn || null,
+        imageKey: n.imageKey ?? null,
+        rewardType: n.rewardType,
+        pointsCost: n.pointsCost,
+        menuItemId: n.menuItemId ?? null,
+        itemSizeId: n.itemSizeId ?? null,
+        discountValue: n.discountValue ?? null,
+        maxDiscountAmount: n.maxDiscountAmount ?? null,
+        minOrderSubTotal: n.minOrderSubTotal ?? null,
+        redemptionValidityDays: n.redemptionValidityDays ?? null,
+        maxRedemptionsPerCustomer: n.maxRedemptionsPerCustomer ?? null,
+        sortOrder: n.sortOrder ?? previous.sortOrder,
+        isActive: n.isActive ?? previous.isActive,
+        modifiedAtUtc: new Date().toISOString(),
+      }
+      loyaltyRewards = loyaltyRewards.map((reward) => (reward.id === id ? next : reward))
+      return structuredClone(next)
+    },
+
+    async setLoyaltyRewardStatus(id: string, isActive: boolean, signal?: AbortSignal): Promise<LoyaltyReward> {
+      await guard(signal)
+      requireId(id)
+      const previous = loyaltyRewards.find((reward) => reward.id === id)
+      if (!previous) throw new ApiError('notFound')
+      const next = { ...previous, isActive, modifiedAtUtc: new Date().toISOString() }
+      loyaltyRewards = loyaltyRewards.map((reward) => (reward.id === id ? next : reward))
+      return structuredClone(next)
+    },
+
+    async deleteLoyaltyReward(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      if (!loyaltyRewards.some((reward) => reward.id === id)) throw new ApiError('notFound')
+      loyaltyRewards = loyaltyRewards.filter((reward) => reward.id !== id)
     },
 
     async createMenuItemImageUploadUrl(input: MenuItemImageUploadRequest, signal?: AbortSignal): Promise<MenuItemImageUploadUrl> {
