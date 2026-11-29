@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { staffLoginResponse } from '../src/test/fixtures'
+import { staffLoginResponse, currentUserResponse } from '../src/test/fixtures'
 import { translations } from '../src/i18n'
 
 // Every authentication response here is intercepted
@@ -41,6 +41,8 @@ for (const lang of ['ar', 'en'] as const) {
       if (route.request().url().endsWith('/login')) {
         expect(route.request().postDataJSON()).toEqual({ email: 'staff@example.test', password: 'fixture-only' })
         await route.fulfill({ json: staffLoginResponse('BranchManager') })
+      } else if (route.request().url().endsWith('/me')) {
+        await route.fulfill({ json: currentUserResponse('BranchManager') })
       } else {
         await route.fulfill({ json: { isSuccess: true, data: null } })
       }
@@ -52,9 +54,8 @@ for (const lang of ['ar', 'en'] as const) {
       await page.getByLabel(t.auth.email, { exact: true }).fill('staff@example.test')
       await page.getByLabel(t.auth.password, { exact: true }).fill('fixture-only')
       await page.getByRole('button', { name: t.auth.submit, exact: true }).click()
-      await expect(page.getByText(t.auth.previewTitle, { exact: true })).toBeVisible()
-      await expect(page.getByText('Test operator', { exact: true })).toBeVisible()
-      await expect(page.getByText(t.roles.manager, { exact: true })).toBeVisible()
+      await expect(page.getByText(t.auth.liveTitle, { exact: true })).toBeVisible()
+      await expect(page.getByRole('img', { name: `Test operator — ${t.roles.manager}` })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.getByRole('button', { name: t.logout, exact: true }).click()
       await expect(page.getByLabel(t.auth.password, { exact: true })).toHaveValue('')
@@ -80,16 +81,17 @@ test('keyboard validation, server error and retry', async ({ page }) => {
   await expect(page.getByLabel(t.auth.email, { exact: true })).toBeEnabled()
 })
 
-test('reload requires real sign-in, not a stored demo session', async ({ page }) => {
+test('reload restores the signed-in session', async ({ page }) => {
   await page.route('**/api/v1/auth/login', (route) => route.fulfill({ json: staffLoginResponse() }))
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: currentUserResponse('Owner') }))
   await page.goto('/')
   await page.getByLabel(translations.ar.auth.email, { exact: true }).fill('staff@example.test')
   await page.getByLabel(translations.ar.auth.password, { exact: true }).fill('fixture-only')
   await page.getByRole('button', { name: translations.ar.auth.submit, exact: true }).click()
-  await expect(page.getByText(translations.ar.auth.previewTitle, { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('nawy_session'))).toBeNull()
+  await expect(page.getByText(translations.ar.auth.liveTitle, { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('nawy_dashboard_session'))).not.toBeNull()
   await page.reload()
-  await expect(page.getByLabel(translations.ar.auth.password, { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: translations.ar.auth.welcome })).toBeVisible()
 })
 
 for (const lang of ['ar', 'en'] as const) {
@@ -102,6 +104,8 @@ for (const lang of ['ar', 'en'] as const) {
       if (route.request().url().endsWith('/login')) {
         requests.push(route.request().postDataJSON())
         await route.fulfill({ json: staffLoginResponse('Staff') })
+      } else if (route.request().url().endsWith('/me')) {
+        await route.fulfill({ json: currentUserResponse('Staff') })
       } else {
         await route.fulfill({ json: { isSuccess: true } })
       }
@@ -122,8 +126,8 @@ for (const lang of ['ar', 'en'] as const) {
       await expect(page.getByLabel(t.auth.email, { exact: true })).toHaveValue(`${role}@example.test`)
       await expect(page.getByLabel(t.auth.password, { exact: true })).toHaveAttribute('type', 'password')
       await page.getByRole('button', { name: t.auth.submit, exact: true }).click()
-      await expect(page.getByText(t.auth.previewTitle, { exact: true })).toBeVisible()
-      await expect(page.getByText(t.roles.staff, { exact: true })).toBeVisible()
+      await expect(page.getByText(t.auth.liveTitle, { exact: true })).toBeVisible()
+      await expect(page.getByRole('img', { name: `Test operator — ${t.roles.staff}` })).toBeVisible()
       await page.getByRole('button', { name: t.logout, exact: true }).click()
       await expect(page.getByLabel(t.auth.password, { exact: true })).toHaveValue('')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

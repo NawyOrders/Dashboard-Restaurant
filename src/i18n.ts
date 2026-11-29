@@ -242,6 +242,12 @@ export const translations = {
       langToggle: 'English',
       ordersBadge: 12,
     },
+    sessionGate: {
+      loading: 'جارٍ تحميل صلاحيات الحساب…',
+      title: 'تعذّر تحميل صلاحيات حسابك',
+      body: 'لم نتمكن من تأكيد صلاحياتك من الخادم. أعد المحاولة أو سجّل الدخول من جديد.',
+      forbidden: 'هذا الحساب لا يملك صلاحية الوصول إلى لوحة التحكم.',
+    },
     notif: 'الإشعارات',
     auth: {
       welcome: 'أهلاً بعودتك',
@@ -358,6 +364,7 @@ export const translations = {
       addComingSoon: 'إضافة الأصناف ستكون متاحة بعد ربط الخادم.',
       editComingSoon: 'تعديل الأصناف سيكون متاحاً بعد ربط الخادم.',
       noItems: 'لا توجد أصناف في هذا التصنيف.',
+      previewNote: 'هذه الشاشة تعرض بيانات المتجر كما يراها العملاء. لإضافة الأصناف وتعديلها استخدم «أصناف القائمة».',
     },
     reports: {
       title: 'التقارير والأرباح',
@@ -653,6 +660,12 @@ export const translations = {
       langToggle: 'العربية',
       ordersBadge: 12,
     },
+    sessionGate: {
+      loading: 'Loading your account access…',
+      title: 'Could not load your account access',
+      body: 'We could not confirm your permissions from the server. Retry or sign in again.',
+      forbidden: 'This account is not allowed to access the dashboard.',
+    },
     notif: 'Notifications',
     auth: {
       welcome: 'Welcome back',
@@ -769,6 +782,7 @@ export const translations = {
       addComingSoon: 'Adding items will be available once the backend is connected.',
       editComingSoon: 'Editing items will be available once the backend is connected.',
       noItems: 'No items in this category.',
+      previewNote: 'This screen shows the customer storefront. Add or edit items from Menu items.',
     },
     reports: {
       title: 'Reports & Profit',

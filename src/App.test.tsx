@@ -24,8 +24,60 @@ const fetchMock = vi.fn<typeof fetch>()
 const ar = translations.ar
 const en = translations.en
 
+type LoginData = {
+  userId: string
+  email: string
+  fullName: string
+  roles: string[]
+  permissions: string[]
+}
+
+// The dashboard reads /auth/me after every sign-in and reload
+let lastLogin: LoginData | null = null
+
+function rememberLogin(body: ReturnType<typeof staffLoginResponse>) {
+  lastLogin = { ...body.data, permissions: [...body.data.permissions] }
+}
+
+type StoredUser = { id?: string; name?: string; email?: string; roles?: string[]; permissions?: string[] }
+type StoredSession = { user?: StoredUser }
+
+function meResponse() {
+  let stored: StoredSession | null = null
+  try {
+    const raw = localStorage.getItem('nawy_dashboard_session')
+    stored = raw ? (JSON.parse(raw) as StoredSession) : null
+  } catch {
+    stored = null
+  }
+  const source = lastLogin
+  return new Response(JSON.stringify({
+    statusCode: 200,
+    isSuccess: true,
+    errors: null,
+    data: {
+      user: {
+        id: source?.userId ?? stored?.user?.id ?? '00000000-0000-4000-8000-000000000001',
+        fullName: source?.fullName ?? stored?.user?.name ?? 'Test operator',
+        email: source?.email ?? stored?.user?.email ?? 'staff@example.test',
+        roles: source?.roles ?? stored?.user?.roles ?? ['Owner'],
+      },
+      permissions: source?.permissions ?? stored?.user?.permissions ?? [],
+      branchScope: {
+        isTenantWide: false,
+        branches: [{ id: '00000000-0000-4000-8000-0000000000b1', nameAr: 'فرع الاختبار', nameEn: 'Test Branch' }],
+      },
+    },
+  }))
+}
+
 beforeEach(() => {
+  lastLogin = null
   fetchMock.mockReset()
+  fetchMock.mockImplementation(async (input) => {
+    if (String(input).includes('/api/v1/auth/me')) return meResponse()
+    return new Response(JSON.stringify({}), { status: 404 })
+  })
   vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('VITE_LOGIN_OWNER_EMAIL', '')
   vi.stubEnv('VITE_LOGIN_MANAGER_EMAIL', '')
@@ -45,6 +97,7 @@ async function signIn(role = 'Owner') {
   const body = staffLoginResponse(role)
   // Unique refresh token per login: the refresh dedupe cache is module-level
   body.data.refreshToken = `test-refresh-token-${loginCount}`
+  rememberLogin(body)
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body)))
   fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
   fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
@@ -159,6 +212,7 @@ describe('authentication lifecycle', () => {
       paymentStatus: null,
     })
     fetchMock.mockImplementation(async (input) => {
+      if (String(input).includes('/api/v1/auth/me')) return meResponse()
       if (String(input).includes('/api/v1/admin/orders')) {
         return new Response(JSON.stringify({
           statusCode: 200,
@@ -410,6 +464,7 @@ describe('sidebar management shortcuts', () => {
   async function signInWith(permissions: string[], role = 'Manager') {
     const response = staffLoginResponse(role)
     response.data.permissions = permissions
+    rememberLogin(response)
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(response)))
     fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
     fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })

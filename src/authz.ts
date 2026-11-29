@@ -43,3 +43,29 @@ export function can(permissions: readonly string[] | null | undefined, key: Perm
 export function canAny(permissions: readonly string[] | null | undefined, ...keys: PermissionKey[]): boolean {
   return keys.some((key) => can(permissions, key))
 }
+
+/** True when the permission list contains the key. */
+export function hasPermission(permissions: readonly string[] | null | undefined, key: PermissionKey): boolean {
+  return can(permissions, key)
+}
+
+/** True when at least one permission is held. */
+export function hasAnyPermission(
+  permissions: readonly string[] | null | undefined,
+  keys: readonly PermissionKey[],
+): boolean {
+  return keys.some((key) => can(permissions, key))
+}
+
+/** True when every permission is held. */
+export function hasAllPermissions(
+  permissions: readonly string[] | null | undefined,
+  keys: readonly PermissionKey[],
+): boolean {
+  return keys.every((key) => can(permissions, key))
+}
+
+/** Gate for a single action button or form control. */
+export function canPerformAction(permissions: readonly string[] | null | undefined, key: PermissionKey): boolean {
+  return can(permissions, key)
+}

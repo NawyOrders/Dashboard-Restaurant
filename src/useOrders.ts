@@ -14,7 +14,7 @@ export type RemoteOrders = {
 }
 
 // Fetches restaurant-scoped orders through the Api contract
-export function useOrders(api: Api | null, lang: Lang): RemoteOrders {
+export function useOrders(api: Api | null, lang: Lang, branchId?: string | null): RemoteOrders {
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [rows, setRows] = useState<OrderRow[]>([])
   const [nonce, setNonce] = useState(0)
@@ -24,7 +24,7 @@ export function useOrders(api: Api | null, lang: Lang): RemoteOrders {
     const controller = new AbortController()
     setState('loading')
     api
-      .listOrders({ pageNumber: 1, pageSize: 20 }, controller.signal)
+      .listOrders({ pageNumber: 1, pageSize: 20, ...(branchId ? { branchId } : {}) }, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return
         setRows(mapAdminOrders(page.items, lang))
@@ -36,7 +36,7 @@ export function useOrders(api: Api | null, lang: Lang): RemoteOrders {
         setState('error')
       })
     return () => controller.abort()
-  }, [api, lang, nonce])
+  }, [api, lang, nonce, branchId])
 
   return { state, rows, reload: () => setNonce((value) => value + 1) }
 }
@@ -53,6 +53,7 @@ export function useLiveOrders(
   lang: Lang,
   live?: OrderPlacedSource | null,
   onOrderPlaced?: (payload: OrderPlacedNotificationPayload) => void,
+  branchId?: string | null,
 ): RemoteLiveOrders {
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [orders, setOrders] = useState<LiveOrder[]>([])
@@ -63,7 +64,7 @@ export function useLiveOrders(
     const controller = new AbortController()
     setState('loading')
     api
-      .listOrders({ pageNumber: 1, pageSize: 100 }, controller.signal)
+      .listOrders({ pageNumber: 1, pageSize: 100, ...(branchId ? { branchId } : {}) }, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return
         setOrders(page.items.map((item) => mapLiveOrder(item, lang)))
@@ -75,7 +76,7 @@ export function useLiveOrders(
         setState('error')
       })
     return () => controller.abort()
-  }, [api, lang, nonce])
+  }, [api, lang, nonce, branchId])
 
   // A new order pushed over SignalR re-runs the list fetch so the board // reflects the
   useEffect(() => {

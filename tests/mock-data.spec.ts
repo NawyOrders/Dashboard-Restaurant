@@ -13,7 +13,7 @@ async function signIn(page: Page, path: string, lang: Lang) {
   await page.goto(path)
   if (lang === 'en') await page.getByRole('button', { name: 'English', exact: true }).click()
   await page.getByRole('button', { name: translations[lang].auth.submit, exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: translations[lang].dashboard.overview })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: translations[lang].auth.welcome })).toBeVisible()
 }
 
 test('mock data mode loads orders from the local adapter', async ({ page }) => {
@@ -24,7 +24,7 @@ test('mock data mode loads orders from the local adapter', async ({ page }) => {
   const t = translations.en
 
   await expect(page.getByText(t.auth.mockTitle, { exact: true })).toBeVisible()
-  await expect(page.getByText(t.auth.previewTitle, { exact: true })).toHaveCount(0)
+  await expect(page.getByText(t.auth.liveTitle, { exact: true })).toHaveCount(0)
   await expect(page.getByText('#ORD-2841', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: t.orders.loading })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -57,11 +57,12 @@ for (const role of ['Owner', 'Manager', 'Staff'] as const) {
     const labels = { Owner: t.auth.demoOwner, Manager: t.auth.demoManager, Staff: t.auth.demoStaff }
     await page.getByRole('button', { name: labels[role], exact: true }).click()
 
-    await expect(page.getByRole('heading', { level: 1, name: t.dashboard.overview })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: t.auth.welcome })).toBeVisible()
     await expect(page.getByText(t.auth.mockTitle, { exact: true })).toBeVisible()
     await expect(page.getByText('#ORD-2841', { exact: true }).last()).toBeVisible()
     const roleKey = role === 'Owner' ? 'owner' : role === 'Manager' ? 'manager' : 'staff'
-    await expect(page.getByText(t.roles[roleKey], { exact: true }).first()).toBeVisible()
+    const names = { Owner: 'Demo Owner', Manager: 'Demo Manager', Staff: 'Demo Staff' }
+    await expect(page.getByRole('img', { name: `${names[role]} — ${t.roles[roleKey]}` })).toBeVisible()
     expect(errors).toEqual([])
   })
 }

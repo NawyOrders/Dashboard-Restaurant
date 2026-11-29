@@ -76,6 +76,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
 
   const errorMessages: Record<AuthErrorCode, string> = {
     invalidCredentials: t.auth.error,
+    unauthorized: t.auth.sessionExpired,
     forbidden: t.auth.forbidden,
     rateLimited: t.auth.rateLimited,
     network: t.auth.network,

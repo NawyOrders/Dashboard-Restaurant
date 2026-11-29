@@ -2,10 +2,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Lang } from './i18n'
 import { translations } from './i18n'
-import type { Session } from './auth'
+import type { RefreshResult, Session } from './auth'
 import { canOpenModule, MANAGE_MODULES } from './manage/modules'
 import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
+import { AuthGate, AuthProvider, useAuth } from './authContext'
+import { BranchScopeProvider, useBranchScope } from './branches/BranchScopeProvider'
 import { createApi, isMockErrorRequested, isMockRequested } from './api'
 import type { OrdersHubConfig } from './realtime/ordersHub'
 import { useOrders } from './useOrders'
@@ -173,10 +175,39 @@ export default function App() {
     setSession(next)
   }
 
+  const applyRefreshedSession = (next: RefreshResult) => {
+    setSession((current) => (current ? { ...current, ...next } : current))
+  }
+
+  // A rejected or revoked session returns to the sign-in screen, never to a default role
+  const handleSessionInvalid = () => {
+    if (!session) return
+    sessionVersion.current += 1
+    setSession(null)
+    setNotice('sessionExpired')
+    void revokeSession(session)
+  }
+
+  const mockSession = session
+    ? session.apiOrigin.startsWith('mock:') ||
+      isMockRequested(typeof window === 'undefined' ? '' : window.location.search)
+    : false
+
   return (
     <BrowserRouter>
       {session ? (
-        <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
+        <AuthProvider
+          session={session}
+          mock={mockSession}
+          onSessionRefreshed={applyRefreshedSession}
+          onUnauthorized={handleSessionInvalid}
+        >
+          <AuthGate t={t} onSignOut={handleSessionInvalid}>
+            <BranchScopeProvider>
+              <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
+            </BranchScopeProvider>
+          </AuthGate>
+        </AuthProvider>
       ) : typeof window !== 'undefined' && window.location.pathname === SET_PASSWORD_PATH ? (
         <SetPassword
           lang={lang}
@@ -198,6 +229,11 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   onLogout: () => void
 }) {
   const t = translations[lang]
+  const auth = useAuth()
+  const permissions = auth.permissions
+  const roles = auth.user.roles
+  const branchScope = useBranchScope()
+  const selectedBranchId = branchScope.selectedBranchId
   const navigate = useNavigate()
   const location = useLocation()
   const section = sectionFromPath(location.pathname)
@@ -251,7 +287,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     const controller = new AbortController()
     const refresh = () => {
       remoteApi
-        .listOrders({ pageNumber: 1, pageSize: 100 }, controller.signal)
+        .listOrders({ pageNumber: 1, pageSize: 100, ...(selectedBranchId ? { branchId: selectedBranchId } : {}) }, controller.signal)
         .then((page) => {
           if (controller.signal.aborted) return
           setActiveOrders(page.items.map((item) => mapLiveOrder(item, lang)).filter((order) => order.status === 'new').length)
@@ -266,7 +302,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
       controller.abort()
       window.clearInterval(interval)
     }
-  }, [remoteApi, lang, section, ordersVersion])
+  }, [remoteApi, lang, section, ordersVersion, selectedBranchId])
   // Preview pages use the local adapter until their endpoints are confirmed
   const featureApi = useMemo(
     () =>
@@ -283,7 +319,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
 
   // Home and search read the same order list the board uses
   const ordersApi = api ?? remoteApi
-  const remote = useOrders(ordersApi, lang)
+  const remote = useOrders(ordersApi, lang, selectedBranchId)
   const baseRows = ordersApi ? remote.rows : []
   const orders = useMemo(() => baseRows.map((row) => ({ ...row })), [baseRows])
   const filteredOrders = useMemo(() => filterOrders(orders, {}, query), [orders, query])
@@ -425,7 +461,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
 
   const quickLinks = QUICK_MANAGE_PATHS.flatMap((path) => {
     const module = MANAGE_MODULES.find((item) => item.path === path)
-    return module && canOpenModule(module, session.user.permissions, session.user.roles) ? [{ path, label: module.title(lang), alsoActiveOn: path === '/manage/menu-items' ? ['/manage/categories', '/manage/addons'] : [] }] : []
+    return module && canOpenModule(module, permissions, roles) ? [{ path, label: module.title(lang), alsoActiveOn: path === '/manage/menu-items' ? ['/manage/categories', '/manage/addons'] : [] }] : []
   })
   const quickNav = {
     quickLinks,
@@ -437,7 +473,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const menuTabs = (
     <MenuSectionTabs
       lang={lang}
-      permissions={session.user.permissions}
+      permissions={permissions}
       currentPath={location.pathname}
       onNavigate={quickNav.onNavigatePath}
       label={manageCopy[lang].items.title}
@@ -547,21 +583,21 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                     />
                   }
                 />
-                <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={session.user.permissions} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
+                <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={permissions} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
                 <Route path="/menu" element={<MenuPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
                 <Route path="/reports" element={<ReportsPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
-                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks lang={lang} dir={t.dir} permissions={session.user.permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, session.user.permissions, session.user.roles)) ? () => navigate('/manage') : undefined} />} />
-                <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={session.user.permissions} roles={session.user.roles} />} />
-                <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
-                <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={session.user.roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
-                <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
-                <Route path="/manage/branches" element={<BranchesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
-                <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
-                <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
-                <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} />} />
-                <Route path="/manage/categories" element={<>{menuTabs}<CategoriesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} /></>} />
-                <Route path="/manage/menu-items" element={<>{menuTabs}<MenuItemsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} /></>} />
-                <Route path="/manage/addons" element={<>{menuTabs}<AddOnsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={session.user.permissions} onToast={showToast} /></>} />
+                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks lang={lang} dir={t.dir} permissions={permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, permissions, roles)) ? () => navigate('/manage') : undefined} />} />
+                <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={permissions} roles={roles} />} />
+                <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
+                <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
+                <Route path="/manage/branches" element={<BranchesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/categories" element={<>{menuTabs}<CategoriesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} /></>} />
+                <Route path="/manage/menu-items" element={<>{menuTabs}<MenuItemsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} /></>} />
+                <Route path="/manage/addons" element={<>{menuTabs}<AddOnsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} /></>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
@@ -594,7 +630,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         presence={presence}
         loading={notifications.loading}
         muted={muted}
-        permissions={session.user.permissions}
+        permissions={permissions}
         onClose={() => setNotificationsOpen(false)}
         onMarkRead={notifications.markRead}
         onMarkAllRead={notifications.markAllRead}
@@ -612,7 +648,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         t={t}
         lang={lang}
         alerts={alerts}
-        permissions={session.user.permissions}
+        permissions={permissions}
         onDismiss={(notificationId) => setAlerts((current) => dismissAlert(current, notificationId))}
         onView={(item) => {
           notifications.markRead(item.notificationId)

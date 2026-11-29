@@ -1,0 +1,86 @@
+import { useId, useMemo, useState } from 'react'
+import type { AssignedBranch } from '../auth'
+import type { Lang } from '../i18n'
+import { StoreIcon } from '../icons'
+import { useOptionalBranchScope } from './BranchScopeProvider'
+import { branchScopeCopy } from './branchScopeText'
+
+const FILTER_THRESHOLD = 8
+
+function branchName(branch: AssignedBranch, lang: Lang): string {
+  return (lang === 'ar' ? branch.nameAr : branch.nameEn) || branch.nameEn || branch.nameAr
+}
+
+type Props = {
+  lang: Lang
+  className?: string
+}
+
+// UX context only: the backend still enforces branch authorization
+export function BranchSelector({ lang, className = '' }: Props) {
+  const scope = useOptionalBranchScope()
+  const labelId = useId()
+  const [filter, setFilter] = useState('')
+
+  const filtered = useMemo(() => {
+    if (!scope) return []
+    const needle = filter.trim().toLowerCase()
+    if (!needle) return scope.branches
+    return scope.branches.filter((branch) =>
+      [branch.nameAr, branch.nameEn].some((name) => name.toLowerCase().includes(needle)),
+    )
+  }, [scope, filter])
+
+  if (!scope || scope.branches.length === 0) return null
+  const copy = branchScopeCopy[lang]
+  const selectable = scope.branches.length > 1 || scope.canSelectAll
+  const value = scope.selected ?? (scope.canSelectAll ? 'all' : scope.branches[0].id)
+
+  return (
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      className={`mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white px-3 py-2 shadow-card ${className}`}
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden="true">
+        <StoreIcon className="h-4 w-4" />
+      </span>
+      <span id={labelId} className="text-xs font-bold text-stone-500">
+        {copy.label}
+      </span>
+      {selectable ? (
+        <>
+          {scope.branches.length > FILTER_THRESHOLD && (
+            <input
+              type="search"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder={copy.search}
+              aria-label={copy.search}
+              className="h-9 min-w-32 rounded-xl border border-line bg-cream-50 px-3 text-sm text-stone-800 focus:border-gold-300 focus:bg-white focus:outline-none"
+            />
+          )}
+          <select
+            value={value}
+            onChange={(event) => scope.setSelected(event.target.value)}
+            aria-label={copy.label}
+            className="h-9 min-w-40 max-w-full truncate rounded-xl border border-line bg-cream-50 px-3 text-sm font-bold text-stone-800 focus:border-gold-300 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+          >
+            {scope.canSelectAll && <option value="all">{copy.all}</option>}
+            {filtered.length === 0 && <option value={value}>{copy.empty}</option>}
+            {filtered.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branchName(branch, lang)}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <span className="text-sm font-extrabold text-stone-800">{branchName(scope.branches[0], lang)}</span>
+      )}
+      {scope.isDemo && (
+        <span className="ms-auto rounded-full bg-gold-50 px-2.5 py-1 text-[11px] font-bold text-gold-800">{copy.demo}</span>
+      )}
+    </div>
+  )
+}

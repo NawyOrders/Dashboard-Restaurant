@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { staffLoginResponse } from '../src/test/fixtures'
+import { staffLoginResponse, currentUserResponse } from '../src/test/fixtures'
 import { translations, type Lang } from '../src/i18n'
 
 async function signIn(page: Page, lang: Lang) {
   await page.route('**/api/v1/auth/**', async (route) => {
     if (route.request().url().endsWith('/login')) await route.fulfill({ json: staffLoginResponse('Owner') })
+    else if (route.request().url().endsWith('/me')) await route.fulfill({ json: currentUserResponse('Owner') })
     else await route.fulfill({ json: { isSuccess: true } })
   })
   await page.goto('/')
