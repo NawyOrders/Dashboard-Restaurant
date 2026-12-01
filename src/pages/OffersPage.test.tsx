@@ -172,4 +172,52 @@ describe('offers screen', () => {
     expect(create).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
+  describe('broadcast campaign', () => {
+    const active = {
+      id: '0196d0f4-9900-7000-8000-000000009900', kind: 'SingleItem', status: 'Active', titleAr: 'ع', titleEn: 'Live deal',
+      descriptionAr: null, descriptionEn: null, imageKey: 'k', imageUrl: null, imageSource: 'ManualUpload',
+      originalPrice: 100, offerPrice: 80, savedAmount: 20, discountPercentage: 20,
+      startsAtUtc: '2026-01-01T00:00:00Z', endsAtUtc: '2030-01-01T00:00:00Z', isActive: true, branchIds: null, items: [],
+      createdAtUtc: null, modifiedAtUtc: null,
+    }
+    const withActive = (made: ReturnType<typeof createMockApi>) =>
+      vi.spyOn(made, 'listOffers').mockResolvedValue({ items: [active], pageNumber: 1, pageSize: 100, totalCount: 1, totalPages: 1 } as never)
+
+    it('needs two clicks, so a stray tap never fires a campaign', async () => {
+      const { api, user, onToast } = setup(ALL, withActive)
+      const send = vi.spyOn(api, 'broadcastOfferCampaign').mockResolvedValue({ offerId: active.id, deduplicationKey: 'k', isDeferredForQuietHours: false, scheduledForUtc: '2026-12-01T19:12:00Z' })
+      const button = await screen.findByRole('button', { name: o.broadcast })
+      await user.click(button)
+      expect(send).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: o.broadcastConfirm }))
+      await waitFor(() => expect(send).toHaveBeenCalledWith(active.id))
+      expect(onToast).toHaveBeenCalledWith(o.broadcastQueued)
+    })
+
+    it('says the campaign is scheduled when quiet hours defer it', async () => {
+      const { api, user, onToast } = setup(ALL, withActive)
+      vi.spyOn(api, 'broadcastOfferCampaign').mockResolvedValue({ offerId: active.id, deduplicationKey: 'k', isDeferredForQuietHours: true, scheduledForUtc: '2026-12-02T07:00:00Z' })
+      await user.click(await screen.findByRole('button', { name: o.broadcast }))
+      await user.click(screen.getByRole('button', { name: o.broadcastConfirm }))
+      await waitFor(() => expect(onToast).toHaveBeenCalledWith(o.broadcastScheduled))
+    })
+
+    it.each([
+      ['the 24h cooldown (409)', 'conflict', o.broadcastCooldown],
+      ['the not-active guard (422)', 'validation', o.broadcastNotActive],
+      ['any other failure', 'service', manageCopy.en.saveError],
+    ] as const)('maps %s to its own message', async (_label, code, message) => {
+      const { api, user, onToast } = setup(ALL, withActive)
+      vi.spyOn(api, 'broadcastOfferCampaign').mockRejectedValue(new ApiError(code))
+      await user.click(await screen.findByRole('button', { name: o.broadcast }))
+      await user.click(screen.getByRole('button', { name: o.broadcastConfirm }))
+      await waitFor(() => expect(onToast).toHaveBeenCalledWith(message))
+    })
+
+    it('hides the broadcast button from view-only users', async () => {
+      setup([PERMISSIONS.offersView], withActive)
+      expect(await screen.findByText('Live deal')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: o.broadcast })).toBeNull()
+    })
+  })
 })
