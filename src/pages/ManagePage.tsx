@@ -6,6 +6,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardIcon,
+  ClockIcon,
   CupIcon,
   ReceiptIcon,
   SlidersIcon,
@@ -21,6 +22,7 @@ import { manageCopy } from '../manage/text'
 // One icon per module so the cards are easy to tell apart
 const MODULE_ICONS: Record<string, typeof ReceiptIcon> = {
   '/manage/offers': StarIcon,
+  '/manage/daily-offers': ClockIcon,
   '/manage/loyalty': CoinsIcon,
   '/manage/branches': StoreIcon,
   '/manage/payments': WalletIcon,

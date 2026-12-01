@@ -1,3 +1,4 @@
+import { parseDailyOffer, toApiTime, validateCreateDailyOffer, type CreateDailyOfferInput, type DailyOfferItemInput } from './dailyOffers'
 import type { Api } from './Api'
 import { resolveItemImageUrl } from '../media'
 import {
@@ -621,6 +622,25 @@ export function createHttpApi(options: HttpApiOptions): Api {
         signal,
       })
       return parseBroadcastOfferCampaignResponse(readEnvelopeData(response.body))
+    },
+
+    // Daily recurring offers: create, swap items, enable or pause
+    async createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal) {
+      validateCreateDailyOffer(input)
+      const body = { ...input, dailyStartTime: toApiTime(input.dailyStartTime), dailyEndTime: toApiTime(input.dailyEndTime) }
+      const response = await request('/api/v1/admin/offers/daily-recurring', { method: 'POST', body, signal })
+      return parseDailyOffer(readEnvelopeData(response.body))
+    },
+
+    async setDailyOfferEnabled(id: string, isEnabled: boolean, signal?: AbortSignal) {
+      const response = await request(`/api/v1/admin/offers/daily-recurring/${requireId(id)}/toggle`, { method: 'PATCH', body: { isEnabled }, signal })
+      return parseDailyOffer(readEnvelopeData(response.body))
+    },
+
+    async setDailyOfferItems(id: string, items: DailyOfferItemInput[], signal?: AbortSignal) {
+      requireId(id)
+      const response = await request(`/api/v1/admin/offers/daily-recurring/${id}/items`, { method: 'PUT', body: { items }, signal })
+      return parseDailyOffer(readEnvelopeData(response.body))
     },
 
     // Coupons: offers.manage for every call

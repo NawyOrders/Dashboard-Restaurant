@@ -47,6 +47,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const ManagePage = lazy(() => import('./pages/ManagePage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
+const DailyOffersPage = lazy(() => import('./pages/DailyOffersPage'))
 const LoyaltyPage = lazy(() => import('./pages/LoyaltyPage'))
 const CouponsPage = lazy(() => import('./pages/CouponsPage'))
 const BranchesPage = lazy(() => import('./pages/BranchesPage'))
@@ -570,6 +571,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                 <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={permissions} roles={roles} />} />
                 <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
+                <Route path="/manage/daily-offers" element={<DailyOffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
                 <Route path="/manage/branches" element={<BranchesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />

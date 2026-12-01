@@ -3,6 +3,7 @@ import { canAny, PERMISSIONS, type PermissionKey } from '../authz'
 import type { Lang } from '../i18n'
 import { loyaltyCopy } from './loyaltyText'
 import { manageCopy } from './text'
+import { dailyOffersCopy } from './dailyOffersText'
 
 export type ManageModule = {
   path: string
@@ -24,6 +25,12 @@ export const MANAGE_MODULES: ManageModule[] = [
     title: (lang) => manageCopy[lang].offers.title,
     subtitle: (lang) => manageCopy[lang].offers.subtitle,
     permissions: [PERMISSIONS.offersView, PERMISSIONS.offersManage],
+  },
+  {
+    path: '/manage/daily-offers',
+    title: (lang) => dailyOffersCopy[lang].title,
+    subtitle: (lang) => dailyOffersCopy[lang].subtitle,
+    permissions: [PERMISSIONS.offersManage],
   },
   {
     path: '/manage/coupons',

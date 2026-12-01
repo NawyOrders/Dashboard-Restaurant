@@ -1,3 +1,4 @@
+import { validateCreateDailyOffer, type CreateDailyOfferInput, type DailyOffer, type DailyOfferItemInput, validateDailyOfferItems } from './dailyOffers'
 import type { Api } from './Api'
 import type { BroadcastOfferCampaignResponse, NotificationFeed } from './notifications'
 import {
@@ -570,6 +571,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   let branchSeq = 1
   let deliverySettings: DeliverySettings = { baseDeliveryFee: 20, deliveryFeePerKm: 4.5, maxDeliveryRadiusKm: 15 }
   let offers: PromotionalOffer[] = []
+  let dailyOffers: DailyOffer[] = []
   let offerSeq = 0
   let coupons: Coupon[] = []
   let couponSeq = 0
@@ -911,6 +913,76 @@ export function createMockApi(options: MockApiOptions = {}): Api {
         isDeferredForQuietHours: false,
         scheduledForUtc: new Date().toISOString(),
       }
+    },
+
+    async createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal): Promise<DailyOffer> {
+      await guard(signal)
+      validateCreateDailyOffer(input)
+      const offer: DailyOffer = {
+        id: `00000000-0000-7000-8000-${String(900000000000 + dailyOffers.length + 1)}`,
+        titleAr: input.titleAr,
+        titleEn: input.titleEn,
+        descriptionAr: input.descriptionAr ?? null,
+        descriptionEn: input.descriptionEn ?? null,
+        dailyStartTime: input.dailyStartTime,
+        dailyEndTime: input.dailyEndTime,
+        isOvernightWindow: input.dailyEndTime < input.dailyStartTime,
+        startsAtUtc: input.startsAtUtc,
+        endsAtUtc: input.endsAtUtc,
+        discountType: input.discountType,
+        discountValue: input.discountValue ?? null,
+        isEnabled: input.isEnabled,
+        isCurrentlyActive: false,
+        status: input.isEnabled ? 'Scheduled' : 'Disabled',
+        timeZoneId: null,
+        items: input.items.map((item, index) => ({
+          id: `00000000-0000-7000-8000-${String(800000000000 + index)}`,
+          menuItemId: item.menuItemId,
+          menuItemNameAr: '',
+          menuItemNameEn: '',
+          itemSizeId: item.itemSizeId ?? null,
+          itemSizeNameAr: null,
+          itemSizeNameEn: null,
+          originalPrice: null,
+          overridePrice: item.overridePrice ?? null,
+          effectivePrice: item.overridePrice ?? null,
+        })),
+      }
+      dailyOffers = [...dailyOffers, offer]
+      return structuredClone(offer)
+    },
+
+    async setDailyOfferEnabled(id: string, isEnabled: boolean, signal?: AbortSignal): Promise<DailyOffer> {
+      await guard(signal)
+      const found = dailyOffers.find((offer) => offer.id === id)
+      if (!found) throw new ApiError('notFound')
+      const next: DailyOffer = { ...found, isEnabled, status: isEnabled ? 'Scheduled' : 'Disabled' }
+      dailyOffers = dailyOffers.map((offer) => (offer.id === id ? next : offer))
+      return structuredClone(next)
+    },
+
+    async setDailyOfferItems(id: string, items: DailyOfferItemInput[], signal?: AbortSignal): Promise<DailyOffer> {
+      await guard(signal)
+      const found = dailyOffers.find((offer) => offer.id === id)
+      if (!found) throw new ApiError('notFound')
+      validateDailyOfferItems(items, found.discountType)
+      const next: DailyOffer = {
+        ...found,
+        items: items.map((item, index) => ({
+          id: `00000000-0000-7000-8000-${String(700000000000 + index)}`,
+          menuItemId: item.menuItemId,
+          menuItemNameAr: '',
+          menuItemNameEn: '',
+          itemSizeId: item.itemSizeId ?? null,
+          itemSizeNameAr: null,
+          itemSizeNameEn: null,
+          originalPrice: null,
+          overridePrice: item.overridePrice ?? null,
+          effectivePrice: item.overridePrice ?? null,
+        })),
+      }
+      dailyOffers = dailyOffers.map((offer) => (offer.id === id ? next : offer))
+      return structuredClone(next)
     },
 
     async listCoupons(query: ListCouponsQuery = {}, signal?: AbortSignal): Promise<PagedResult<Coupon>> {

@@ -1,3 +1,4 @@
+import type { CreateDailyOfferInput, DailyOffer, DailyOfferItemInput } from './dailyOffers'
 import type { AddOn, CreateAddOnInput, ListAddOnsQuery, UpdateAddOnInput } from './addOns'
 import type {
   CreateMenuItemInput,
@@ -80,6 +81,9 @@ export interface Api {
   setOfferStatus(id: string, input: OfferStatusInput, signal?: AbortSignal): Promise<PromotionalOffer>
   deleteOffer(id: string, signal?: AbortSignal): Promise<void>
   broadcastOfferCampaign(offerId: string, signal?: AbortSignal): Promise<BroadcastOfferCampaignResponse>
+  createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal): Promise<DailyOffer>
+  setDailyOfferEnabled(id: string, isEnabled: boolean, signal?: AbortSignal): Promise<DailyOffer>
+  setDailyOfferItems(id: string, items: DailyOfferItemInput[], signal?: AbortSignal): Promise<DailyOffer>
   listCoupons(query?: ListCouponsQuery, signal?: AbortSignal): Promise<PagedResult<Coupon>>
   createCoupon(input: CreateCouponInput, signal?: AbortSignal): Promise<Coupon>
   updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal): Promise<Coupon>
