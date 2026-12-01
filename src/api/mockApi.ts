@@ -1,5 +1,5 @@
 import type { Api } from './Api'
-import type { NotificationFeed } from './notifications'
+import type { BroadcastOfferCampaignResponse, NotificationFeed } from './notifications'
 import {
   validateCreateAddOn,
   validateUpdateAddOn,
@@ -899,6 +899,18 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       await guard(signal)
       findOffer(id)
       offers = offers.filter((offer) => offer.id !== id)
+    },
+
+    // The mock blast answers immediately, never in quiet hours
+    async broadcastOfferCampaign(offerId: string, signal?: AbortSignal): Promise<BroadcastOfferCampaignResponse> {
+      await guard(signal)
+      const offer = findOffer(offerId)
+      return {
+        offerId: offer.id,
+        deduplicationKey: `mock-${offer.id}`,
+        isDeferredForQuietHours: false,
+        scheduledForUtc: new Date().toISOString(),
+      }
     },
 
     async listCoupons(query: ListCouponsQuery = {}, signal?: AbortSignal): Promise<PagedResult<Coupon>> {

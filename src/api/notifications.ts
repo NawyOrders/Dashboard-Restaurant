@@ -117,3 +117,29 @@ export function parseNotificationFeed(data: unknown): NotificationFeed {
     timeZoneId: stringOrNull(data.timeZoneId),
   }
 }
+
+// POST /api/v1/admin/notification-campaigns/broadcast-offer (Module 05 §5.1):
+// blasts an active, non-expired offer to every opted-in customer via the O(1)
+// broadcast inbox, SignalR, FCM offer topics and WebPush. Server enforces a
+// 24h cooldown per offer (409 Notification.CampaignCooldownActive) and rejects
+// inactive/expired offers (422 Notification.OfferNotActiveForBroadcast).
+export type BroadcastOfferCampaignResponse = {
+  offerId: string
+  deduplicationKey: string
+  /** True during quiet hours (23:00-09:00): the campaign waits for 09:00 local */
+  isDeferredForQuietHours: boolean
+  scheduledForUtc: string
+}
+
+export function parseBroadcastOfferCampaignResponse(data: unknown): BroadcastOfferCampaignResponse {
+  if (!isRecord(data)) throw new ApiError('invalidResponse')
+  const offerId = stringOrNull(data.offerId)
+  const deduplicationKey = stringOrNull(data.deduplicationKey)
+  if (!offerId || !deduplicationKey) throw new ApiError('invalidResponse')
+  return {
+    offerId,
+    deduplicationKey,
+    isDeferredForQuietHours: data.isDeferredForQuietHours === true,
+    scheduledForUtc: stringOrNull(data.scheduledForUtc) ?? '',
+  }
+}

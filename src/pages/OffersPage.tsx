@@ -9,7 +9,7 @@ import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
-import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
+import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
@@ -121,6 +121,8 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
   const [status, setStatus] = useState<OfferStatus | ''>('')
   const [editing, setEditing] = useState<{ offer: PromotionalOffer | null } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // Two-click arm for the broadcast blast, so a stray tap never fires a campaign
+  const [armingId, setArmingId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!canView) return
@@ -160,6 +162,28 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
       reload()
     } catch {
       onToast(c.saveError)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  // Module 05 §5.1: blast an active offer to every opted-in customer
+  const broadcast = async (offer: PromotionalOffer) => {
+    if (busyId) return
+    if (armingId !== offer.id) {
+      setArmingId(offer.id)
+      window.setTimeout(() => setArmingId((current) => (current === offer.id ? null : current)), 4000)
+      return
+    }
+    setArmingId(null)
+    setBusyId(offer.id)
+    try {
+      const campaign = await api.broadcastOfferCampaign(offer.id)
+      onToast(campaign.isDeferredForQuietHours ? o.broadcastScheduled : o.broadcastQueued)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'conflict') onToast(o.broadcastCooldown)
+      else if (error instanceof ApiError && error.code === 'validation') onToast(o.broadcastNotActive)
+      else onToast(c.saveError)
     } finally {
       setBusyId(null)
     }
@@ -225,10 +249,23 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
                 {canManage && (
                   <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                     <Switch checked={offer.isActive} label={`${o.active}: ${name(offer.titleEn, offer.titleAr)}`} disabled={busyId === offer.id} onChange={() => void toggle(offer)} />
-                    <button type="button" onClick={() => setEditing({ offer })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
-                      <EditIcon className="h-4 w-4" />
-                      {c.edit}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {offer.status === 'Active' && (
+                        <button
+                          type="button"
+                          disabled={busyId === offer.id}
+                          onClick={() => void broadcast(offer)}
+                          className={`${armingId === offer.id ? BTN_PRIMARY : BTN_GHOST} min-h-10 px-3 text-xs disabled:opacity-60`}
+                        >
+                          <MegaphoneIcon className="h-4 w-4" />
+                          {armingId === offer.id ? o.broadcastConfirm : o.broadcast}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setEditing({ offer })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                        <EditIcon className="h-4 w-4" />
+                        {c.edit}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

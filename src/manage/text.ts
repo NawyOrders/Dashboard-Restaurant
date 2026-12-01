@@ -217,6 +217,12 @@ export type ManageCopy = {
     saves: string
     original: string
     toggled: string
+    broadcast: string
+    broadcastConfirm: string
+    broadcastQueued: string
+    broadcastScheduled: string
+    broadcastCooldown: string
+    broadcastNotActive: string
   }
   coupons: {
     title: string
@@ -473,6 +479,12 @@ const ar: ManageCopy = {
     saves: 'توفير',
     original: 'السعر الأصلي',
     toggled: 'تم تحديث حالة العرض',
+    broadcast: 'بث حملة إشعارات',
+    broadcastConfirm: 'تأكيد البث؟',
+    broadcastQueued: 'الحملة اتسجلت وهتتبعت دلوقتي بالبش والإشعارات داخل التطبيق!',
+    broadcastScheduled: 'ساعات الهدوء شغالة (11 مساءً - 9 صباحًا) - الحملة مجدولة على الساعة 9 صباحًا.',
+    broadcastCooldown: 'العرض ده اتبعتله حملة خلال آخر 24 ساعة.',
+    broadcastNotActive: 'العرض مش نشط أو خارج ميعاده، فمش ممكن بثه.',
   },
   coupons: {
     title: 'الكوبونات',
@@ -729,6 +741,12 @@ const en: ManageCopy = {
     saves: 'Save',
     original: 'Original price',
     toggled: 'Offer status updated',
+    broadcast: 'Broadcast push campaign',
+    broadcastConfirm: 'Confirm broadcast?',
+    broadcastQueued: 'Campaign queued for immediate push + in-app broadcast!',
+    broadcastScheduled: 'Quiet Hours active (23:00-09:00) - campaign scheduled for 09:00 local time.',
+    broadcastCooldown: 'Already broadcast within the last 24 hours.',
+    broadcastNotActive: 'Offer is not active or is outside its window, so it cannot be broadcast.',
   },
   coupons: {
     title: 'Coupons',

@@ -40,7 +40,7 @@ import type {
   SaveLoyaltyConfigInput,
   SaveLoyaltyRewardInput,
 } from './loyalty'
-import type { NotificationFeed, NotificationListQuery } from './notifications'
+import type { BroadcastOfferCampaignResponse, NotificationFeed, NotificationListQuery } from './notifications'
 import type {
   AdminOrderDetails,
   AdminOrderListItem,
@@ -79,6 +79,7 @@ export interface Api {
   updateOffer(id: string, input: UpdateOfferInput, signal?: AbortSignal): Promise<PromotionalOffer>
   setOfferStatus(id: string, input: OfferStatusInput, signal?: AbortSignal): Promise<PromotionalOffer>
   deleteOffer(id: string, signal?: AbortSignal): Promise<void>
+  broadcastOfferCampaign(offerId: string, signal?: AbortSignal): Promise<BroadcastOfferCampaignResponse>
   listCoupons(query?: ListCouponsQuery, signal?: AbortSignal): Promise<PagedResult<Coupon>>
   createCoupon(input: CreateCouponInput, signal?: AbortSignal): Promise<Coupon>
   updateCoupon(id: string, input: UpdateCouponInput, signal?: AbortSignal): Promise<Coupon>

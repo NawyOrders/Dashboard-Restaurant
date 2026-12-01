@@ -114,7 +114,7 @@ import {
   type SaveLoyaltyRewardInput,
 } from './loyalty'
 import { parsePaged, requireId, validatePaging } from './shared'
-import { parseNotificationFeed, type NotificationListQuery } from './notifications'
+import { parseBroadcastOfferCampaignResponse, parseNotificationFeed, type BroadcastOfferCampaignResponse, type NotificationListQuery } from './notifications'
 import { parsePaymentMethod, validatePaymentMethodUpdate } from './paymentMethods'
 
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -611,6 +611,16 @@ export function createHttpApi(options: HttpApiOptions): Api {
 
     async deleteOffer(id: string, signal?: AbortSignal) {
       await request(`/api/v1/admin/offers/${requireId(id)}`, { method: 'DELETE', signal })
+    },
+
+    // Module 05 §5.1: manual offer blast to every opted-in customer
+    async broadcastOfferCampaign(offerId: string, signal?: AbortSignal): Promise<BroadcastOfferCampaignResponse> {
+      const response = await request('/api/v1/admin/notification-campaigns/broadcast-offer', {
+        method: 'POST',
+        body: { offerId: requireId(offerId) },
+        signal,
+      })
+      return parseBroadcastOfferCampaignResponse(readEnvelopeData(response.body))
     },
 
     // Coupons: offers.manage for every call

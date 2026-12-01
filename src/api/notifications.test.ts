@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseNotificationFeed, parseNotificationItem } from './notifications'
+import { parseBroadcastOfferCampaignResponse, parseNotificationFeed, parseNotificationItem } from './notifications'
 
 function row(overrides: Record<string, unknown> = {}) {
   return {
@@ -104,5 +104,34 @@ describe('parseNotificationFeed', () => {
   it('rejects a body whose items are not a list', () => {
     expect(() => parseNotificationFeed({ items: 'nope' })).toThrow()
     expect(() => parseNotificationFeed(undefined)).toThrow()
+  })
+})
+
+describe('parseBroadcastOfferCampaignResponse', () => {
+  it('reads a queued campaign', () => {
+    const parsed = parseBroadcastOfferCampaignResponse({
+      offerId: 'offer-1',
+      deduplicationKey: 'offer-1:2026-12-01',
+      isDeferredForQuietHours: false,
+      scheduledForUtc: '2026-12-01T12:00:00Z',
+    })
+    expect(parsed.offerId).toBe('offer-1')
+    expect(parsed.isDeferredForQuietHours).toBe(false)
+    expect(parsed.scheduledForUtc).toBe('2026-12-01T12:00:00Z')
+  })
+
+  it('reads a quiet-hours deferral and defaults a missing schedule', () => {
+    const parsed = parseBroadcastOfferCampaignResponse({
+      offerId: 'offer-2',
+      deduplicationKey: 'offer-2:2026-12-02',
+      isDeferredForQuietHours: true,
+    })
+    expect(parsed.isDeferredForQuietHours).toBe(true)
+    expect(parsed.scheduledForUtc).toBe('')
+  })
+
+  it('rejects rows without the ids the UI reports on', () => {
+    expect(() => parseBroadcastOfferCampaignResponse({ offerId: 'offer-1' })).toThrow()
+    expect(() => parseBroadcastOfferCampaignResponse(null)).toThrow()
   })
 })
