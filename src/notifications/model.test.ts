@@ -188,6 +188,16 @@ describe('itemFromLiveEvent', () => {
     expect(entry!.type).toBe('PaymentProofSubmitted')
   })
 
+  it('falls back to notificationId when eventId is omitted', () => {
+    const entry = itemFromLiveEvent(
+      { notificationId: 'ntf-only', orderId: 'ord-live' } as never,
+      'OrderPlaced',
+    )
+    expect(entry).not.toBeNull()
+    expect(entry!.eventId).toBe('ntf-only')
+    expect(entry!.notificationId).toBe('ntf-only')
+  })
+
   it('reads a string fulfilment and an older numeric one', () => {
     expect(itemFromLiveEvent({ eventId: 'e', orderId: 'o', fulfilmentType: 'Pickup' }, 'OrderPlaced')!.fulfilmentType).toBe('Pickup')
     expect(itemFromLiveEvent({ eventId: 'e', orderId: 'o', fulfilmentType: 2 }, 'OrderPlaced')!.fulfilmentType).toBe('Delivery')

@@ -20,7 +20,7 @@ export function MenuSectionTabs({ lang, permissions, currentPath, onNavigate, la
   })
   if (tabs.length < 2) return null
   return (
-    <nav aria-label={label} className="mb-4 flex flex-wrap gap-2">
+    <nav aria-label={label} className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-white p-1 shadow-card">
       {tabs.map((tab) => {
         const isActive = currentPath === tab.path
         return (
@@ -29,8 +29,10 @@ export function MenuSectionTabs({ lang, permissions, currentPath, onNavigate, la
             type="button"
             onClick={() => onNavigate(tab.path)}
             aria-current={isActive ? 'page' : undefined}
-            className={`min-h-11 rounded-full px-4 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-              isActive ? 'bg-brand-600 text-white shadow-card' : 'border border-line bg-white text-stone-600 hover:bg-cream-50 hover:text-brand-700'
+            className={`min-h-9 rounded-lg px-4 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+              isActive
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
             }`}
           >
             {tab.title}

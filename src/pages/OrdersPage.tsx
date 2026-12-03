@@ -33,21 +33,22 @@ export type OrdersPageProps = {
   permissions?: readonly string[]
   // Called after any successful order mutation (accept, reject, status // transition
   onOrdersChanged?: () => void
+  refreshKey?: number
 }
 
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'delivered']
 
-const COLUMN_STYLE: Record<LiveOrderStatus, { border: string; surface: string; badge: string }> = {
-  new: { border: 'border-t-brand-500', surface: 'bg-brand-50/40', badge: 'bg-brand-50 text-brand-700' },
-  preparing: { border: 'border-t-gold-400', surface: 'bg-gold-50/40', badge: 'bg-gold-50 text-gold-800' },
-  ready: { border: 'border-t-mint-600', surface: 'bg-mint-100/30', badge: 'bg-mint-100 text-[#176B4B]' },
-  delivered: { border: 'border-t-stone-300', surface: 'bg-cream-50', badge: 'bg-cream-100 text-stone-500' },
+const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
+  new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
+  preparing: { dot: 'bg-gold-500', surface: 'bg-white/90', badge: 'bg-gold-50 text-gold-800' },
+  ready: { dot: 'bg-mint-600', surface: 'bg-white/90', badge: 'bg-mint-100 text-[#176B4B]' },
+  delivered: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
 }
 
-const PRIMARY_BUTTON = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
-const OUTLINE_BUTTON = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 text-sm font-bold text-brand-600 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
-const GOLD_BUTTON = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gold-400 px-4 text-sm font-bold text-on-gold transition-colors hover:bg-gold-500 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-200'
-const MINT_BUTTON = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-mint-600 px-4 text-sm font-bold text-white transition-colors hover:bg-[#178257] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100'
+const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
+const OUTLINE_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-xs font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
+const GOLD_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-gold-400 px-3.5 text-xs font-bold text-on-gold transition-colors hover:bg-gold-500 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-200'
+const MINT_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-mint-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#178257] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100'
 
 function PaymentIcon({ method, className }: { method: LiveOrderPayment; className?: string }) {
   if (method === 'cash') return <BanknoteIcon className={className} />
@@ -55,7 +56,7 @@ function PaymentIcon({ method, className }: { method: LiveOrderPayment; classNam
   return <WalletIcon className={className} />
 }
 
-export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, presence, permissions = [], onOrdersChanged }: OrdersPageProps) {
+export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, presence, permissions = [], onOrdersChanged, refreshKey = 0 }: OrdersPageProps) {
   const canAccept = can(permissions, PERMISSIONS.ordersAccept)
   const canReject = can(permissions, PERMISSIONS.ordersReject)
   const canUpdateStatus = can(permissions, PERMISSIONS.ordersStatusUpdate)
@@ -73,7 +74,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     },
     [onToast, onOrdersChanged, t],
   )
-  const { state, orders: remoteOrders, reload } = useLiveOrders(api, lang, orderPlaced, announceOrderPlaced, branchId)
+  const { state, orders: remoteOrders, reload } = useLiveOrders(api, lang, orderPlaced, announceOrderPlaced, branchId, refreshKey)
   const [overrides, setOverrides] = useState<Record<string, number>>({})
   const [rejected, setRejected] = useState<string[]>([])
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
@@ -228,29 +229,29 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       <BranchSelector lang={lang} />
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-extrabold leading-tight text-stone-800 sm:text-3xl">{t.liveOrders.title}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold leading-snug tracking-tight text-ink-900 sm:text-[1.625rem]">{t.liveOrders.title}</h1>
             {presence ? (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
                   presence.tone === 'live'
                     ? 'bg-mint-100 text-[#176B4B]'
                     : presence.tone === 'warn'
                       ? 'bg-gold-50 text-gold-800'
-                      : 'bg-cream-50 text-stone-500'
+                      : 'bg-cream-50 text-ink-500'
                 }`}
               >
                 <span
-                  className={`h-2 w-2 rounded-full ${presence.tone === 'live' ? 'bg-mint-600' : presence.tone === 'warn' ? 'bg-gold-500' : 'bg-stone-400'}`}
+                  className={`h-1.5 w-1.5 rounded-full ${presence.tone === 'live' ? 'bg-mint-600' : presence.tone === 'warn' ? 'bg-gold-500' : 'bg-stone-400'}`}
                   aria-hidden="true"
                 />
                 {presence.label}
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-stone-500">{t.liveOrders.subtitle(activeCount)}</p>
+          <p className="mt-1 text-[13px] text-ink-500">{t.liveOrders.subtitle(activeCount)}</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-bold text-stone-600">
+        <span className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink-700 shadow-card">
           <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
           {t.liveOrders.ordersCount(orders.length)}
         </span>
@@ -274,7 +275,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       )}
 
-      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
+      <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
         {COLUMNS.map((status) => {
           const style = COLUMN_STYLE[status]
           const items = grouped[status]
@@ -282,11 +283,14 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
             <section
               key={status}
               aria-label={t.liveOrders.columns[status]}
-              className={`min-w-[280px] shrink-0 rounded-2xl border border-line border-t-4 p-3 lg:min-w-0 ${style.border} ${style.surface}`}
+              className={`min-w-[280px] shrink-0 rounded-2xl border border-line p-3.5 shadow-card lg:min-w-0 ${style.surface}`}
             >
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-stone-700">{t.liveOrders.columns[status]}</h2>
-                <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold ${style.badge}`}>
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-line/70 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${style.dot}`} aria-hidden="true" />
+                  <h2 className="text-[13.5px] font-bold text-ink-900">{t.liveOrders.columns[status]}</h2>
+                </div>
+                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${style.badge}`}>
                   {items.length}
                 </span>
               </div>
@@ -355,15 +359,15 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
   onReceipt: () => void
 }) {
   return (
-    <article className="rounded-2xl border-2 border-brand-200 bg-white p-4 shadow-card">
+    <article className="rounded-2xl border border-brand-200 bg-white p-3.5 shadow-card">
       <div className="flex items-start justify-between gap-2">
-        <bdi className="text-sm font-extrabold tabular-nums text-stone-600">{order.id}</bdi>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
-          <BellIcon className="h-4 w-4" />
+        <bdi className="text-[13px] font-bold tabular-nums text-ink-500">{order.id}</bdi>
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600" aria-hidden="true">
+          <BellIcon className="h-3.5 w-3.5" />
         </span>
       </div>
 
-      <h3 className="mt-2 text-lg font-extrabold leading-tight text-stone-800">{order.customer}</h3>
+      <h3 className="mt-1.5 text-[15px] font-bold leading-snug text-ink-900">{order.customer}</h3>
       {order.phone && (
         <p className="mt-0.5 text-xs text-stone-500">
           <span>{lang === 'ar' ? 'رقم العميل : ' : 'Customer Phone: '}</span>
@@ -466,9 +470,9 @@ function CompactOrderCard({ order, t, lang, isPending, canAdvance, onAdvance }: 
   onPreparing: () => void
 }) {
   return (
-    <article className="rounded-2xl border border-line bg-white p-4 shadow-card">
-      <bdi className="text-sm font-extrabold tabular-nums text-stone-600">{order.id}</bdi>
-      <h3 className="mt-2 text-base font-extrabold leading-tight text-stone-800">{order.customer}</h3>
+    <article className="rounded-2xl border border-line bg-white p-3.5 shadow-card">
+      <bdi className="text-[13px] font-bold tabular-nums text-ink-500">{order.id}</bdi>
+      <h3 className="mt-1.5 text-[15px] font-bold leading-snug text-ink-900">{order.customer}</h3>
       <p className="mt-0.5 text-xs text-stone-500">
         {order.itemCount} {t.liveOrders.items} · {t.liveOrders[order.fulfilment]}
       </p>

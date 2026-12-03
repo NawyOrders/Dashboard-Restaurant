@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { T } from '../i18n'
 import { numberLocale } from '../orders'
+import { ChartIcon } from '../icons'
 
 function Chart({
   values,
@@ -45,18 +46,18 @@ function Chart({
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="w-full min-w-0">
       <div className="flex gap-1.5 sm:gap-3">
-        <div aria-hidden="true" className="relative w-9 shrink-0 text-end text-[10px] font-semibold text-stone-500 tabular-nums sm:w-11 sm:text-[11px]">
+        <div aria-hidden="true" className="relative w-9 shrink-0 text-end text-[10px] font-semibold text-ink-500 tabular-nums sm:w-11 sm:text-[11px]">
           {ticks.map((tick) => (
             <span key={tick} className="absolute inset-x-0 -translate-y-1/2" style={{ top: `${(y(tick) / H) * 100}%` }}>
               {axisLabel(tick)}
             </span>
           ))}
         </div>
-        <div className="relative h-[200px] min-w-0 flex-1 sm:h-[230px]">
+        <div className="relative h-[196px] min-w-0 flex-1 sm:h-[220px]">
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-full w-full" role="img" aria-label={ariaLabel}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: 'rgb(var(--c-brand-600))' }} stopOpacity="0.18" />
+                <stop offset="0%" style={{ stopColor: 'rgb(var(--c-brand-600))' }} stopOpacity="0.16" />
                 <stop offset="100%" style={{ stopColor: 'rgb(var(--c-brand-600))' }} stopOpacity="0.01" />
               </linearGradient>
             </defs>
@@ -96,10 +97,10 @@ function Chart({
           </svg>
 
           <div
-            className="pointer-events-none absolute z-10 rounded-lg bg-stone-800 px-2.5 py-1 text-[11px] font-bold text-white shadow-soft"
+            className="pointer-events-none absolute z-10 rounded-lg bg-ink-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-soft"
             style={{ left: `${tooltipLeft}%`, top: `${(activeY / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 10px))' }}
           >
-            <bdi>{format(values[activeIndex])}</bdi> <span className="font-semibold text-stone-300">{currency}</span>
+            <bdi>{format(values[activeIndex])}</bdi> <span className="font-medium text-white/75">{currency}</span>
           </div>
 
           {points.map(([x, py], index) => (
@@ -135,7 +136,7 @@ function Chart({
           <span
             key={`${label}-${index}`}
             className={`min-w-0 break-words text-center text-[10px] leading-5 sm:text-[11px] ${
-              index === activeIndex ? 'font-extrabold text-brand-600' : 'font-semibold text-stone-500'
+              index === activeIndex ? 'font-bold text-brand-600' : 'font-medium text-ink-500'
             }`}
           >
             {label}
@@ -151,25 +152,36 @@ export type ChartSeries = { week: { values: number[]; labels: string[] }; month:
 // series carries the real revenue numbers
 export function SalesChart({ t, series }: { t: T; series?: ChartSeries }) {
   const [tab, setTab] = useState<'week' | 'month'>('week')
-  const { title, subtitle, monthSubtitle, week, month, days, monthLabels, currency, chartLabel, pointLabel } = t.chart
+  const { title, subtitle, monthSubtitle, week, month, days, monthLabels, currency, chartLabel, pointLabel, total, average, peak } = t.chart
   const number = new Intl.NumberFormat(numberLocale(t.dir === 'rtl' ? 'ar' : 'en'), { maximumFractionDigits: 0 })
   const locale = numberLocale(t.dir === 'rtl' ? 'ar' : 'en')
   const active = series ? series[tab] : null
   const values = active ? active.values : []
+  const labels = active ? active.labels : tab === 'week' ? days : monthLabels
   const hasData = values.length > 0 && values.some((value) => value > 0)
+  const totalValue = values.reduce((sum, value) => sum + value, 0)
+  const avgValue = values.length > 0 ? Math.round(totalValue / values.length) : 0
+  const maxValue = values.length > 0 ? Math.max(...values) : 0
+  const peakIdx = values.indexOf(maxValue)
+  const peakLabel = peakIdx >= 0 ? labels[peakIdx] : ''
 
   return (
     <section dir={t.dir} className="dashboard-panel flex h-full min-w-0 flex-col p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-extrabold leading-7 text-stone-800 sm:text-lg">{title}</h3>
-          <p className="mt-1 text-xs leading-5 text-stone-500">
-            {tab === 'week'
-              ? subtitle(number.format((active?.values ?? []).reduce((sum, value) => sum + value, 0)))
-              : monthSubtitle(number.format((active?.values ?? []).reduce((sum, value) => sum + value, 0)))}
-          </p>
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600" aria-hidden="true">
+            <ChartIcon className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-bold leading-snug text-ink-900 sm:text-base">{title}</h3>
+            <p className="mt-0.5 text-xs font-medium leading-5 text-ink-500">
+              {tab === 'week'
+                ? subtitle(number.format(totalValue))
+                : monthSubtitle(number.format(totalValue))}
+            </p>
+          </div>
         </div>
-        <div className="flex shrink-0 gap-1 rounded-xl bg-cream-50 p-1">
+        <div className="flex shrink-0 gap-1 rounded-xl border border-line bg-cream-50/80 p-1">
           {(
             [
               { key: 'week', label: week },
@@ -181,8 +193,8 @@ export function SalesChart({ t, series }: { t: T; series?: ChartSeries }) {
               type="button"
               onClick={() => setTab(key)}
               aria-pressed={tab === key}
-              className={`min-h-9 min-w-14 rounded-lg px-4 py-1.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 ${
-                tab === key ? 'bg-brand-600 text-white' : 'text-stone-500 hover:bg-white hover:text-stone-800'
+              className={`min-h-8 min-w-14 rounded-lg px-3 py-1 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 ${
+                tab === key ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-500 hover:bg-white hover:text-ink-900'
               }`}
             >
               {label}
@@ -190,12 +202,13 @@ export function SalesChart({ t, series }: { t: T; series?: ChartSeries }) {
           ))}
         </div>
       </div>
+
       <div className="flex min-w-0 flex-1 items-end">
         {hasData ? (
           <Chart
             key={tab}
             values={values}
-            labels={active ? active.labels : tab === 'week' ? days : monthLabels}
+            labels={labels}
             currency={currency}
             ariaLabel={chartLabel}
             pointLabel={pointLabel}
@@ -203,9 +216,33 @@ export function SalesChart({ t, series }: { t: T; series?: ChartSeries }) {
             rtl={t.dir === 'rtl'}
           />
         ) : (
-          <p className="m-auto py-10 text-sm font-semibold text-stone-500">{t.home.noSales}</p>
+          <p className="m-auto py-12 text-[13px] font-semibold text-ink-500">{t.home.noSales}</p>
         )}
       </div>
+
+      {hasData && (
+        <div className="mt-4 grid grid-cols-3 gap-2.5 border-t border-line pt-4">
+          <div className="rounded-xl border border-brand-200/70 bg-brand-50/45 px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-brand-700">{peak}</p>
+            <p className="mt-1 truncate text-sm font-bold tabular-nums text-ink-900">
+              {`${number.format(maxValue)} ${currency}`}
+            </p>
+            {peakLabel && <p className="mt-0.5 truncate text-[10px] font-medium text-ink-500">{peakLabel}</p>}
+          </div>
+          <div className="rounded-xl border border-line/70 bg-cream-50/70 px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-ink-500">{average}</p>
+            <p className="mt-1 truncate text-sm font-bold tabular-nums text-ink-900">
+              {`${number.format(avgValue)} ${currency}`}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line/70 bg-cream-50/70 px-3 py-2.5">
+            <p className="text-[11px] font-semibold text-ink-500">{total}</p>
+            <p className="mt-1 truncate text-sm font-bold tabular-nums text-ink-900">
+              {`${number.format(totalValue)} ${currency}`}
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

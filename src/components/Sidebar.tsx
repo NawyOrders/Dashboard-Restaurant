@@ -1,15 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { T } from '../i18n'
 import type { SectionKey } from '../types'
 import {
-  ChartIcon,
-  CoinsIcon,
-  ClipboardIcon,
-  DotsIcon,
   BowlIcon,
+  ChartIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClipboardIcon,
+  CoinsIcon,
+  DotsIcon,
   GearIcon,
-  ReceiptIcon,
   HomeIcon,
+  ReceiptIcon,
   StarIcon,
   UsersIcon,
   UtensilsIcon,
@@ -51,13 +53,13 @@ const NAV_ITEMS: { key: SectionKey; icon: typeof HomeIcon }[] = [
   { key: 'reports', icon: ChartIcon },
 ]
 
-function NavBadge({ count, active }: { count: number; active?: boolean }) {
+function NavBadge({ count, active, compact }: { count: number; active?: boolean; compact?: boolean }) {
   if (count <= 0) return null
   return (
     <span
-      className={`inline-flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
-        active ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700'
-      }`}
+      className={`inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+        compact ? 'absolute -top-1 -end-1 h-4 min-w-4 px-1 text-[10px] ring-2 ring-ink-900' : ''
+      } ${active ? 'bg-gold-400 text-on-gold' : 'bg-white/15 text-white'}`}
     >
       {count}
     </span>
@@ -73,17 +75,17 @@ function OpenSwitch({ t, isOpen, onToggle }: { t: T; isOpen: boolean; onToggle: 
       aria-label={t.actions.toggleOpen}
       title={t.actions.toggleOpen}
       onClick={onToggle}
-      className="grid h-10 w-14 shrink-0 place-items-center rounded-full p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+      className="grid h-8 w-12 shrink-0 place-items-center rounded-full p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
     >
       <span
         aria-hidden="true"
-        className={`relative block h-6 w-11 rounded-full transition-colors motion-reduce:transition-none ${
-          isOpen ? 'bg-mint-600' : 'bg-stone-300'
+        className={`relative block h-5 w-10 rounded-full transition-colors motion-reduce:transition-none ${
+          isOpen ? 'bg-mint-600' : 'bg-white/25'
         }`}
       >
         <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
-            isOpen ? 'start-6' : 'start-1'
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
+            isOpen ? 'start-5' : 'start-0.5'
           }`}
         />
       </span>
@@ -106,30 +108,75 @@ function SidebarBody({
   quickLinksLabel,
   currentPath = '',
   onNavigatePath,
-}: Props & { onClose?: () => void }) {
-  const activeQuickPath = quickLinks.find((link) => [link.path, ...(link.alsoActiveOn ?? [])].some((path) => currentPath === path || currentPath.startsWith(`${path}/`)))?.path
+  collapsed = false,
+  onToggleCollapse,
+}: Props & { onClose?: () => void; collapsed?: boolean; onToggleCollapse?: () => void }) {
+  const activeQuickPath = quickLinks.find((link) =>
+    [link.path, ...(link.alsoActiveOn ?? [])].some((path) => currentPath === path || currentPath.startsWith(`${path}/`)),
+  )?.path
   const settingsActive = active === 'settings' && !activeQuickPath
+
   const itemClass = (isActive: boolean) =>
-    `flex min-h-12 w-full items-center gap-3 rounded-full px-4 py-3 text-sm font-bold transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 ${
-      isActive ? 'bg-brand-600 text-white shadow-card' : 'text-stone-600 hover:bg-cream-50 hover:text-brand-700'
+    `group relative flex h-10 w-full items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} rounded-xl text-[13.5px] transition-all motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+      isActive
+        ? 'bg-white/[0.14] font-bold text-white shadow-sm ring-1 ring-white/20'
+        : 'font-semibold text-white/70 hover:bg-white/[0.07] hover:text-white'
     }`
+
+  const CollapseArrow =
+    t.dir === 'rtl'
+      ? collapsed
+        ? ChevronLeftIcon
+        : ChevronRightIcon
+      : collapsed
+        ? ChevronRightIcon
+        : ChevronLeftIcon
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <BrandLogo name={brandName} logoUrl={brandLogoUrl} />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-extrabold leading-tight text-stone-800" title={brandName}>{brandName}</p>
-          <p className="mt-0.5 truncate text-xs text-stone-500" title={brandSub}>{brandSub}</p>
+      <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'} border-b border-white/10 pb-4`}>
+        <BrandLogo
+          size="md"
+          name={brandName}
+          logoUrl={brandLogoUrl}
+          className="!h-11 !w-11 !rounded-2xl !border-gold-400/40 ring-2 ring-white/10"
+        />
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold leading-tight text-white" title={brandName}>
+              {brandName}
+            </p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" aria-hidden="true" />
+              <p className="truncate text-[11px] font-medium text-white/60" title={brandSub}>
+                {brandSub}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {!collapsed ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 backdrop-blur-sm">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${isOpen ? 'bg-mint-600 ring-4 ring-mint-600/20' : 'bg-white/40'}`}
+              aria-hidden="true"
+            />
+            <span className="truncate text-xs font-semibold text-white/90">{isOpen ? t.nav.open : t.nav.closed}</span>
+          </div>
+          <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
         </div>
-      </div>
+      ) : (
+        <div className="flex justify-center">
+          <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
+        </div>
+      )}
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-cream-50/70 px-4 py-3">
-        <span className="text-sm font-bold text-stone-700">{isOpen ? t.nav.open : t.nav.closed}</span>
-        <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
-      </div>
-
-      <nav className="flex flex-col gap-2" aria-label={t.nav.label}>
+      <nav className="flex flex-col gap-1" aria-label={t.nav.label}>
+        {!collapsed && (
+          <p className="mb-1 px-3 text-[10.5px] font-bold tracking-wider text-white/40">{t.nav.label}</p>
+        )}
         {NAV_ITEMS.map(({ key, icon: Icon }) => {
           const isActive = active === key
           const badge = key === 'orders' ? orderBadge : undefined
@@ -137,22 +184,39 @@ function SidebarBody({
             <button
               key={key}
               type="button"
-              onClick={() => { onNavigate(key); onClose?.() }}
+              onClick={() => {
+                onNavigate(key)
+                onClose?.()
+              }}
               aria-current={isActive ? 'page' : undefined}
               title={t.nav[key]}
               className={itemClass(isActive)}
             >
-              <Icon className="h-5 w-5 shrink-0" />
-              <span className="min-w-0 flex-1 break-words text-start">{t.nav[key]}</span>
-              {badge !== undefined && <NavBadge count={badge} active={isActive} />}
+              {isActive && !collapsed && (
+                <span aria-hidden="true" className="absolute inset-y-2 start-0 w-1 rounded-e-full bg-gold-400" />
+              )}
+              <Icon className={`h-[18px] w-[18px] shrink-0 transition-colors ${isActive ? 'text-gold-300' : 'text-white/65 group-hover:text-white'}`} />
+              {!collapsed ? (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-start">{t.nav[key]}</span>
+                  {badge !== undefined && <NavBadge count={badge} active={isActive} />}
+                </>
+              ) : (
+                <>
+                  <span className="sr-only">{t.nav[key]}</span>
+                  {badge !== undefined && <NavBadge count={badge} active={isActive} compact />}
+                </>
+              )}
             </button>
           )
         })}
       </nav>
 
       {quickLinks.length > 0 && onNavigatePath && (
-        <nav className="flex flex-col gap-2" aria-label={quickLinksLabel}>
-          <p className="px-4 text-xs font-bold text-stone-500">{quickLinksLabel}</p>
+        <nav className="flex flex-col gap-1 border-t border-white/10 pt-3" aria-label={quickLinksLabel}>
+          {!collapsed && (
+            <p className="mb-1 px-3 text-[10.5px] font-bold tracking-wider text-white/40">{quickLinksLabel}</p>
+          )}
           {quickLinks.map((link) => {
             const Icon = QUICK_LINK_ICONS[link.path] ?? GearIcon
             const isActive = activeQuickPath === link.path
@@ -160,46 +224,89 @@ function SidebarBody({
               <button
                 key={link.path}
                 type="button"
-                onClick={() => { onNavigatePath(link.path); onClose?.() }}
+                onClick={() => {
+                  onNavigatePath(link.path)
+                  onClose?.()
+                }}
                 aria-current={isActive ? 'page' : undefined}
                 title={link.label}
                 className={itemClass(isActive)}
               >
-                <Icon className="h-5 w-5 shrink-0" />
-                <span className="min-w-0 flex-1 break-words text-start">{link.label}</span>
+                {isActive && !collapsed && (
+                  <span aria-hidden="true" className="absolute inset-y-2 start-0 w-1 rounded-e-full bg-gold-400" />
+                )}
+                <Icon className={`h-[18px] w-[18px] shrink-0 transition-colors ${isActive ? 'text-gold-300' : 'text-white/65 group-hover:text-white'}`} />
+                {!collapsed ? (
+                  <span className="min-w-0 flex-1 truncate text-start">{link.label}</span>
+                ) : (
+                  <span className="sr-only">{link.label}</span>
+                )}
               </button>
             )
           })}
         </nav>
       )}
 
-      <button
-        type="button"
-        onClick={() => { onNavigate('settings'); onClose?.() }}
-        aria-current={settingsActive ? 'page' : undefined}
-        title={t.nav.settings}
-        className={`mt-auto flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 ${
-          settingsActive
-            ? 'border-brand-600 bg-brand-600 text-white shadow-card hover:bg-brand-700'
-            : 'border-gold-300/60 bg-gold-50/70 hover:bg-gold-50'
-        }`}
-      >
-        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${settingsActive ? 'bg-white/15 text-white' : 'bg-gold-400/30 text-gold-800'}`}>
-          <GearIcon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block text-sm font-extrabold ${settingsActive ? 'text-white' : 'text-stone-800'}`}>{t.nav.settings}</span>
-          <span className={`mt-0.5 block text-xs ${settingsActive ? 'text-white/80' : 'text-stone-500'}`}>{t.nav.settingsSub}</span>
-        </span>
-      </button>
+      <div className="mt-auto flex flex-col gap-2 border-t border-white/10 pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate('settings')
+            onClose?.()
+          }}
+          aria-current={settingsActive ? 'page' : undefined}
+          title={t.nav.settings}
+          className={`relative flex w-full items-center ${collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 p-2.5'} rounded-xl border text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+            settingsActive
+              ? 'border-white/25 bg-white/[0.14] text-white shadow-sm'
+              : 'border-white/10 bg-black/20 text-white/85 hover:bg-white/[0.1] hover:text-white'
+          }`}
+        >
+          {settingsActive && !collapsed && (
+            <span aria-hidden="true" className="absolute inset-y-2 start-0 w-1 rounded-e-full bg-gold-400" />
+          )}
+          <span
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
+              settingsActive ? 'bg-gold-400 text-on-gold' : 'bg-white/10 text-gold-300'
+            }`}
+          >
+            <GearIcon className="h-[18px] w-[18px]" />
+          </span>
+          {!collapsed ? (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-bold text-white">{t.nav.settings}</span>
+              <span className="mt-0.5 block truncate text-[11px] text-white/60">{t.nav.settingsSub}</span>
+            </span>
+          ) : (
+            <span className="sr-only">{t.nav.settings}</span>
+          )}
+        </button>
+
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? t.actions.menu : t.actions.close}
+            className={`hidden h-9 w-full items-center ${collapsed ? 'justify-center' : 'justify-between px-3'} rounded-xl text-xs font-semibold text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:flex`}
+          >
+            {!collapsed && <span>{t.nav.label}</span>}
+            <CollapseArrow className="h-4 w-4 shrink-0" />
+          </button>
+        )}
+      </div>
     </>
   )
 }
 
 export function Sidebar(props: Props) {
+  const [collapsed, setCollapsed] = useState(false)
   return (
-    <aside className="sticky top-0 hidden h-[100dvh] w-[260px] shrink-0 flex-col gap-5 overflow-y-auto border-e border-line bg-white p-5 lg:flex">
-      <SidebarBody {...props} />
+    <aside
+      className={`dashboard-sidebar sticky top-0 hidden h-[100dvh] shrink-0 flex-col gap-4 overflow-y-auto border-e border-white/10 p-4 transition-[width] duration-200 lg:flex ${
+        collapsed ? 'w-[76px] px-3' : 'w-[252px]'
+      }`}
+    >
+      <SidebarBody {...props} collapsed={collapsed} onToggleCollapse={() => setCollapsed((c) => !c)} />
     </aside>
   )
 }
@@ -233,7 +340,7 @@ export function MobileDrawer({ open, onClose, ...props }: Props & { open: boolea
         role="dialog"
         aria-modal="true"
         aria-label={props.t.nav.label}
-        className="absolute inset-y-0 start-0 flex w-[280px] max-w-[85vw] animate-drawer-in flex-col gap-5 overflow-y-auto rounded-e-3xl border-e border-line bg-white p-4 shadow-soft motion-reduce:animate-none"
+        className="dashboard-sidebar absolute inset-y-0 start-0 flex w-[272px] max-w-[85vw] animate-drawer-in flex-col gap-4 overflow-y-auto rounded-e-2xl border-e border-white/10 p-4 shadow-soft motion-reduce:animate-none"
       >
         <button
           type="button"
@@ -241,7 +348,7 @@ export function MobileDrawer({ open, onClose, ...props }: Props & { open: boolea
           aria-label={props.t.actions.menu}
           aria-expanded="true"
           title={props.t.actions.menu}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line bg-cream-50 text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <DotsIcon className="h-5 w-5" />
         </button>
@@ -262,7 +369,7 @@ export function MobileHeader({
   menuOpen,
 }: Props & { onOpenMenu: () => void; menuOpen: boolean }) {
   return (
-    <header className="mb-4 flex min-w-0 items-center gap-2 rounded-2xl border border-line bg-white p-3 lg:hidden">
+    <header className="mb-3 flex min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-2.5 shadow-card lg:hidden">
       <button
         type="button"
         onClick={onOpenMenu}
@@ -270,17 +377,21 @@ export function MobileHeader({
         aria-expanded={menuOpen}
         aria-haspopup="dialog"
         title={t.actions.menu}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-stone-600 transition-colors hover:bg-cream-50 hover:text-brand-700 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-cream-50/70 text-ink-700 transition-colors hover:bg-cream-100 hover:text-brand-700 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
       >
         <DotsIcon className="h-5 w-5" />
       </button>
       <BrandLogo size="sm" name={brandName} logoUrl={brandLogoUrl} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-extrabold leading-tight text-stone-800" title={brandName}>{brandName}</p>
-        <p className="mt-0.5 truncate text-xs text-stone-500" title={brandSub}>{brandSub}</p>
+        <p className="truncate text-sm font-bold leading-tight text-ink-900" title={brandName}>
+          {brandName}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] font-medium text-ink-500" title={brandSub}>
+          {brandSub}
+        </p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <span className="hidden text-xs font-bold text-stone-600 min-[380px]:inline">
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="hidden text-xs font-semibold text-ink-700 min-[380px]:inline">
           {isOpen ? t.nav.open : t.nav.closed}
         </span>
         <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />

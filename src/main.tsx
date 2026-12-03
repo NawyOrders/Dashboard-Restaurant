@@ -1,6 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import '@fontsource-variable/cairo'
+import '@fontsource-variable/sora'
 import './fonts.css'
 import './index.css'
 import { applyTheme, loadThemeCache } from './theme'

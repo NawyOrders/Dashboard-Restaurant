@@ -50,6 +50,8 @@ export type UseNotificationsResult = {
 
 const PAGE_SIZE = 20
 const CATCH_UP_SIZE = 50
+const OFFLINE_POLL_MS = 5_000
+const LIVE_SYNC_MS = 15_000
 
 // The six steps of the reference lifecycle: hydrate from REST, connect the hub
 export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNotificationsOptions): UseNotificationsResult {
@@ -61,6 +63,7 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
   const mutedRef = useRef(muted)
   const alertRef = useRef(onAlert)
   const resolvedRef = useRef(onResolved)
+  const syncingRef = useRef(false)
 
   stateRef.current = state
   mutedRef.current = muted
@@ -70,7 +73,7 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
   const announce = useCallback((added: NotificationItem[]) => {
     if (!added.length) return
     if (!mutedRef.current) playChime(chimeKindFor(added[0].type))
-    alertRef.current?.(added[0])
+    for (const item of added) alertRef.current?.(item)
   }, [])
 
   const apply = useCallback(
@@ -84,6 +87,24 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
     },
     [announce],
   )
+
+  const syncFeed = useCallback(() => {
+    if (!api || syncingRef.current) return
+    syncingRef.current = true
+    const since = stateRef.current.lastSeenUtc
+    api
+      .listNotifications(since ? { sinceUtc: since, pageSize: CATCH_UP_SIZE } : { pageSize: PAGE_SIZE })
+      .then((feed) => {
+        if (feed.timeZoneId) setTimeZoneId(feed.timeZoneId)
+        if (feed.items.length) apply(feed.items)
+      })
+      .catch(() => {
+        // Keep current inbox state; the next poll or reconnect will catch up.
+      })
+      .finally(() => {
+        syncingRef.current = false
+      })
+  }, [api, apply])
 
   // Step 1: the first page, and the watermark the catch-up will use.
   useEffect(() => {
@@ -185,6 +206,24 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
       void connection.stop()
     }
   }, [api, hub, apply])
+
+  // Fallback REST polling + tab-focus catch-up so new orders & notifications
+  // appear immediately even when SignalR is offline, blocked by CORS, or delayed.
+  useEffect(() => {
+    if (!api) return
+    const pollMs = status === 'live' ? LIVE_SYNC_MS : OFFLINE_POLL_MS
+    const interval = window.setInterval(syncFeed, pollMs)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncFeed()
+    }
+    window.addEventListener('focus', syncFeed)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('focus', syncFeed)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [api, status, syncFeed])
 
   // Step 6: read optimistically, then tell the server.
   const markRead = useCallback(

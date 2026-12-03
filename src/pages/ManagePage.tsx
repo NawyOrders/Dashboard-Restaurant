@@ -41,7 +41,7 @@ export default function ManagePage({ lang, dir, permissions, roles = [] }: { lan
   return (
     <div>
       <PageHeading title={c.hubTitle} subtitle={c.hubSubtitle} />
-      {visible.length === 0 && <p className="dashboard-panel p-6 text-center text-sm font-semibold text-stone-500">{c.noAccess}</p>}
+      {visible.length === 0 && <p className="dashboard-panel p-6 text-center text-[13px] font-semibold text-ink-500">{c.noAccess}</p>}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map((module) => {
           const Icon = MODULE_ICONS[module.path] ?? ReceiptIcon
@@ -50,14 +50,14 @@ export default function ManagePage({ lang, dir, permissions, roles = [] }: { lan
             <button
               type="button"
               onClick={() => navigate(module.path)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-4 text-start shadow-card transition-colors hover:border-gold-300 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+              className="dashboard-panel flex w-full items-center gap-3 p-4 text-start transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><Icon className="h-5 w-5" /></span>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><Icon className="h-[18px] w-[18px]" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold text-stone-800">{module.title(lang)}</span>
-                <span className="mt-0.5 block text-xs text-stone-500">{module.subtitle(lang)}</span>
+                <span className="block text-[13.5px] font-bold text-ink-900">{module.title(lang)}</span>
+                <span className="mt-0.5 block text-xs text-ink-500">{module.subtitle(lang)}</span>
               </span>
-              <Chevron className="h-4 w-4 shrink-0 text-stone-400" />
+              <Chevron className="h-4 w-4 shrink-0 text-ink-500/70" />
             </button>
           </li>
           )

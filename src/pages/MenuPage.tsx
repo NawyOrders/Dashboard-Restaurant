@@ -166,7 +166,7 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
           <button
             type="button"
             onClick={() => onToast(t.menuPage.addComingSoon)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
           >
             <PlusIcon className="h-4 w-4" />
             {t.menuPage.addItem}
@@ -220,22 +220,22 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
                     type="button"
                     onClick={() => setSelected(category.id)}
                     aria-pressed={isActive}
-                    className={`flex w-full items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${
+                    className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${
                       isActive
-                        ? 'border-brand-400 bg-brand-50 text-brand-700 shadow-sm'
-                        : 'border-line bg-white text-stone-700 hover:border-gold-300 hover:bg-cream-50'
+                        ? 'border-brand-300 bg-brand-50/80 text-brand-700 shadow-sm'
+                        : 'border-line bg-white text-ink-700 hover:border-line-strong hover:bg-cream-50'
                     }`}
                   >
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-brand-600 text-white' : 'bg-gold-50 text-gold-800'}`}>
-                      <CategoryIcon categoryId={category.id} className="h-5 w-5" />
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isActive ? 'bg-brand-600 text-white' : 'bg-gold-50 text-gold-800'}`}>
+                      <CategoryIcon categoryId={category.id} className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm font-extrabold ${isActive ? 'text-brand-700' : 'text-stone-800'}`}>{categoryName(category, lang)}</span>
-                      <span className="mt-0.5 block text-[11px] font-semibold text-stone-500">
+                      <span className={`block truncate text-[13px] font-bold ${isActive ? 'text-brand-700' : 'text-ink-900'}`}>{categoryName(category, lang)}</span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-ink-500">
                         {category.count} {t.menuPage.item}
                       </span>
                     </span>
-                    <Chevron className={`h-4 w-4 shrink-0 ${isActive ? 'text-brand-600' : 'text-stone-400'}`} />
+                    <Chevron className={`h-4 w-4 shrink-0 ${isActive ? 'text-brand-600' : 'text-ink-500/60'}`} />
                   </button>
                 </li>
               )
