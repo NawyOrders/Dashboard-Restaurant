@@ -109,14 +109,16 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
         subtitle={t.reports.subtitle}
         action={
           <>
-            <div role="group" aria-label={t.reports.title} className="inline-flex rounded-xl border border-line bg-white p-1">
+            <div role="group" aria-label={t.reports.title} className="inline-flex rounded-xl border border-line bg-white p-1 shadow-card">
               {RANGES.map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => setRange(option)}
                   aria-pressed={range === option}
-                  className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${range === option ? 'bg-brand-600 text-white' : 'text-stone-600 hover:bg-cream-50'}`}
+                  className={`min-h-8 rounded-lg px-3.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${
+                    range === option ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+                  }`}
                 >
                   {t.reports[option]}
                 </button>
@@ -126,9 +128,9 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
               type="button"
               onClick={handleExport}
               disabled={!summary}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-300 bg-white px-4 text-sm font-bold text-brand-600 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[13px] font-bold text-ink-700 shadow-card transition-colors hover:border-brand-300 hover:bg-cream-50 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
             >
-              <DownloadIcon className="h-4 w-4" />
+              <DownloadIcon className="h-4 w-4 text-brand-600" />
               {t.reports.export}
             </button>
           </>
@@ -166,52 +168,45 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
             </div>
           )}
 
-          <section className="dashboard-panel relative overflow-hidden p-5 sm:p-6">
+          <section className="dashboard-kpi-hero relative overflow-hidden rounded-2xl border border-white/10 p-5 text-white sm:p-6">
             <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-bold text-stone-600">{t.reports.revenue}</h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-mint-100 px-2 py-1 text-[11px] font-bold text-[#176B4B]">
+                  <h2 className="text-xs font-semibold text-white/80">{t.reports.revenue}</h2>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
                     <ArrowUpIcon className="h-3 w-3" />
                     <bdi>{formatNumber(summary.deltaPercent, lang, 1)}%</bdi>
-                    <span className="font-medium">{t.reports.delta}</span>
+                    <span className="font-medium text-white/80">{t.reports.delta}</span>
                   </span>
                 </div>
                 <p className="mt-3 flex flex-wrap items-baseline gap-2">
-                  <bdi className="text-4xl font-black leading-none tracking-tight text-stone-800 tabular-nums sm:text-5xl">
+                  <bdi className="text-3xl font-bold leading-none tracking-tight text-white tabular-nums sm:text-4xl">
                     {formatNumber(summary.revenue, lang)}
                   </bdi>
-                  <span className="text-lg font-bold text-brand-600">{t.reports.currency}</span>
+                  <span className="text-base font-semibold text-white/80">{t.reports.currency}</span>
                 </p>
-                <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-stone-500">
+                <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-white/75">
                   <CalendarIcon className="h-3.5 w-3.5" />
                   {formatShortDate(summary.dateFrom, lang)} — {formatShortDate(summary.dateTo, lang)}
                 </p>
               </div>
 
-              <div className="grid w-full max-w-md grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-sm rtl:divide-x-reverse sm:w-auto">
-                <HeroMetric icon={<ReceiptIcon className="h-4 w-4" />} iconClass="bg-brand-50 text-brand-600" label={t.reports.orders} value={formatNumber(summary.orders, lang)} />
-                <HeroMetric icon={<CalendarIcon className="h-4 w-4" />} iconClass="bg-gold-50 text-gold-800" label={t.reports.avgOrder} value={formatNumber(summary.averageOrder, lang, 1)} />
-                <HeroMetric icon={<ChartIcon className="h-4 w-4" />} iconClass="bg-mint-100 text-[#176B4B]" label={t.reports.netProfit} value={formatNumber(summary.netProfit, lang)} />
+              <div className="grid w-full max-w-md grid-cols-3 divide-x divide-white/15 overflow-hidden rounded-2xl border border-white/15 bg-white/10 backdrop-blur-sm rtl:divide-x-reverse sm:w-auto">
+                <HeroMetric icon={<ReceiptIcon className="h-4 w-4" />} label={t.reports.orders} value={formatNumber(summary.orders, lang)} />
+                <HeroMetric icon={<CalendarIcon className="h-4 w-4" />} label={t.reports.avgOrder} value={formatNumber(summary.averageOrder, lang, 1)} />
+                <HeroMetric icon={<ChartIcon className="h-4 w-4" />} label={t.reports.netProfit} value={formatNumber(summary.netProfit, lang)} />
               </div>
             </div>
           </section>
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-3">
-            <section className="dashboard-panel p-4 sm:p-5">
-              <CardHeader title={t.reports.paymentMethods} subtitle={t.reports.paymentSub} onMore={() => onToast(t.reports.paymentSub)} />
-              <div className="mt-4">
-                <PaymentDonut payments={summary.payments} t={t} lang={lang} />
-              </div>
-            </section>
-
-            <section className="dashboard-panel p-4 sm:p-5">
+          <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <section className="dashboard-panel p-4 sm:p-5 xl:col-span-8">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-extrabold text-stone-800">{t.reports.peakHours}</h2>
-                  <p className="mt-0.5 text-xs text-stone-500">{t.reports.peakSub}</p>
+                  <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{t.reports.peakHours}</h2>
+                  <p className="mt-0.5 text-xs font-medium text-ink-500">{t.reports.peakSub}</p>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-stone-500">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-cream-50 px-2.5 py-1 text-[11px] font-semibold text-ink-700">
                   <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
                   {t.reports.peakLabel}
                 </span>
@@ -221,11 +216,18 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
               </div>
             </section>
 
-            <section className="dashboard-panel p-4 sm:p-5">
+            <section className="dashboard-panel p-4 sm:p-5 xl:col-span-4">
+              <CardHeader title={t.reports.paymentMethods} subtitle={t.reports.paymentSub} onMore={() => onToast(t.reports.paymentSub)} />
+              <div className="mt-4">
+                <PaymentDonut payments={summary.payments} t={t} lang={lang} />
+              </div>
+            </section>
+
+            <section className="dashboard-panel p-4 sm:p-5 xl:col-span-12">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-extrabold text-stone-800">{t.reports.bestSellers}</h2>
-                  <p className="mt-0.5 text-xs text-stone-500">{t.reports.bestSub}</p>
+                  <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{t.reports.bestSellers}</h2>
+                  <p className="mt-0.5 text-xs font-medium text-ink-500">{t.reports.bestSub}</p>
                 </div>
                 <button
                   type="button"
@@ -244,14 +246,14 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
   )
 }
 
-function HeroMetric({ icon, iconClass, label, value }: { icon: ReactNode; iconClass: string; label: string; value: string }) {
+function HeroMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 py-3">
+    <div className="min-w-0 px-3.5 py-3">
       <div className="flex items-center gap-1.5">
-        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${iconClass}`}>{icon}</span>
-        <span className="truncate text-[11px] font-semibold text-stone-500">{label}</span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-white">{icon}</span>
+        <span className="truncate text-[11px] font-semibold text-white/75">{label}</span>
       </div>
-      <p className="mt-2 text-lg font-extrabold tabular-nums text-stone-800">
+      <p className="mt-2 text-lg font-bold tabular-nums text-white">
         <bdi>{value}</bdi>
       </p>
     </div>
@@ -262,14 +264,14 @@ function CardHeader({ title, subtitle, onMore }: { title: string; subtitle: stri
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <h2 className="text-base font-extrabold text-stone-800">{title}</h2>
-        <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>
+        <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{title}</h2>
+        <p className="mt-0.5 text-xs font-medium text-ink-500">{subtitle}</p>
       </div>
       <button
         type="button"
         onClick={onMore}
         aria-label={title}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-cream-50 hover:text-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-cream-50 hover:text-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
       >
         <MoreIcon className="h-4 w-4" />
       </button>
@@ -411,29 +413,30 @@ function PeakChart({ points, t, lang }: { points: PeakHourPoint[]; t: T; lang: L
 function BestSellers({ summary, t, lang }: { summary: ReportsSummary; t: T; lang: Lang }) {
   const maxUnits = summary.bestSellers[0]?.units || 1
   return (
-    <ol className="mt-3 divide-y divide-line/70">
+    <ol className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
       {summary.bestSellers.map((seller, index) => {
         const percentage = Math.max(6, Math.round((seller.units / maxUnits) * 100))
         return (
-          <li key={seller.id} className="py-3 first:pt-1 last:pb-0">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-stone-800">{lang === 'ar' ? seller.nameAr : seller.nameEn}</p>
-                <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-stone-500">
-                  <span>
-                    {formatNumber(seller.units, lang)} {t.reports.units}
-                  </span>
-                  <span className="font-bold tabular-nums text-stone-700">{formatOrderTotal(seller.revenue, lang)}</span>
-                </div>
-              </div>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-cream-50 text-lg" aria-hidden="true">
-                {seller.emoji}
-              </span>
-              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-black ${index === 0 ? 'bg-brand-600 text-white' : 'bg-cream-100 text-stone-500'}`}>
+          <li key={seller.id} className="rounded-xl border border-line/80 bg-cream-50/40 p-3.5">
+            <div className="flex items-center gap-2.5">
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-bold tabular-nums ${index === 0 ? 'bg-brand-600 text-white' : 'bg-cream-200 text-ink-700'}`}>
                 {formatNumber(index + 1, lang)}
               </span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-base shadow-sm ring-1 ring-line/60" aria-hidden="true">
+                {seller.emoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-bold text-ink-900">{lang === 'ar' ? seller.nameAr : seller.nameEn}</p>
+                <p className="mt-0.5 text-[11px] text-ink-500">
+                  {formatNumber(seller.units, lang)} {t.reports.units}
+                </p>
+              </div>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-cream-100">
+            <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-ink-500">{t.reports.revenueShort}</span>
+              <span className="font-bold tabular-nums text-ink-900">{formatOrderTotal(seller.revenue, lang)}</span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream-200">
               <span className={`block h-full rounded-full ${index === 0 ? 'bg-brand-600' : 'bg-brand-400'}`} style={{ width: `${percentage}%` }} />
             </div>
           </li>

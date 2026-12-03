@@ -27,13 +27,13 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Alexandria', 'system-ui', 'sans-serif'],
+        sans: ['Cairo Variable', 'Sora Variable', 'Alexandria', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 2px 12px rgb(var(--c-shadow) / 0.06)',
+        card: '0 1px 2px rgb(var(--c-ink-900) / 0.05), 0 8px 24px -16px rgb(var(--c-ink-900) / 0.16)',
         soft: '0 8px 30px rgb(var(--c-shadow) / 0.10)',
-        lift: '0 18px 40px -24px rgb(var(--c-shadow) / 0.28)',
-        hero: '0 24px 60px -40px rgb(var(--c-shadow) / 0.55)',
+        lift: '0 14px 32px -18px rgb(var(--c-ink-900) / 0.22)',
+        hero: '0 20px 44px -24px rgb(var(--c-ink-900) / 0.45)',
       },
       borderRadius: {
         '4xl': '2rem',

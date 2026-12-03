@@ -35,8 +35,10 @@
 
 
 html {
-  font-family: 'Alexandria', system-ui, sans-serif;
+  font-family: 'Cairo Variable', 'Sora Variable', 'Alexandria', ui-sans-serif, system-ui, sans-serif;
   scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
@@ -53,23 +55,91 @@ body {
   --dashboard-accent: rgb(var(--c-brand-600));
   --dashboard-gold: rgb(var(--c-gold-500));
   color: var(--dashboard-text);
-  font-family: 'Alexandria', system-ui, sans-serif;
+  font-family: 'Cairo Variable', 'Sora Variable', 'Alexandria', ui-sans-serif, system-ui, sans-serif;
   overflow-wrap: anywhere;
+  background-color: rgb(var(--c-cream-50));
   background-image:
-    radial-gradient(circle at 10% 0%, rgb(var(--c-gold-400) / 10%), transparent 30rem),
-    radial-gradient(circle at 100% 14%, rgb(var(--c-brand-600) / 5%), transparent 26rem);
+    radial-gradient(65% 320px at 50% 0%, rgb(var(--c-gold-400) / 0.08), transparent 72%),
+    radial-gradient(45% 260px at 0% 0%, rgb(var(--c-brand-600) / 0.04), transparent 70%);
   background-repeat: no-repeat;
+}
+
+.dashboard-sidebar {
+  background-color: rgb(var(--c-ink-900));
+  background-image:
+    radial-gradient(120% 240px at 50% 0%, rgb(var(--c-brand-600) / 0.34), transparent 70%),
+    linear-gradient(
+      180deg,
+      rgb(var(--c-ink-900)) 0%,
+      color-mix(in srgb, rgb(var(--c-ink-900)) 74%, rgb(var(--c-brand-700)) 26%) 100%
+    );
+  color: rgb(var(--c-cream-50));
+}
+
+.dashboard-kpi-hero {
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(var(--c-brand-700));
+  background-image:
+    radial-gradient(95% 130% at 100% 0%, rgb(var(--c-gold-400) / 0.24), transparent 60%),
+    linear-gradient(
+      135deg,
+      rgb(var(--c-brand-600)) 0%,
+      color-mix(in srgb, rgb(var(--c-ink-900)) 78%, rgb(var(--c-brand-700)) 22%) 100%
+    );
+  box-shadow: 0 18px 36px -20px rgb(var(--c-ink-900) / 0.55);
+}
+
+.dashboard-brand-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background-color: rgb(var(--c-brand-700));
+  background-image:
+    radial-gradient(85% 140% at 100% 0%, rgb(var(--c-gold-400) / 0.24), transparent 58%),
+    linear-gradient(
+      125deg,
+      rgb(var(--c-brand-700)) 0%,
+      rgb(var(--c-brand-600)) 52%,
+      color-mix(in srgb, rgb(var(--c-ink-900)) 82%, rgb(var(--c-brand-700)) 18%) 100%
+    );
+  box-shadow: 0 22px 46px -24px rgb(var(--c-ink-900) / 0.52);
+}
+
+.dashboard-brand-banner::before,
+.dashboard-brand-banner::after {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.dashboard-brand-banner::before {
+  inset-inline-end: -3.5rem;
+  top: -4.5rem;
+  width: 15rem;
+  height: 15rem;
+  border: 1px solid rgb(var(--c-gold-300) / 0.22);
+}
+
+.dashboard-brand-banner::after {
+  inset-inline-end: 3.5rem;
+  bottom: -5.5rem;
+  width: 11rem;
+  height: 11rem;
+  border: 1px dashed rgb(255 255 255 / 0.14);
 }
 
 .dashboard-hero {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--dashboard-border);
-  border-radius: 24px;
+  border-radius: 20px;
   background:
-    radial-gradient(120% 140% at 100% 0%, rgb(var(--c-gold-400) / 22%), transparent 55%),
+    radial-gradient(120% 140% at 100% 0%, rgb(var(--c-gold-400) / 14%), transparent 55%),
     linear-gradient(135deg, #ffffff 0%, rgb(var(--c-cream-50)) 100%);
-  box-shadow: 0 24px 60px -40px rgb(var(--c-shadow) / 55%);
+  box-shadow: 0 1px 2px rgb(var(--c-ink-900) / 0.05), 0 8px 24px -16px rgb(var(--c-ink-900) / 0.16);
 }
 
 .dashboard-hero::before,
@@ -85,7 +155,7 @@ body {
   top: -5rem;
   width: 16rem;
   height: 16rem;
-  border: 1px solid rgb(var(--c-gold-500) / 35%);
+  border: 1px solid rgb(var(--c-gold-500) / 28%);
 }
 
 .dashboard-hero::after {
@@ -93,7 +163,7 @@ body {
   bottom: -6rem;
   width: 12rem;
   height: 12rem;
-  border: 1px dashed rgb(var(--c-brand-600) / 15%);
+  border: 1px dashed rgb(var(--c-brand-600) / 12%);
 }
 
 .dashboard-shell ::selection {
@@ -102,21 +172,21 @@ body {
 }
 
 .dashboard-shell :is(h1, h2, h3) {
-  font-family: 'Alexandria', system-ui, sans-serif;
+  font-family: 'Cairo Variable', 'Sora Variable', 'Alexandria', ui-sans-serif, system-ui, sans-serif;
   text-wrap: balance;
 }
 
 .dashboard-main {
   width: 100%;
-  max-width: 1500px;
+  max-width: 90rem;
   margin-inline: auto;
 }
 
 .dashboard-panel {
   border: 1px solid var(--dashboard-border);
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 3px 12px rgb(var(--c-ink-900) / 2%);
+  border-radius: 1.25rem;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(var(--c-ink-900) / 0.05), 0 8px 24px -16px rgb(var(--c-ink-900) / 0.16);
 }
 
 .dashboard-shell :is(button, a, input, select):focus-visible {

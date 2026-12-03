@@ -131,7 +131,7 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
       {state === 'ready' && config && (
         <>
           {!config.isEnabled && <p className="mb-4 rounded-xl bg-gold-50 px-3 py-2 text-sm font-bold text-gold-800">{l.disabledHint}</p>}
-          <div role="tablist" className="mb-4 flex gap-2">
+          <div role="tablist" className="mb-5 inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1 shadow-card">
             {(['program', 'rewards'] as const).map((key) => (
               <button
                 key={key}
@@ -139,7 +139,9 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
-                className={`min-h-11 rounded-full px-5 text-sm font-bold transition-colors ${tab === key ? 'bg-brand-600 text-white shadow-card' : 'border border-line bg-white text-stone-600 hover:bg-cream-50'}`}
+                className={`min-h-9 rounded-lg px-4 text-xs font-bold transition-colors ${
+                  tab === key ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+                }`}
               >
                 {key === 'program' ? l.tabProgram : l.tabRewards}
               </button>

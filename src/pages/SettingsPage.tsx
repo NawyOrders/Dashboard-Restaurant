@@ -10,11 +10,14 @@ import { PageHeading } from '../components/PageHeading'
 import { manageCopy } from '../manage/text'
 import {
   BanknoteIcon,
+  BellIcon,
   CheckIcon,
   ClockIcon,
   CreditCardIcon,
+  ReceiptIcon,
   SpinnerIcon,
   StoreIcon,
+  TruckIcon,
   VolumeIcon,
   WalletIcon,
 } from '../icons'
@@ -26,11 +29,12 @@ export type SettingsPageProps = {
   onToast: (message: string) => void
   // Opens the management hub (offers and the other admin modules).
   onOpenManage?: () => void
-  // Set-up pages (branches, payments, roles) shown above the settings cards
+  // Set-up pages (branches, payments, roles) shown in the settings side rail
   adminLinks?: ReactNode
 }
 
-const INPUT = 'min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
+const INPUT =
+  '!min-h-10 h-10 w-full rounded-xl border border-line bg-cream-50/40 px-3 text-[13.5px] text-ink-900 placeholder:text-ink-500/70 focus:border-brand-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -86,88 +90,148 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
     }
   }
 
+  const s = t.settingsPage
   const currency = t.reports.currency
+  const activePaymentCount = [settings.payments.cash, settings.payments.instapay, settings.payments.wallets].filter(Boolean).length
+
+  const sectionLinks = [
+    { id: 'settings-sec-branch', label: s.branch, icon: StoreIcon },
+    { id: 'settings-sec-hours', label: s.hours, icon: ClockIcon },
+    { id: 'settings-sec-kitchen', label: s.kitchen, icon: VolumeIcon },
+    { id: 'settings-sec-payments', label: s.payments, icon: CreditCardIcon },
+  ]
 
   return (
-    <div>
+    <div className="mx-auto max-w-6xl">
       <PageHeading
-        title={t.settingsPage.title}
-        subtitle={t.settingsPage.subtitle}
+        title={s.title}
+        subtitle={s.subtitle}
         action={
           <>
             {onOpenManage && (
               <button
                 type="button"
                 onClick={onOpenManage}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-stone-700 transition-colors hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[13px] font-bold text-ink-700 shadow-card transition-colors hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
               >
                 {manageCopy[lang === 'ar' ? 'ar' : 'en'].hubTitle}
               </button>
             )}
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-          >
-            {saving ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
-            {t.settingsPage.save}
-          </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+            >
+              {saving ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
+              {s.save}
+            </button>
           </>
         }
       />
 
-      {adminLinks}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[290px_minmax(0,1fr)]">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+          <section className="dashboard-kpi-hero rounded-2xl border border-white/10 p-5 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-white/75">{s.summary}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-mint-600" aria-hidden="true" />
+                {s.openNow}
+              </span>
+            </div>
+            <p className="mt-2 truncate text-base font-bold text-white">{settings.restaurantName || '—'}</p>
+            <p className="mt-0.5 text-[11px] text-white/70">{s.summaryHint}</p>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3.5 text-center">
+              <div className="rounded-xl bg-white/10 px-2 py-2">
+                <p className="text-[10px] font-medium text-white/70">{s.deliveryFee}</p>
+                <p className="mt-0.5 text-xs font-bold tabular-nums text-white">
+                  {settings.deliveryFee} {currency}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 px-2 py-2">
+                <p className="text-[10px] font-medium text-white/70">{s.minimumOrder}</p>
+                <p className="mt-0.5 text-xs font-bold tabular-nums text-white">
+                  {settings.minimumOrder} {currency}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 px-2 py-2">
+                <p className="text-[10px] font-medium text-white/70">{s.prepTime}</p>
+                <p className="mt-0.5 text-xs font-bold tabular-nums text-white">
+                  {settings.prepTimeMinutes} {s.minutes}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <nav aria-label={s.summary} className="dashboard-panel hidden p-2 lg:block">
+            <ul className="flex flex-col gap-1">
+              {sectionLinks.map(({ id, label, icon: Icon }) => (
+                <li key={id}>
+                  <a
+                    href={`#${id}`}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-ink-700 transition-colors hover:bg-cream-50 hover:text-brand-700"
+                  >
+                    <Icon className="h-4 w-4 shrink-0 text-brand-600" />
+                    <span className="truncate">{label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {adminLinks}
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-6">
           <SettingsCard
-            title={t.settingsPage.branch}
-            icon={<StoreIcon className="h-5 w-5" />}
+            id="settings-sec-branch"
+            title={s.branch}
+            icon={<StoreIcon className="h-[18px] w-[18px]" />}
             action={
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-100 px-2.5 py-1 text-[11px] font-bold text-[#176B4B]">
-                <span className="h-2 w-2 rounded-full bg-mint-600" aria-hidden="true" />
-                {t.settingsPage.activeBranch}
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-mint-100 px-2.5 py-1 text-[11px] font-semibold text-[#176B4B]">
+                <span className="h-1.5 w-1.5 rounded-full bg-mint-600" aria-hidden="true" />
+                {s.activeBranch}
               </span>
             }
           >
-            <div className="grid gap-4 sm:grid-cols-6">
-              <div className="sm:col-span-3">
-                <Field id="settings-name" label={t.settingsPage.restaurantName}>
-                  <input
-                    id="settings-name"
-                    type="text"
-                    value={settings.restaurantName}
-                    onChange={(event) => patch({ restaurantName: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-              </div>
-              <div className="sm:col-span-3">
-                <Field id="settings-phone" label={t.settingsPage.branchPhone}>
-                  <input
-                    id="settings-phone"
-                    type="tel"
-                    dir="ltr"
-                    value={settings.branchPhone}
-                    onChange={(event) => patch({ branchPhone: event.target.value })}
-                    className={`${INPUT} text-start tabular-nums`}
-                  />
-                </Field>
-              </div>
-              <div className="sm:col-span-6">
-                <Field id="settings-address" label={t.settingsPage.address}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field id="settings-name" label={s.restaurantName}>
+                <input
+                  id="settings-name"
+                  type="text"
+                  value={settings.restaurantName}
+                  onChange={(event) => patch({ restaurantName: event.target.value })}
+                  className={INPUT}
+                />
+              </Field>
+              <Field id="settings-phone" label={s.branchPhone}>
+                <input
+                  id="settings-phone"
+                  type="tel"
+                  dir="ltr"
+                  value={settings.branchPhone}
+                  onChange={(event) => patch({ branchPhone: event.target.value })}
+                  className={`${INPUT} text-start tabular-nums`}
+                />
+              </Field>
+              <div className="md:col-span-2">
+                <Field id="settings-address" label={s.address}>
                   <textarea
                     id="settings-address"
                     rows={2}
                     value={settings.address}
                     onChange={(event) => patch({ address: event.target.value })}
-                    className={`${INPUT} min-h-20 resize-y py-2.5`}
+                    className={`${INPUT} !min-h-20 h-auto resize-y py-2.5`}
                   />
                 </Field>
               </div>
-              <div className="sm:col-span-2">
-                <Field id="settings-delivery" label={t.settingsPage.deliveryFee}>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-line/70 bg-cream-50/60 p-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field id="settings-delivery" label={s.deliveryFee}>
                   <div className="relative">
                     <input
                       id="settings-delivery"
@@ -176,14 +240,14 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
                       step={1}
                       value={settings.deliveryFee}
                       onChange={(event) => patch({ deliveryFee: Number(event.target.value) || 0 })}
-                      className={`${INPUT} pe-14 tabular-nums`}
+                      className={`${INPUT} bg-white pe-12 tabular-nums`}
                     />
-                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">{currency}</span>
+                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
+                      {currency}
+                    </span>
                   </div>
                 </Field>
-              </div>
-              <div className="sm:col-span-2">
-                <Field id="settings-minimum" label={t.settingsPage.minimumOrder}>
+                <Field id="settings-minimum" label={s.minimumOrder}>
                   <div className="relative">
                     <input
                       id="settings-minimum"
@@ -192,14 +256,14 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
                       step={1}
                       value={settings.minimumOrder}
                       onChange={(event) => patch({ minimumOrder: Number(event.target.value) || 0 })}
-                      className={`${INPUT} pe-14 tabular-nums`}
+                      className={`${INPUT} bg-white pe-12 tabular-nums`}
                     />
-                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">{currency}</span>
+                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
+                      {currency}
+                    </span>
                   </div>
                 </Field>
-              </div>
-              <div className="sm:col-span-2">
-                <Field id="settings-prep" label={t.settingsPage.prepTime}>
+                <Field id="settings-prep" label={s.prepTime}>
                   <div className="relative">
                     <input
                       id="settings-prep"
@@ -208,9 +272,11 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
                       step={1}
                       value={settings.prepTimeMinutes}
                       onChange={(event) => patch({ prepTimeMinutes: Number(event.target.value) || 0 })}
-                      className={`${INPUT} pe-20 tabular-nums`}
+                      className={`${INPUT} bg-white pe-16 tabular-nums`}
                     />
-                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">{t.settingsPage.minutes}</span>
+                    <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
+                      {s.minutes}
+                    </span>
                   </div>
                 </Field>
               </div>
@@ -218,82 +284,98 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
           </SettingsCard>
 
           <SettingsCard
-            title={t.settingsPage.hours}
-            subtitle={t.settingsPage.hoursSub}
-            icon={<ClockIcon className="h-5 w-5" />}
+            id="settings-sec-hours"
+            title={s.hours}
+            subtitle={s.hoursSub}
+            icon={<ClockIcon className="h-[18px] w-[18px]" />}
           >
-            <div className="divide-y divide-line">
+            <div className="rounded-xl border border-line/70 bg-cream-50/60 px-4">
               <ToggleRow
-                title={t.settingsPage.autoClose}
+                title={s.autoClose}
                 checked={settings.workingHours.autoClose}
                 onChange={() => patchHours({ autoClose: !settings.workingHours.autoClose })}
               />
-              <div className="grid gap-4 pt-4 sm:grid-cols-2">
-                <p className="text-xs font-bold text-stone-600 sm:col-span-2">{t.settingsPage.weekdays}</p>
-                <Field id="settings-weekdays-from" label={t.settingsPage.from}>
-                  <input
-                    id="settings-weekdays-from"
-                    type="text"
-                    value={settings.workingHours.weekdaysFrom}
-                    onChange={(event) => patchHours({ weekdaysFrom: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <Field id="settings-weekdays-to" label={t.settingsPage.to}>
-                  <input
-                    id="settings-weekdays-to"
-                    type="text"
-                    value={settings.workingHours.weekdaysTo}
-                    onChange={(event) => patchHours({ weekdaysTo: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <p className="text-xs font-bold text-stone-600 sm:col-span-2">{t.settingsPage.friday}</p>
-                <Field id="settings-friday-from" label={t.settingsPage.from}>
-                  <input
-                    id="settings-friday-from"
-                    type="text"
-                    value={settings.workingHours.fridayFrom}
-                    onChange={(event) => patchHours({ fridayFrom: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
-                <Field id="settings-friday-to" label={t.settingsPage.to}>
-                  <input
-                    id="settings-friday-to"
-                    type="text"
-                    value={settings.workingHours.fridayTo}
-                    onChange={(event) => patchHours({ fridayTo: event.target.value })}
-                    className={INPUT}
-                  />
-                </Field>
+            </div>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-line/80 bg-cream-50/35 p-4">
+                <p className="mb-3 text-xs font-bold text-ink-900">{s.weekdays}</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field id="settings-weekdays-from" label={s.from}>
+                    <input
+                      id="settings-weekdays-from"
+                      type="text"
+                      value={settings.workingHours.weekdaysFrom}
+                      onChange={(event) => patchHours({ weekdaysFrom: event.target.value })}
+                      className={`${INPUT} bg-white`}
+                    />
+                  </Field>
+                  <Field id="settings-weekdays-to" label={s.to}>
+                    <input
+                      id="settings-weekdays-to"
+                      type="text"
+                      value={settings.workingHours.weekdaysTo}
+                      onChange={(event) => patchHours({ weekdaysTo: event.target.value })}
+                      className={`${INPUT} bg-white`}
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-line/80 bg-cream-50/35 p-4">
+                <p className="mb-3 text-xs font-bold text-ink-900">{s.friday}</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field id="settings-friday-from" label={s.from}>
+                    <input
+                      id="settings-friday-from"
+                      type="text"
+                      value={settings.workingHours.fridayFrom}
+                      onChange={(event) => patchHours({ fridayFrom: event.target.value })}
+                      className={`${INPUT} bg-white`}
+                    />
+                  </Field>
+                  <Field id="settings-friday-to" label={s.to}>
+                    <input
+                      id="settings-friday-to"
+                      type="text"
+                      value={settings.workingHours.fridayTo}
+                      onChange={(event) => patchHours({ fridayTo: event.target.value })}
+                      className={`${INPUT} bg-white`}
+                    />
+                  </Field>
+                </div>
               </div>
             </div>
           </SettingsCard>
-        </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
           <SettingsCard
-            title={t.settingsPage.kitchen}
-            subtitle={t.settingsPage.kitchenSub}
-            icon={<VolumeIcon className="h-5 w-5" />}
+            id="settings-sec-kitchen"
+            title={s.kitchen}
+            subtitle={s.kitchenSub}
+            icon={<VolumeIcon className="h-[18px] w-[18px]" />}
           >
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-line/70">
               <ToggleRow
-                title={t.settingsPage.repeatSound}
-                hint={t.settingsPage.repeatSoundHint}
+                title={s.repeatSound}
+                hint={s.repeatSoundHint}
+                leading={<BellIcon className="h-4 w-4" />}
+                leadingClass="bg-brand-50 text-brand-600"
                 checked={settings.notifications.repeatSound}
                 onChange={() => patchNotifications({ repeatSound: !settings.notifications.repeatSound })}
               />
               <ToggleRow
-                title={t.settingsPage.autoPrint}
-                hint={t.settingsPage.autoPrintHint}
+                title={s.autoPrint}
+                hint={s.autoPrintHint}
+                leading={<ReceiptIcon className="h-4 w-4" />}
+                leadingClass="bg-gold-50 text-gold-800"
                 checked={settings.notifications.autoPrint}
                 onChange={() => patchNotifications({ autoPrint: !settings.notifications.autoPrint })}
               />
               <ToggleRow
-                title={t.settingsPage.notifyDispatch}
-                hint={t.settingsPage.notifyDispatchHint}
+                title={s.notifyDispatch}
+                hint={s.notifyDispatchHint}
+                leading={<TruckIcon className="h-4 w-4" />}
+                leadingClass="bg-mint-100 text-[#176B4B]"
                 checked={settings.notifications.notifyOnDispatch}
                 onChange={() => patchNotifications({ notifyOnDispatch: !settings.notifications.notifyOnDispatch })}
               />
@@ -301,68 +383,85 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
           </SettingsCard>
 
           <SettingsCard
-            title={t.settingsPage.payments}
-            subtitle={t.settingsPage.paymentsSub}
-            icon={<CreditCardIcon className="h-5 w-5" />}
+            id="settings-sec-payments"
+            title={s.payments}
+            subtitle={s.paymentsSub}
+            icon={<CreditCardIcon className="h-[18px] w-[18px]" />}
+            action={
+              <span className="rounded-md bg-cream-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-ink-700">
+                {activePaymentCount} / 3 {s.enabled}
+              </span>
+            }
           >
-            <div className="divide-y divide-line">
-              <ToggleRow
-                title={t.settingsPage.cash}
-                leading={<BanknoteIcon className="h-4 w-4" />}
-                leadingClass="bg-gold-50 text-gold-800"
-                checked={settings.payments.cash}
-                onChange={() => patchPayments({ cash: !settings.payments.cash })}
-              />
-              <ToggleRow
-                title={t.settingsPage.instapay}
-                leading={<CreditCardIcon className="h-4 w-4" />}
-                leadingClass="bg-[#F3E8FF] text-[#7B2CBF]"
-                checked={settings.payments.instapay}
-                onChange={() => patchPayments({ instapay: !settings.payments.instapay })}
-              />
-              {settings.payments.instapay && (
-                <div className="py-3">
-                  <Field id="settings-instapay" label={t.settingsPage.instapayHandle}>
-                    <input
-                      id="settings-instapay"
-                      type="text"
-                      dir="ltr"
-                      value={settings.payments.instapayHandle}
-                      onChange={(event) => patchPayments({ instapayHandle: event.target.value })}
-                      className={`${INPUT} text-start`}
-                    />
-                  </Field>
-                </div>
-              )}
-              <ToggleRow
-                title={t.settingsPage.wallets}
-                leading={<WalletIcon className="h-4 w-4" />}
-                leadingClass="bg-gold-50 text-gold-800"
-                checked={settings.payments.wallets}
-                onChange={() => patchPayments({ wallets: !settings.payments.wallets })}
-              />
-              {settings.payments.wallets && (
-                <div className="py-3">
-                  <Field id="settings-wallets" label={t.settingsPage.walletProviders}>
-                    <input
-                      id="settings-wallets"
-                      type="text"
-                      value={settings.payments.walletProviders}
-                      onChange={(event) => patchPayments({ walletProviders: event.target.value })}
-                      className={INPUT}
-                    />
-                  </Field>
-                </div>
-              )}
+            <div className="flex flex-col gap-3">
+              <div className="rounded-xl border border-line/80 bg-cream-50/35 px-4">
+                <ToggleRow
+                  title={s.cash}
+                  leading={<BanknoteIcon className="h-4 w-4" />}
+                  leadingClass="bg-gold-50 text-gold-800"
+                  checked={settings.payments.cash}
+                  onChange={() => patchPayments({ cash: !settings.payments.cash })}
+                />
+              </div>
+
+              <div className="rounded-xl border border-line/80 bg-cream-50/35 px-4 pb-1">
+                <ToggleRow
+                  title={s.instapay}
+                  leading={<CreditCardIcon className="h-4 w-4" />}
+                  leadingClass="bg-[#F3E8FF] text-[#7B2CBF]"
+                  checked={settings.payments.instapay}
+                  onChange={() => patchPayments({ instapay: !settings.payments.instapay })}
+                />
+                {settings.payments.instapay && (
+                  <div className="border-t border-line/60 pb-3 pt-3">
+                    <Field id="settings-instapay" label={s.instapayHandle}>
+                      <input
+                        id="settings-instapay"
+                        type="text"
+                        dir="ltr"
+                        value={settings.payments.instapayHandle}
+                        onChange={(event) => patchPayments({ instapayHandle: event.target.value })}
+                        className={`${INPUT} bg-white text-start`}
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-line/80 bg-cream-50/35 px-4 pb-1">
+                <ToggleRow
+                  title={s.wallets}
+                  leading={<WalletIcon className="h-4 w-4" />}
+                  leadingClass="bg-gold-50 text-gold-800"
+                  checked={settings.payments.wallets}
+                  onChange={() => patchPayments({ wallets: !settings.payments.wallets })}
+                />
+                {settings.payments.wallets && (
+                  <div className="border-t border-line/60 pb-3 pt-3">
+                    <Field id="settings-wallets" label={s.walletProviders}>
+                      <input
+                        id="settings-wallets"
+                        type="text"
+                        value={settings.payments.walletProviders}
+                        onChange={(event) => patchPayments({ walletProviders: event.target.value })}
+                        className={`${INPUT} bg-white`}
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
             </div>
           </SettingsCard>
+
+          <p className="px-1 text-xs font-medium text-ink-500">{s.saveHint}</p>
         </div>
       </div>
     </div>
   )
 }
 
-function SettingsCard({ title, subtitle, icon, action, children }: {
+function SettingsCard({ id, title, subtitle, icon, action, children }: {
+  id?: string
   title: string
   subtitle?: string
   icon: ReactNode
@@ -370,13 +469,13 @@ function SettingsCard({ title, subtitle, icon, action, children }: {
   children: ReactNode
 }) {
   return (
-    <section className="dashboard-panel p-4 sm:p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <section id={id} className="dashboard-panel scroll-mt-24 p-5 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line/70 pb-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
           <div className="min-w-0">
-            <h2 className="text-base font-extrabold text-stone-800">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>}
+            <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs font-medium text-ink-500">{subtitle}</p>}
           </div>
         </div>
         {action}
@@ -389,7 +488,7 @@ function SettingsCard({ title, subtitle, icon, action, children }: {
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-stone-600">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-ink-700">{label}</label>
       {children}
     </div>
   )
@@ -404,16 +503,16 @@ function ToggleRow({ title, hint, leading, leadingClass, checked, onChange }: {
   onChange: () => void
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-3">
+    <div className="flex items-start justify-between gap-4 py-3.5">
       <div className="flex min-w-0 items-start gap-3">
         {leading && (
-          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${leadingClass ?? 'bg-cream-100 text-stone-600'}`}>
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${leadingClass ?? 'bg-cream-100 text-ink-700'}`}>
             {leading}
           </span>
         )}
         <div className="min-w-0">
-          <p className="text-sm font-bold text-stone-800">{title}</p>
-          {hint && <p className="mt-0.5 text-xs leading-relaxed text-stone-500">{hint}</p>}
+          <p className="text-[13.5px] font-bold text-ink-900">{title}</p>
+          {hint && <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{hint}</p>}
         </div>
       </div>
       <button
@@ -422,9 +521,9 @@ function ToggleRow({ title, hint, leading, leadingClass, checked, onChange }: {
         aria-checked={checked}
         aria-label={title}
         onClick={onChange}
-        className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${checked ? 'bg-mint-600' : 'bg-stone-300'}`}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${checked ? 'bg-mint-600' : 'bg-stone-300'}`}
       >
-        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'start-6' : 'start-1'}`} />
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'start-[22px]' : 'start-0.5'}`} />
       </button>
     </div>
   )

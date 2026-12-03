@@ -21,8 +21,8 @@ type Props = {
 export function StatusBadge({ status, label, size = 'sm' }: Props) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold ${statusStyle[status]} ${
-        size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-2.5 py-1 text-[11px]'
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-semibold ${statusStyle[status]} ${
+        size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'
       }`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotStyle[status]}`} aria-hidden="true" />

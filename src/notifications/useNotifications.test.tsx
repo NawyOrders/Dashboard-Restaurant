@@ -213,4 +213,21 @@ describe('useNotifications', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.state.items).toEqual([])
   })
+
+  it('catches up on window focus when the hub is offline', async () => {
+    const { api, listNotifications } = makeApi(feed([row()]))
+    const onAlert = vi.fn()
+    const { result } = renderHook(() => useNotifications({ api, hub: null, muted: true, onAlert }))
+    await waitFor(() => expect(result.current.state.items).toHaveLength(1))
+
+    listNotifications.mockResolvedValueOnce(
+      feed([row({ notificationId: 'ntf-focus', eventId: 'evt-focus', createdAtUtc: '2026-11-28T14:00:00Z' })], { unreadCount: 2 }),
+    )
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(result.current.state.items).toHaveLength(2))
+    expect(onAlert).toHaveBeenCalledTimes(1)
+    expect(onAlert.mock.calls[0][0].notificationId).toBe('ntf-focus')
+  })
 })

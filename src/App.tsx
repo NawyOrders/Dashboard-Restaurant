@@ -300,7 +300,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
 
   // Home and search read the same order list the board uses
   const ordersApi = api ?? remoteApi
-  const remote = useOrders(ordersApi, lang, selectedBranchId)
+  const remote = useOrders(ordersApi, lang, selectedBranchId, ordersVersion)
   const baseRows = ordersApi ? remote.rows : []
   const orders = useMemo(() => baseRows.map((row) => ({ ...row })), [baseRows])
   const filteredOrders = useMemo(() => filterOrders(orders, {}, query), [orders, query])
@@ -313,8 +313,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     api: ordersApi ?? null,
     hub: ordersHub,
     muted,
-    onAlert: (item) => setAlerts((current) => enqueueAlert(current, item)),
-    onResolved: (orderId) => setAlerts((current) => acknowledgeOrder(current, orderId)),
+    onAlert: (item) => {
+      setAlerts((current) => enqueueAlert(current, item))
+      setOrdersVersion((current) => current + 1)
+    },
+    onResolved: (orderId) => {
+      setAlerts((current) => acknowledgeOrder(current, orderId))
+      setOrdersVersion((current) => current + 1)
+    },
   })
   const unreadCount = notifications.state.unreadCount
   const [titleFlash, setTitleFlash] = useState(false)
@@ -491,23 +497,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           {...quickNav}
         />
 
-        <main id="dashboard-content" tabIndex={-1} className="dashboard-main min-w-0 flex-1 px-4 pt-4 pb-10 outline-none sm:px-6 sm:pt-6 lg:px-7 lg:pb-10 xl:px-8">
-          <MobileHeader
-            t={t}
-            active={section}
-            isOpen={isOpen}
-            brandName={brandName}
-            brandLogoUrl={brandLogoUrl}
-            brandSub={t.brandSub}
-            orderBadge={activeOrders}
-            unreadCount={unreadCount}
-            onToggleOpen={toggleOpen}
-            onNavigate={navigateSection}
-            onOpenNotifications={() => setNotificationsOpen(true)}
-            menuOpen={drawerOpen}
-            onOpenMenu={() => setDrawerOpen((previous) => !previous)}
-          />
-
+        <main id="dashboard-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <Topbar
             t={t}
             user={session.user}
@@ -523,25 +513,42 @@ function Dashboard({ session, lang, setLang, onLogout }: {
             onOpenNotifications={() => setNotificationsOpen(true)}
           />
 
-          {!modeDismissed && (
-            <aside aria-label={api ? t.auth.mockTitle : t.auth.liveTitle} className="mt-3 flex items-center gap-2.5 rounded-xl border border-gold-300/50 bg-gold-50/60 px-3 py-2 text-stone-600">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-200/70 text-gold-800">
-                <InfoIcon className="h-3.5 w-3.5" />
-              </span>
-              <p className="min-w-0 flex-1 truncate text-xs">
-                <span className="font-bold text-gold-800">{api ? t.auth.mockTitle : t.auth.liveTitle}</span>
-                <span className="text-stone-500"> — {api ? t.auth.mockHint : t.auth.liveHint}</span>
-              </p>
-              <button type="button" onClick={() => setModeDismissed(true)} aria-label={t.actions.close} title={t.actions.close} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-white hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
-                <CloseIcon className="h-4 w-4" />
-              </button>
-            </aside>
-          )}
+          <div className="dashboard-main px-4 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-8">
+            <MobileHeader
+              t={t}
+              active={section}
+              isOpen={isOpen}
+              brandName={brandName}
+              brandLogoUrl={brandLogoUrl}
+              brandSub={t.brandSub}
+              orderBadge={activeOrders}
+              unreadCount={unreadCount}
+              onToggleOpen={toggleOpen}
+              onNavigate={navigateSection}
+              onOpenNotifications={() => setNotificationsOpen(true)}
+              menuOpen={drawerOpen}
+              onOpenMenu={() => setDrawerOpen((previous) => !previous)}
+            />
 
-          <div className="mt-5">
+            {!modeDismissed && (
+              <aside aria-label={api ? t.auth.mockTitle : t.auth.liveTitle} className="mb-5 flex items-center gap-2.5 rounded-xl border border-gold-300/50 bg-gold-50/70 px-3.5 py-2 text-ink-700">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-200/80 text-gold-800">
+                  <InfoIcon className="h-3.5 w-3.5" />
+                </span>
+                <p className="min-w-0 flex-1 truncate text-xs">
+                  <span className="font-bold text-gold-800">{api ? t.auth.mockTitle : t.auth.liveTitle}</span>
+                  <span className="text-ink-500"> — {api ? t.auth.mockHint : t.auth.liveHint}</span>
+                </p>
+                <button type="button" onClick={() => setModeDismissed(true)} aria-label={t.actions.close} title={t.actions.close} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-white hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </aside>
+            )}
+
+            <div>
             <Suspense
               fallback={
-                <div role="status" aria-live="polite" className="dashboard-panel flex items-center gap-3 p-6 text-sm font-semibold text-stone-500">
+                <div role="status" aria-live="polite" className="dashboard-panel flex items-center gap-3 p-6 text-sm font-semibold text-ink-500">
                   <SpinnerIcon className="h-5 w-5 text-brand-600" />
                   {t.dashboard.loadingPage}
                 </div>
@@ -558,16 +565,20 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                       api={remoteApi}
                       state={api ? remote.state : 'ready'}
                       query={query}
+                      brandName={brandName}
+                      isMock={Boolean(api)}
+                      refreshKey={ordersVersion}
                       onRetry={remote.reload}
                       onViewAll={() => navigateSection('orders')}
+                      onNavigateSection={navigateSection}
                       onToast={showToast}
                     />
                   }
                 />
-                <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={permissions} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
+                <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={permissions} refreshKey={ordersVersion} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
                 <Route path="/menu" element={<MenuPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
                 <Route path="/reports" element={<ReportsPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
-                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks lang={lang} dir={t.dir} permissions={permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, permissions, roles)) ? () => navigate('/manage') : undefined} />} />
+                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks compact title={manageCopy[lang].hubTitle} lang={lang} dir={t.dir} permissions={permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, permissions, roles)) ? () => navigate('/manage') : undefined} />} />
                 <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={permissions} roles={roles} />} />
                 <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
@@ -583,6 +594,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            </div>
           </div>
         </main>
       </div>

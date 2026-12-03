@@ -132,7 +132,14 @@ export function itemFromLiveEvent(
   payload: LiveNotificationPayload,
   type: NotificationType,
 ): NotificationItem | null {
-  if (!payload || typeof payload.eventId !== 'string' || !payload.eventId) return null
+  if (!payload || typeof payload !== 'object') return null
+  const eventId =
+    typeof payload.eventId === 'string' && payload.eventId
+      ? payload.eventId
+      : typeof payload.notificationId === 'string' && payload.notificationId && payload.eventId !== ''
+        ? payload.notificationId
+        : ''
+  if (!eventId) return null
   if (typeof payload.orderId !== 'string' || !payload.orderId) return null
   const at = payload.placedAtUtc ?? payload.submittedAtUtc ?? new Date().toISOString()
   const atLocal = payload.placedAtLocal ?? payload.submittedAtLocal ?? ''
@@ -146,8 +153,8 @@ export function itemFromLiveEvent(
   try {
     return parseNotificationItem({
     // The hub carries the persisted inbox id; older builds send only the event
-    notificationId: payload.notificationId ?? payload.eventId,
-    eventId: payload.eventId,
+    notificationId: payload.notificationId ?? eventId,
+    eventId,
     type,
     isRead: false,
     readAtUtc: null,
