@@ -237,6 +237,17 @@ describe('home overview helpers', () => {
     expect(o.week).toHaveLength(7)
     expect(o.month).toHaveLength(28)
   })
+  it('buildHomeOverview counts pending new orders across midnight', () => {
+    const o = buildHomeOverview(
+      [
+        order({ status: 0, createdAtUtc: at(1, 23), customerName: 'Late Night' }),
+        order({ status: 0, createdAtUtc: at(0, 1), customerName: 'After Midnight' }),
+      ],
+      [],
+      NOW,
+    )
+    expect(o.newOrders).toBe(2)
+  })
   it('buildHomeOverview is safe with no orders', () => {
     const o = buildHomeOverview([], [], NOW)
     expect(o).toMatchObject({ salesToday: 0, ordersToday: 0, newOrders: 0, customersToday: 0, averageToday: 0, salesDelta: null, topItems: [] })

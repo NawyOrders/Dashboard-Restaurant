@@ -40,4 +40,14 @@ describe('loadHomeOverview', () => {
     await loadHomeOverview({ listOrders, getOrderDetails } as unknown as Api, NOW)
     expect(getOrderDetails).toHaveBeenCalledTimes(40)
   })
+  it('includes brand-new orders whose server timestamp is slightly ahead of local clock', async () => {
+    const slightlyAhead = { ...o('ahead'), status: 0, createdAtUtc: new Date(NOW.getTime() + 10_000).toISOString() }
+    const acceptedAhead = { ...o('accepted-ahead'), status: 1, total: 50, createdAtUtc: new Date(NOW.getTime() + 15_000).toISOString() }
+    const listOrders = vi.fn(async () => paged([slightlyAhead, acceptedAhead], 1, false))
+    const getOrderDetails = vi.fn(async () => ({ items: [] }))
+    const overview = await loadHomeOverview({ listOrders, getOrderDetails } as unknown as Api, NOW)
+    expect(listOrders).toHaveBeenCalledWith(expect.not.objectContaining({ toDate: expect.anything() }), undefined)
+    expect(overview.newOrders).toBe(1)
+    expect(overview.salesToday).toBe(50)
+  })
 })

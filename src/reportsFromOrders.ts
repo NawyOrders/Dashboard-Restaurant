@@ -180,7 +180,7 @@ export function buildHomeOverview(allOrders: AdminOrderListItem[], details: Admi
   const seen = new Set<string>()
   const newOrders = allOrders.filter((o) => {
     const t = timeOf(o)
-    if (o.status !== 0 || Number.isNaN(t) || t < todayStart.getTime() || t > now.getTime() || seen.has(o.orderId)) return false
+    if (o.status !== 0 || Number.isNaN(t) || t > now.getTime() || seen.has(o.orderId)) return false
     seen.add(o.orderId)
     return true
   }).length
