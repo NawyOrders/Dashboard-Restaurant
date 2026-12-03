@@ -98,7 +98,6 @@ export default function HomePage({
   const number = new Intl.NumberFormat(numberLocale(lang), { maximumFractionDigits: 0 })
   const real = overview !== null
   const sales = formatDelta(real ? overview.salesDelta : null)
-  const newOrdersDelta = formatDelta(real ? overview.ordersDelta : null)
   const customersDelta = formatDelta(real ? overview.customersDelta : null)
   const averageDelta = formatDelta(real ? overview.averageDelta : null)
   const stats: HomeStat[] = [
@@ -117,8 +116,6 @@ export default function HomePage({
       key: 'newOrders',
       label: t.stats.newOrders,
       value: real ? number.format(overview.newOrders) : '0',
-      delta: newOrdersDelta?.text,
-      up: newOrdersDelta?.up,
       icon: <BagIcon />,
       iconClass: 'bg-brand-50 text-brand-600',
     },
