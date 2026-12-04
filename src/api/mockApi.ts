@@ -1696,7 +1696,10 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       if (input.isPrimary != null) next.isPrimary = input.isPrimary
       if (input.sortOrder != null) next.sortOrder = input.sortOrder
       for (const hour of input.workingHours ?? []) {
-        next.workingHours = next.workingHours.map((existing) => (existing.dayOfWeek === hour.dayOfWeek ? { ...hour } : existing))
+        const exists = next.workingHours.some((existing) => existing.dayOfWeek === hour.dayOfWeek)
+        next.workingHours = exists
+          ? next.workingHours.map((existing) => (existing.dayOfWeek === hour.dayOfWeek ? { ...hour } : existing))
+          : [...next.workingHours, { ...hour }]
       }
       branches = branches.map((item) => (item.id === id ? next : item))
       return structuredClone(next)

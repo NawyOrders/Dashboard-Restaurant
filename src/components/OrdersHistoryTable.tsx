@@ -1,0 +1,385 @@
+import { useMemo, useState } from 'react'
+import type { Lang, T } from '../i18n'
+import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
+import { formatOrderTotal, numberLocale } from '../orders'
+import type { LiveOrder, LiveOrderPayment } from '../types'
+
+type Props = {
+  orders: LiveOrder[]
+  t: T
+  lang: Lang
+  onToast: (message: string) => void
+  onSelectOrder?: (order: LiveOrder) => void
+}
+
+type StatusFilter = 'all' | 'completed' | 'outForDelivery'
+type TypeFilter = 'all' | 'delivery' | 'pickup'
+type DaysFilter = 'all' | 'today' | '7' | '30'
+
+const PAGE_SIZE = 10
+
+function buildPageList(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1)
+  const pages: Array<number | 'ellipsis'> = [1]
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+  if (start > 2) pages.push('ellipsis')
+  for (let p = start; p <= end; p++) pages.push(p)
+  if (end < total - 1) pages.push('ellipsis')
+  pages.push(total)
+  return pages
+}
+
+function PaymentIcon({ method, className }: { method: LiveOrderPayment; className?: string }) {
+  if (method === 'cash') return <BanknoteIcon className={className} />
+  if (method === 'instapay') return <CreditCardIcon className={className} />
+  return <WalletIcon className={className} />
+}
+
+function formatHistoryTimestamp(iso: string | undefined, lang: Lang): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(numberLocale(lang), {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function formatItemsCell(order: LiveOrder, t: T): string {
+  const count = order.itemCount > 0 ? order.itemCount : order.lines.length
+  if (count > 0) return `${count} ${t.liveOrders.items}`
+  return '—'
+}
+
+function orderStatusLabel(order: LiveOrder, t: T): string {
+  return order.statusCode === 5 ? t.liveOrders.outForDelivery : t.liveOrders.deliveredDone
+}
+
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+function downloadCsv(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+function matchesDays(iso: string | undefined, filter: DaysFilter, nowMs: number): boolean {
+  if (filter === 'all') return true
+  if (!iso) return false
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) return false
+  if (filter === 'today') {
+    const start = new Date(nowMs)
+    start.setHours(0, 0, 0, 0)
+    return ts >= start.getTime()
+  }
+  const days = filter === '7' ? 7 : 30
+  return nowMs - ts <= days * 24 * 60 * 60 * 1000
+}
+
+export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: Props) {
+  const h = t.liveOrders.history
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [daysFilter, setDaysFilter] = useState<DaysFilter>('all')
+  const [page, setPage] = useState(1)
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    const nowMs = Date.now()
+    return orders.filter((order) => {
+      if (statusFilter === 'completed' && order.statusCode === 5) return false
+      if (statusFilter === 'outForDelivery' && order.statusCode !== 5) return false
+      if (typeFilter !== 'all' && order.fulfilment !== typeFilter) return false
+      if (!matchesDays(order.createdAtUtc, daysFilter, nowMs)) return false
+      if (!needle) return true
+      const haystack = [order.id, order.customer, order.phone ?? ''].join(' ').toLowerCase()
+      return haystack.includes(needle)
+    })
+  }, [orders, query, statusFilter, typeFilter, daysFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const startIndex = (currentPage - 1) * PAGE_SIZE
+  const visibleOrders = filtered.slice(startIndex, startIndex + PAGE_SIZE)
+  const pageList = buildPageList(currentPage, totalPages)
+
+  const handleExport = () => {
+    const headers = [
+      h.cols.order,
+      h.cols.customer,
+      h.cols.type,
+      h.cols.items,
+      h.cols.total,
+      h.cols.payment,
+      h.cols.status,
+      h.cols.time,
+    ]
+    const rows = filtered.map((order) => [
+      order.id,
+      order.customer,
+      t.liveOrders[order.fulfilment],
+      formatItemsCell(order, t),
+      formatOrderTotal(order.total, lang),
+      t.liveOrders[order.payment],
+      orderStatusLabel(order, t),
+      formatHistoryTimestamp(order.createdAtUtc, lang),
+    ])
+    const csv = `\uFEFF${[headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+    downloadCsv('nawy-orders-history.csv', csv)
+    onToast(h.exported)
+  }
+
+  return (
+    <section
+      aria-label={t.liveOrders.tabHistory}
+      className="dashboard-panel min-w-0 p-4 sm:p-5"
+    >
+      {/* Toolbar matching search, status, type, date range, count, and CSV export */}
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
+          placeholder={h.searchPlaceholder}
+          aria-label={h.searchPlaceholder}
+          className="h-10 min-w-[210px] flex-1 rounded-xl border border-line bg-white px-3.5 text-xs font-medium text-ink-900 placeholder:text-stone-400 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:max-w-[260px]"
+        />
+
+        <select
+          value={statusFilter}
+          onChange={(event) => {
+            setStatusFilter(event.target.value as StatusFilter)
+            setPage(1)
+          }}
+          aria-label={h.allStatuses}
+          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        >
+          <option value="all">{h.allStatuses}</option>
+          <option value="completed">{t.liveOrders.deliveredDone}</option>
+          <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
+        </select>
+
+        <select
+          value={typeFilter}
+          onChange={(event) => {
+            setTypeFilter(event.target.value as TypeFilter)
+            setPage(1)
+          }}
+          aria-label={h.allTypes}
+          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        >
+          <option value="all">{h.allTypes}</option>
+          <option value="delivery">{t.liveOrders.delivery}</option>
+          <option value="pickup">{t.liveOrders.pickup}</option>
+        </select>
+
+        <select
+          value={daysFilter}
+          onChange={(event) => {
+            setDaysFilter(event.target.value as DaysFilter)
+            setPage(1)
+          }}
+          aria-label={h.allDays}
+          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        >
+          <option value="all">{h.allDays}</option>
+          <option value="today">{h.today}</option>
+          <option value="7">{h.last7Days}</option>
+          <option value="30">{h.last30Days}</option>
+        </select>
+
+        <span className="px-1 text-xs font-semibold tabular-nums text-ink-500">
+          {h.countLabel(filtered.length)}
+        </span>
+
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={filtered.length === 0}
+          className="ms-auto inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+        >
+          {h.exportCsv}
+        </button>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-cream-50/50 px-4 py-12 text-center">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-ink-400 ring-1 ring-line" aria-hidden="true">
+            <SearchXIcon className="h-5 w-5" />
+          </span>
+          <p className="text-xs font-semibold text-ink-500">{h.empty}</p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] border-separate border-spacing-0 text-start text-xs">
+            <thead>
+              <tr className="bg-brand-50/90 text-ink-900">
+                <th scope="col" className="px-4 py-3 font-extrabold first:rounded-s-xl">
+                  {h.cols.order}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.customer}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.type}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.items}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.total}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.payment}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold">
+                  {h.cols.status}
+                </th>
+                <th scope="col" className="px-4 py-3 font-extrabold last:rounded-e-xl">
+                  {h.cols.time}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line/70">
+              {visibleOrders.map((order) => {
+                const isOutForDelivery = order.statusCode === 5
+                return (
+                  <tr key={order.id} className="transition-colors hover:bg-cream-50/70">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-ink-900">
+                      {onSelectOrder ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectOrder(order)}
+                          title={t.liveOrders.orderDetails}
+                          className="inline-flex items-center rounded-md px-1 -mx-1 font-bold tabular-nums text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800 hover:decoration-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                        >
+                          <bdi>{order.id}</bdi>
+                        </button>
+                      ) : (
+                        <bdi>{order.id}</bdi>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-bold text-ink-900">{order.customer}</div>
+                      {order.phone && (
+                        <bdi dir="ltr" className="mt-0.5 block text-[11px] tabular-nums text-ink-500">
+                          {order.phone}
+                        </bdi>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span className="inline-flex items-center rounded-lg bg-cream-50 px-2.5 py-1 text-[11px] font-semibold text-ink-700 ring-1 ring-line">
+                        {t.liveOrders[order.fulfilment]}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold tabular-nums text-ink-700">
+                      {formatItemsCell(order, t)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-extrabold tabular-nums text-brand-700">
+                      {formatOrderTotal(order.total, lang)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
+                        <PaymentIcon method={order.payment} className="h-3.5 w-3.5 text-brand-600" />
+                        {t.liveOrders[order.payment]}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                          isOutForDelivery
+                            ? 'bg-gold-50 text-gold-800'
+                            : 'bg-mint-100 text-[#176B4B]'
+                        }`}
+                      >
+                        {orderStatusLabel(order, t)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-ink-500">
+                      {formatHistoryTimestamp(order.createdAtUtc, lang)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+
+          {totalPages > 1 && (
+            <nav
+              aria-label={t.liveOrders.tabHistory}
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
+            >
+              <span className="text-xs font-semibold tabular-nums text-ink-500">
+                {h.showingRange(
+                  startIndex + 1,
+                  Math.min(startIndex + PAGE_SIZE, filtered.length),
+                  filtered.length,
+                )}
+              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                >
+                  {h.prevPage}
+                </button>
+
+                {pageList.map((entry, idx) =>
+                  entry === 'ellipsis' ? (
+                    <span key={`gap-${idx}`} className="px-1.5 text-xs font-bold text-ink-400">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={entry}
+                      type="button"
+                      aria-label={h.pageLabel(entry)}
+                      aria-current={entry === currentPage ? 'page' : undefined}
+                      onClick={() => setPage(entry)}
+                      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2.5 text-xs font-bold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${
+                        entry === currentPage
+                          ? 'bg-brand-600 text-white shadow-sm'
+                          : 'border border-line bg-white text-ink-700 hover:border-brand-300 hover:bg-cream-50'
+                      }`}
+                    >
+                      {entry}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                >
+                  {h.nextPage}
+                </button>
+              </div>
+            </nav>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

@@ -2,7 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Lang } from './i18n'
 import { translations } from './i18n'
+import { can, PERMISSIONS } from './authz'
 import type { Session } from './auth'
+import type { BranchDetails } from './api/branches'
 import { canOpenModule, MANAGE_MODULES } from './manage/modules'
 import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
@@ -17,9 +19,9 @@ import type { SectionKey } from './types'
 import { filterOrders, mapLiveOrder } from './orders'
 import { MobileDrawer, MobileHeader, Sidebar } from './components/Sidebar'
 import { MenuSectionTabs } from './components/MenuSectionTabs'
-import { SettingsAdminLinks } from './components/SettingsAdminLinks'
 import { Topbar } from './components/Topbar'
 import { usePresence, useStatusBranch } from './notifications/usePresence'
+import { buildOpenBranchNowPatch, isBranchOpenNow, resolveBranchTimeZone } from './notifications/branchHours'
 import { AudioLockBanner, useAudioLocked } from './components/AudioLockBanner'
 import { NotificationsDrawer, NotificationsToasts } from './components/NotificationsDrawer'
 import { chimeKindFor, playChime, readMuted, unlockAudio, writeMuted } from './notifications/chime'
@@ -45,7 +47,6 @@ const OrdersPage = lazy(() => import('./pages/OrdersPage'))
 const MenuPage = lazy(() => import('./pages/MenuPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const ManagePage = lazy(() => import('./pages/ManagePage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
 const DailyOffersPage = lazy(() => import('./pages/DailyOffersPage'))
 const LoyaltyPage = lazy(() => import('./pages/LoyaltyPage'))
@@ -65,9 +66,6 @@ const PATH_BY_SECTION: Record<SectionKey, string> = {
   reports: '/reports',
   settings: '/settings',
 }
-
-// Management pages used day to day, shown directly in the sidebar.
-const QUICK_MANAGE_PATHS = ['/manage/menu-items', '/manage/offers', '/manage/coupons', '/manage/loyalty', '/manage/staff']
 
 function sectionFromPath(pathname: string): SectionKey {
   if (pathname.startsWith('/orders')) return 'orders'
@@ -218,7 +216,9 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const navigate = useNavigate()
   const location = useLocation()
   const section = sectionFromPath(location.pathname)
-  const [isOpen, setIsOpen] = useState(true)
+  const [branchVersion, setBranchVersion] = useState(0)
+  const [branchOverride, setBranchOverride] = useState<BranchDetails | null>(null)
+  const [togglingBranch, setTogglingBranch] = useState(false)
   const [query, setQuery] = useState('')
   const [modeDismissed, setModeDismissed] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
@@ -325,10 +325,18 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const unreadCount = notifications.state.unreadCount
   const [titleFlash, setTitleFlash] = useState(false)
   const audioLocked = useAudioLocked()
-  const statusBranch = useStatusBranch(ordersApi ?? null, Boolean(ordersApi))
+  const statusBranch = useStatusBranch(ordersApi ?? null, Boolean(ordersApi), selectedBranchId, branchVersion)
+  useEffect(() => {
+    setBranchOverride(null)
+  }, [statusBranch])
+  const effectiveBranch =
+    branchOverride && statusBranch && branchOverride.id === statusBranch.id
+      ? branchOverride
+      : statusBranch
+  const isOpen = isBranchOpenNow(effectiveBranch, notifications.timeZoneId)
   const presence = usePresence({
-    branch: statusBranch,
-    timeZoneId: notifications.timeZoneId,
+    branch: effectiveBranch,
+    timeZoneId: effectiveBranch ? resolveBranchTimeZone(notifications.timeZoneId) : notifications.timeZoneId,
     socket: notifications.status,
     t,
     lang,
@@ -446,10 +454,11 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [navigate])
 
-  const quickLinks = QUICK_MANAGE_PATHS.flatMap((path) => {
-    const module = MANAGE_MODULES.find((item) => item.path === path)
-    return module && canOpenModule(module, permissions, roles) ? [{ path, label: module.title(lang), alsoActiveOn: path === '/manage/menu-items' ? ['/manage/categories', '/manage/addons'] : [] }] : []
-  })
+  const quickLinks = MANAGE_MODULES.flatMap((module) =>
+    canOpenModule(module, permissions, roles)
+      ? [{ path: module.path, label: module.title(lang) }]
+      : [],
+  )
   const quickNav = {
     quickLinks,
     quickLinksLabel: manageCopy[lang].hubTitle,
@@ -469,10 +478,31 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
-  const toggleOpen = () => {
-    const next = !isOpen
-    setIsOpen(next)
-    showToast(next ? `${t.nav.open} ✓` : `${t.nav.closed} ✓`)
+  const canToggleOpen = Boolean(ordersApi && effectiveBranch && can(permissions, PERMISSIONS.branchesManage))
+
+  const toggleOpen = async () => {
+    if (!ordersApi || !effectiveBranch || !canToggleOpen || togglingBranch) return
+    setTogglingBranch(true)
+    const closing = isOpen
+    const patch = closing
+      ? { status: 'TemporarilyClosed' as const }
+      : buildOpenBranchNowPatch(effectiveBranch, notifications.timeZoneId)
+    try {
+      const updated = await ordersApi.updateBranch(effectiveBranch.id, patch)
+      setBranchOverride(updated)
+      setBranchVersion((v) => v + 1)
+      showToast(
+        closing
+          ? t.actions.branchClosed
+          : patch.workingHours
+            ? t.actions.branchOpenedHours
+            : t.actions.branchOpened,
+      )
+    } catch {
+      showToast(t.actions.branchStatusError)
+    } finally {
+      setTogglingBranch(false)
+    }
   }
 
   return (
@@ -487,12 +517,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           t={t}
           active={section}
           isOpen={isOpen}
+          canToggleOpen={canToggleOpen}
+          togglePending={togglingBranch}
           brandName={brandName}
           brandLogoUrl={brandLogoUrl}
           brandSub={t.brandSub}
           orderBadge={activeOrders}
           unreadCount={unreadCount}
-          onToggleOpen={toggleOpen}
+          onToggleOpen={() => void toggleOpen()}
           onNavigate={navigateSection}
           {...quickNav}
         />
@@ -518,12 +550,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
               t={t}
               active={section}
               isOpen={isOpen}
+              canToggleOpen={canToggleOpen}
+              togglePending={togglingBranch}
               brandName={brandName}
               brandLogoUrl={brandLogoUrl}
               brandSub={t.brandSub}
               orderBadge={activeOrders}
               unreadCount={unreadCount}
-              onToggleOpen={toggleOpen}
+              onToggleOpen={() => void toggleOpen()}
               onNavigate={navigateSection}
               onOpenNotifications={() => setNotificationsOpen(true)}
               menuOpen={drawerOpen}
@@ -578,13 +612,47 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                 <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={permissions} refreshKey={ordersVersion} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
                 <Route path="/menu" element={<MenuPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
                 <Route path="/reports" element={<ReportsPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
-                <Route path="/settings" element={<SettingsPage t={t} lang={lang} storageKey={settingsStorageKey} onToast={showToast} adminLinks={<SettingsAdminLinks compact title={manageCopy[lang].hubTitle} lang={lang} dir={t.dir} permissions={permissions} onNavigate={quickNav.onNavigatePath} />} onOpenManage={MANAGE_MODULES.some((module) => canOpenModule(module, permissions, roles)) ? () => navigate('/manage') : undefined} />} />
-                <Route path="/manage" element={<ManagePage lang={lang} dir={t.dir} permissions={permissions} roles={roles} />} />
+                <Route
+                  path="/settings"
+                  element={
+                    <SettingsPage
+                      t={t}
+                      lang={lang}
+                      storageKey={settingsStorageKey}
+                      onToast={showToast}
+                      api={ordersApi}
+                      branch={effectiveBranch}
+                      isOpen={isOpen}
+                      timeZoneId={notifications.timeZoneId}
+                      canManageBranch={canToggleOpen}
+                      onBranchSaved={(updated) => {
+                        setBranchOverride(updated)
+                        setBranchVersion((v) => v + 1)
+                      }}
+                    />
+                  }
+                />
                 <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
                 <Route path="/manage/daily-offers" element={<DailyOffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
-                <Route path="/manage/branches" element={<BranchesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route
+                  path="/manage/branches"
+                  element={
+                    <BranchesPage
+                      t={t}
+                      lang={lang}
+                      api={remoteApi ?? featureApi}
+                      permissions={permissions}
+                      timeZoneId={notifications.timeZoneId}
+                      onChanged={() => {
+                        setBranchOverride(null)
+                        setBranchVersion((v) => v + 1)
+                      }}
+                      onToast={showToast}
+                    />
+                  }
+                />
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
@@ -605,12 +673,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         t={t}
         active={section}
         isOpen={isOpen}
+        canToggleOpen={canToggleOpen}
+        togglePending={togglingBranch}
         brandName={brandName}
         brandLogoUrl={brandLogoUrl}
         brandSub={t.brandSub}
         orderBadge={activeOrders}
         unreadCount={unreadCount}
-        onToggleOpen={toggleOpen}
+        onToggleOpen={() => void toggleOpen()}
         onNavigate={navigateSection}
         {...quickNav}
       />

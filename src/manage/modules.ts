@@ -18,8 +18,26 @@ export function canOpenModule(module: ManageModule, permissions: readonly string
   return module.ownerOnly ? isLoyaltyOwner(roles) : canAny(permissions, ...module.permissions)
 }
 
-// Each management PR adds its module here and a route in App.tsx.
+// Ordered by operational priority for the sidebar management navigation.
 export const MANAGE_MODULES: ManageModule[] = [
+  {
+    path: '/manage/menu-items',
+    title: (lang) => manageCopy[lang].items.title,
+    subtitle: (lang) => manageCopy[lang].items.subtitle,
+    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+  },
+  {
+    path: '/manage/categories',
+    title: (lang) => manageCopy[lang].categories.title,
+    subtitle: (lang) => manageCopy[lang].categories.subtitle,
+    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+  },
+  {
+    path: '/manage/addons',
+    title: (lang) => manageCopy[lang].addons.title,
+    subtitle: (lang) => manageCopy[lang].addons.subtitle,
+    permissions: [PERMISSIONS.menuEdit],
+  },
   {
     path: '/manage/offers',
     title: (lang) => manageCopy[lang].offers.title,
@@ -68,23 +86,5 @@ export const MANAGE_MODULES: ManageModule[] = [
     title: (lang) => manageCopy[lang].roles.title,
     subtitle: (lang) => manageCopy[lang].roles.subtitle,
     permissions: [PERMISSIONS.rolesView, PERMISSIONS.rolesManage],
-  },
-  {
-    path: '/manage/categories',
-    title: (lang) => manageCopy[lang].categories.title,
-    subtitle: (lang) => manageCopy[lang].categories.subtitle,
-    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
-  },
-  {
-    path: '/manage/menu-items',
-    title: (lang) => manageCopy[lang].items.title,
-    subtitle: (lang) => manageCopy[lang].items.subtitle,
-    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
-  },
-  {
-    path: '/manage/addons',
-    title: (lang) => manageCopy[lang].addons.title,
-    subtitle: (lang) => manageCopy[lang].addons.subtitle,
-    permissions: [PERMISSIONS.menuEdit],
   },
 ]

@@ -60,4 +60,28 @@ describe('branches screen', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ baseDeliveryFee: 25 })))
     expect(onToast).toHaveBeenCalledWith(manageCopy.en.saved)
   })
+
+  it('toggles a branch between closed and open now and notifies shell', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    const listed = await api.listBranches({ pageSize: 100 })
+    await api.updateBranch(listed.items[0].id, { status: 'TemporarilyClosed' })
+    const update = vi.spyOn(api, 'updateBranch')
+    const onChanged = vi.fn()
+    const onToast = vi.fn()
+    const user = userEvent.setup()
+
+    render(<BranchesPage t={t} lang="en" api={api} permissions={ALL} timeZoneId="Africa/Cairo" onChanged={onChanged} onToast={onToast} />)
+
+    const openBtn = await screen.findByRole('button', { name: b.openNowAction })
+    await user.click(openBtn)
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][1]).toMatchObject({ status: 'Open' })
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    const closeBtn = await screen.findByRole('button', { name: b.closeBranchAction })
+    await user.click(closeBtn)
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update.mock.calls[1][1]).toEqual({ status: 'TemporarilyClosed' })
+  })
 })

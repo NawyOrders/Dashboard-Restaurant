@@ -128,6 +128,12 @@ describe('mapLiveOrder', () => {
     expect(order.statusCode).toBe(2)
   })
 
+  it('does not double the hash prefix when orderNumber already starts with #', () => {
+    const withHash = { ...item, orderNumber: '#ORD-20261204-0004' }
+    expect(mapAdminOrder(withHash, 'ar').id).toBe('#ORD-20261204-0004')
+    expect(mapLiveOrder(withHash, 'ar').id).toBe('#ORD-20261204-0004')
+  })
+
   it('maps cash payment and delivery fulfilment', () => {
     const order = mapLiveOrder({ ...item, fulfilmentType: 0, paymentMethod: 0, paymentStatus: 3 }, 'ar')
     expect(order.fulfilment).toBe('delivery')
