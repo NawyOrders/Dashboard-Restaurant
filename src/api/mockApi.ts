@@ -791,6 +791,15 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       target.paymentStatus = 3
     },
 
+    async markPaymentRefunded(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      if (!id.trim()) throw new ApiError('validation')
+      const target = orders.find((item) => item.orderId === id)
+      if (!target) throw new ApiError('notFound')
+      if (target.paymentStatus !== 5) throw new ApiError('validation')
+      target.paymentStatus = 6
+    },
+
     async rejectPaymentProof(id: string, rejectionReason: string, signal?: AbortSignal): Promise<void> {
       await guard(signal)
       const reason = rejectionReason.trim()

@@ -541,6 +541,12 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/orders/${encodeURIComponent(id)}/confirm-payment`, { method: 'POST', signal })
     },
 
+    // POST /api/v1/orders/{id}/mark-refunded needs payments.proof.confirm
+    async markPaymentRefunded(id: string, signal?: AbortSignal) {
+      if (!id.trim()) throw new ApiError('validation')
+      await request(`/api/v1/orders/${encodeURIComponent(id)}/mark-refunded`, { method: 'POST', signal })
+    },
+
     // POST /api/v1/orders/{id}/reject-proof needs payments.proof.reject and a // reason
     async rejectPaymentProof(id: string, rejectionReason: string, signal?: AbortSignal) {
       const reason = rejectionReason.trim()
