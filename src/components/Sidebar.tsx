@@ -7,14 +7,19 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardIcon,
+  ClockIcon,
   CoinsIcon,
+  CupIcon,
   DotsIcon,
   GearIcon,
   HomeIcon,
   ReceiptIcon,
+  SlidersIcon,
   StarIcon,
+  StoreIcon,
   UsersIcon,
   UtensilsIcon,
+  WalletIcon,
 } from '../icons'
 import { BrandLogo } from './BrandLogo'
 
@@ -22,6 +27,8 @@ type Props = {
   t: T
   active: SectionKey
   isOpen: boolean
+  canToggleOpen?: boolean
+  togglePending?: boolean
   brandName: string
   brandLogoUrl?: string | null
   brandSub: string
@@ -40,10 +47,16 @@ export type QuickLink = { path: string; label: string; alsoActiveOn?: readonly s
 
 const QUICK_LINK_ICONS: Record<string, typeof HomeIcon> = {
   '/manage/menu-items': BowlIcon,
+  '/manage/categories': ClipboardIcon,
+  '/manage/addons': CupIcon,
   '/manage/offers': StarIcon,
+  '/manage/daily-offers': ClockIcon,
   '/manage/coupons': ReceiptIcon,
   '/manage/loyalty': CoinsIcon,
+  '/manage/branches': StoreIcon,
+  '/manage/payments': WalletIcon,
   '/manage/staff': UsersIcon,
+  '/manage/roles': SlidersIcon,
 }
 
 const NAV_ITEMS: { key: SectionKey; icon: typeof HomeIcon }[] = [
@@ -66,7 +79,20 @@ function NavBadge({ count, active, compact }: { count: number; active?: boolean;
   )
 }
 
-function OpenSwitch({ t, isOpen, onToggle }: { t: T; isOpen: boolean; onToggle: () => void }) {
+function OpenSwitch({
+  t,
+  isOpen,
+  disabled = false,
+  surface = 'dark',
+  onToggle,
+}: {
+  t: T
+  isOpen: boolean
+  disabled?: boolean
+  surface?: 'dark' | 'light'
+  onToggle: () => void
+}) {
+  const closedTrack = surface === 'light' ? 'bg-stone-300' : 'bg-white/25'
   return (
     <button
       type="button"
@@ -74,13 +100,14 @@ function OpenSwitch({ t, isOpen, onToggle }: { t: T; isOpen: boolean; onToggle: 
       aria-checked={isOpen}
       aria-label={t.actions.toggleOpen}
       title={t.actions.toggleOpen}
+      disabled={disabled}
       onClick={onToggle}
-      className="grid h-8 w-12 shrink-0 place-items-center rounded-full p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      className="grid h-8 w-12 shrink-0 place-items-center rounded-full p-0.5 disabled:cursor-not-allowed disabled:opacity-55 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
     >
       <span
         aria-hidden="true"
         className={`relative block h-5 w-10 rounded-full transition-colors motion-reduce:transition-none ${
-          isOpen ? 'bg-mint-600' : 'bg-white/25'
+          isOpen ? 'bg-mint-600' : closedTrack
         }`}
       >
         <span
@@ -97,6 +124,8 @@ function SidebarBody({
   t,
   active,
   isOpen,
+  canToggleOpen = true,
+  togglePending = false,
   brandName,
   brandLogoUrl,
   brandSub,
@@ -165,11 +194,11 @@ function SidebarBody({
             />
             <span className="truncate text-xs font-semibold text-white/90">{isOpen ? t.nav.open : t.nav.closed}</span>
           </div>
-          <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
+          <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
         </div>
       ) : (
         <div className="flex justify-center">
-          <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
+          <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
         </div>
       )}
 
@@ -364,6 +393,8 @@ export function MobileHeader({
   brandLogoUrl,
   brandSub,
   isOpen,
+  canToggleOpen = true,
+  togglePending = false,
   onToggleOpen,
   onOpenMenu,
   menuOpen,
@@ -394,7 +425,13 @@ export function MobileHeader({
         <span className="hidden text-xs font-semibold text-ink-700 min-[380px]:inline">
           {isOpen ? t.nav.open : t.nav.closed}
         </span>
-        <OpenSwitch t={t} isOpen={isOpen} onToggle={onToggleOpen} />
+        <OpenSwitch
+          t={t}
+          isOpen={isOpen}
+          disabled={!canToggleOpen || togglePending}
+          surface="light"
+          onToggle={onToggleOpen}
+        />
       </div>
     </header>
   )

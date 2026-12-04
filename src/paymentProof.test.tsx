@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHttpApi } from './api/httpApi'
@@ -83,25 +83,30 @@ describe('mock API payment review', () => {
 const REVIEWER = [PERMISSIONS.ordersView, PERMISSIONS.paymentsProofConfirm, PERMISSIONS.paymentsProofReject]
 
 describe('board payment review', () => {
-  it('confirms a submitted proof from the board', async () => {
+  it('confirms a submitted proof from the payment review drawer', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const spy = vi.spyOn(api, 'confirmPayment')
     const onToast = vi.fn()
     const user = userEvent.setup()
     render(<OrdersPage t={t} lang="en" api={api} permissions={REVIEWER} onToast={onToast} />)
-    await user.click(await screen.findByRole('button', { name: t.liveOrders.confirmPayment }))
+    await user.click(await screen.findByRole('button', { name: t.liveOrders.reviewPayment }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.confirmReceipt }))
     await waitFor(() => expect(spy).toHaveBeenCalledWith(ORDER_ID))
-    await waitFor(() => expect(screen.queryByRole('button', { name: t.liveOrders.confirmPayment })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: t.liveOrders.reviewPayment })).not.toBeInTheDocument())
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.paymentConfirmedToast)
   })
 
-  it('rejects a submitted proof with the reason the reviewer typed', async () => {
+  it('rejects a submitted proof inside the drawer with the reason the reviewer typed', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const spy = vi.spyOn(api, 'rejectPaymentProof')
     vi.stubGlobal('prompt', vi.fn(() => ' blurry '))
     const user = userEvent.setup()
     render(<OrdersPage t={t} lang="en" api={api} permissions={REVIEWER} onToast={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: t.liveOrders.rejectProof }))
+    await user.click(await screen.findByRole('button', { name: t.liveOrders.reviewPayment }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.rejectProof }))
     await waitFor(() => expect(spy).toHaveBeenCalledWith(ORDER_ID, 'blurry'))
   })
 
@@ -111,14 +116,15 @@ describe('board payment review', () => {
     vi.stubGlobal('prompt', vi.fn(() => null))
     const user = userEvent.setup()
     render(<OrdersPage t={t} lang="en" api={api} permissions={REVIEWER} onToast={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: t.liveOrders.rejectProof }))
+    await user.click(await screen.findByRole('button', { name: t.liveOrders.reviewPayment }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.rejectProof }))
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('hides the review buttons without the proof permissions', async () => {
+  it('hides the review button without the proof or accept permissions', async () => {
     render(<OrdersPage t={t} lang="en" api={createMockApi({ latencyMs: 0 })} permissions={[PERMISSIONS.ordersView]} onToast={vi.fn()} />)
     await screen.findByText(t.liveOrders.proofSubmitted)
-    expect(screen.queryByRole('button', { name: t.liveOrders.confirmPayment })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t.liveOrders.rejectProof })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.liveOrders.reviewPayment })).not.toBeInTheDocument()
   })
 })

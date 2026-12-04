@@ -9,12 +9,15 @@ import { PageHeading } from '../components/PageHeading'
 import { EditIcon, MapPinIcon, PhoneIcon, PlusIcon, SpinnerIcon, TruckIcon } from '../icons'
 import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { buildOpenBranchNowPatch, isBranchOpenNow } from '../notifications/branchHours'
 
 export type BranchesPageProps = {
   t: T
   lang: Lang
   api: Api
   permissions: readonly string[]
+  timeZoneId?: string | null
+  onChanged?: () => void
   onToast: (message: string) => void
 }
 
@@ -55,7 +58,7 @@ function draftOf(branch: BranchDetails | null): Draft {
   }
 }
 
-export default function BranchesPage({ t, lang, api, permissions, onToast }: BranchesPageProps) {
+export default function BranchesPage({ t, lang, api, permissions, timeZoneId = null, onChanged, onToast }: BranchesPageProps) {
   const c = manageCopy[lang]
   const b = c.branches
   const canManage = can(permissions, PERMISSIONS.branchesManage)
@@ -64,6 +67,7 @@ export default function BranchesPage({ t, lang, api, permissions, onToast }: Bra
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ branch: BranchDetails | null } | null>(null)
 
   useEffect(() => {
@@ -86,6 +90,29 @@ export default function BranchesPage({ t, lang, api, permissions, onToast }: Bra
   }, [api, canView, reloadKey])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
+  const toggleBranchNow = async (branch: BranchDetails) => {
+    setTogglingId(branch.id)
+    const currentlyOpen = isBranchOpenNow(branch, timeZoneId)
+    const patch = currentlyOpen
+      ? { status: 'TemporarilyClosed' as const }
+      : buildOpenBranchNowPatch(branch, timeZoneId)
+    try {
+      const updated = await api.updateBranch(branch.id, patch)
+      setBranches((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+      onChanged?.()
+      onToast(
+        currentlyOpen
+          ? t.actions.branchClosed
+          : patch.workingHours
+            ? t.actions.branchOpenedHours
+            : t.actions.branchOpened,
+      )
+    } catch {
+      onToast(t.actions.branchStatusError)
+    } finally {
+      setTogglingId(null)
+    }
+  }
   if (!canView) return <EmptyPanel text={c.noAccess} />
   const name = (branch: BranchDetails) => (lang === 'ar' ? branch.nameAr || branch.nameEn : branch.nameEn || branch.nameAr)
 
@@ -118,6 +145,9 @@ export default function BranchesPage({ t, lang, api, permissions, onToast }: Bra
                       {branch.isPrimary && <Pill tone="gold">{b.primary}</Pill>}
                       {!branch.isActive && <Pill tone="muted">{b.inactive}</Pill>}
                       <Pill tone={branch.status === 'Open' ? 'good' : 'bad'}>{b.statuses[branch.status]}</Pill>
+                      {branch.status === 'Open' && branch.isActive && !isBranchOpenNow(branch, timeZoneId) && (
+                        <Pill tone="muted">{b.closedOutsideHours}</Pill>
+                      )}
                     </div>
                   </div>
                   <p className="mt-2 flex items-start gap-2 text-xs text-stone-500"><MapPinIcon className="mt-0.5 h-4 w-4 shrink-0" />{branch.address}</p>
@@ -131,7 +161,22 @@ export default function BranchesPage({ t, lang, api, permissions, onToast }: Bra
                     ))}
                   </ul>
                   {canManage && (
-                    <div className="mt-3 flex justify-end">
+                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      {branch.isActive && (() => {
+                        const liveOpen = isBranchOpenNow(branch, timeZoneId)
+                        const isBusy = togglingId === branch.id
+                        return (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void toggleBranchNow(branch)}
+                            className={`${liveOpen ? BTN_GHOST : BTN_PRIMARY} min-h-10 px-3 text-xs`}
+                          >
+                            {isBusy && <SpinnerIcon className="h-4 w-4" />}
+                            {liveOpen ? b.closeBranchAction : b.openNowAction}
+                          </button>
+                        )
+                      })()}
                       <button type="button" onClick={() => setEditing({ branch })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
                         <EditIcon className="h-4 w-4" />
                         {c.edit}
@@ -157,6 +202,7 @@ export default function BranchesPage({ t, lang, api, permissions, onToast }: Bra
             setEditing(null)
             onToast(c.saved)
             reload()
+            onChanged?.()
           }}
         />
       )}

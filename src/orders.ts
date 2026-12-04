@@ -74,10 +74,15 @@ export function formatOrderTime(iso: string, lang: Lang): string {
   }).format(date)
 }
 
+function formatDisplayOrderId(orderNumber: string | null | undefined, orderId: string): string {
+  const raw = (orderNumber?.trim() || orderId.slice(0, 8)).replace(/^#+/, '')
+  return `#${raw}`
+}
+
 // The admin list endpoint does not return line items
 export function mapAdminOrder(item: AdminOrderListItem, lang: Lang): OrderRow {
   return {
-    id: item.orderNumber ? `#${item.orderNumber}` : `#${item.orderId.slice(0, 8)}`,
+    id: formatDisplayOrderId(item.orderNumber, item.orderId),
     customer: item.customerName?.trim() || (lang === 'ar' ? 'عميل' : 'Customer'),
     items: '—',
     total: formatOrderTotal(item.total, lang),
@@ -96,13 +101,14 @@ export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
   const created = Date.parse(item.createdAtUtc)
   const minutes = Number.isFinite(created) ? Math.max(0, Math.round((Date.now() - created) / 60_000)) : 0
   return {
-    id: item.orderNumber ? `#${item.orderNumber}` : `#${item.orderId.slice(0, 8)}`,
+    id: formatDisplayOrderId(item.orderNumber, item.orderId),
     orderId: item.orderId,
     statusCode: item.status,
     customer: item.customerName?.trim() || (lang === 'ar' ? 'عميل' : 'Customer'),
     itemCount: 0,
     fulfilment: item.fulfilmentType === 1 ? 'pickup' : 'delivery',
     minutes,
+    createdAtUtc: item.createdAtUtc,
     total: item.total,
     status: mapLiveOrderStatus(item.status) ?? 'delivered',
     payment: item.paymentMethod === 0 ? 'cash' : item.paymentMethod === 2 ? 'wallet' : 'instapay',

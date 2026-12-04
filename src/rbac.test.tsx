@@ -72,18 +72,41 @@ function renderOrdersPage(permissions: string[], api?: Api) {
 const ORDER_STAFF_PERMISSIONS = createMockSession('Staff').user.permissions
 
 describe('OrdersPage RBAC gating', () => {
-  it('shows accept, reject and advance actions for order staff', async () => {
+  it('shows review, reject and advance actions for order staff', async () => {
     renderOrdersPage(ORDER_STAFF_PERMISSIONS)
     await waitFor(() => expect(screen.getByText('#ORD-2841')).toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Accept order' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review payment' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reject order' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Preparing' }).length).toBeGreaterThan(0)
   })
 
-  it('hides accept and reject without the matching permissions', async () => {
+  it('shows Accept order for cash orders when orders.accept is granted', async () => {
+    const order: AdminOrderListItem = {
+      orderId: '00000000-0000-4000-8000-000000000202',
+      orderNumber: 'ORD-2901',
+      status: 0,
+      fulfilmentType: 0,
+      branchId: '00000000-0000-4000-8000-0000000000bb',
+      customerName: 'Cash Customer',
+      total: 90,
+      vatAmount: 12.6,
+      createdAtUtc: '2026-11-25T09:00:00Z',
+      paymentMethod: 0,
+      paymentStatus: 0,
+    }
+    const base = createMockApi({ latencyMs: 0 })
+    base.listOrders = (): Promise<PagedResult<AdminOrderListItem>> =>
+      Promise.resolve({ items: [order], totalCount: 1, page: 1, pageSize: 100, totalPages: 1, hasPreviousPage: false, hasNextPage: false })
+    renderOrdersPage(ORDER_STAFF_PERMISSIONS, base)
+    await waitFor(() => expect(screen.getByText('#ORD-2901')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Accept order' })).toBeInTheDocument()
+  })
+
+  it('hides accept, review and reject without the matching permissions', async () => {
     renderOrdersPage([PERMISSIONS.ordersView, PERMISSIONS.ordersStatusUpdate])
     await waitFor(() => expect(screen.getByText('#ORD-2841')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Accept order' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review payment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reject order' })).not.toBeInTheDocument()
   })
 

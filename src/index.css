@@ -272,6 +272,23 @@ textarea,
   }
 }
 
+@keyframes drawer-end-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes drawer-end-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -301,6 +318,12 @@ textarea,
 [dir='rtl'] .animate-drawer-in {
   animation-name: drawer-in-rtl;
 }
+.animate-drawer-end-in {
+  animation: drawer-end-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+[dir='rtl'] .animate-drawer-end-in {
+  animation-name: drawer-end-in-rtl;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -310,6 +333,7 @@ textarea,
   .animate-modal-in,
   .animate-sheet-in,
   .animate-drawer-in,
+  .animate-drawer-end-in,
   .animate-toast-in {
     animation: none !important;
   }

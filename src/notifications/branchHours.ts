@@ -1,4 +1,5 @@
-import type { BranchDetails, BranchWorkingHour, DayOfWeekName } from '../api/branches'
+import type { BranchDetails, BranchWorkingHour, DayOfWeekName, UpdateBranchInput } from '../api/branches'
+import type { RestaurantWorkingHours } from '../api/types'
 import { DAYS_OF_WEEK } from '../api/branches'
 
 // Open / closed from the branch schedule the API already returns
@@ -91,4 +92,173 @@ export function branchPresence(branch: BranchDetails | null, now: Date, timeZone
   if (!clock) return { kind: 'unknown' }
   if (branch.status === 'Open' && isWithinHours(branch, clock)) return { kind: 'open' }
   return { kind: 'closed', reopens: branch.status === 'Open' ? nextOpening(branch, clock) : null }
+}
+
+export function resolveBranchTimeZone(timeZoneId: string | null): string {
+  if (timeZoneId) return timeZoneId
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'
+  } catch {
+    return 'Africa/Cairo'
+  }
+}
+
+function formatClockHHmm(minutes: number): string {
+  const clamped = ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY
+  const h = String(Math.floor(clamped / 60)).padStart(2, '0')
+  const m = String(clamped % 60).padStart(2, '0')
+  return `${h}:${m}`
+}
+
+function normalizeHour(hour: BranchWorkingHour): BranchWorkingHour {
+  return hour.isClosed
+    ? { dayOfWeek: hour.dayOfWeek, isClosed: true, openTime: null, closeTime: null, closesNextDay: false }
+    : {
+        dayOfWeek: hour.dayOfWeek,
+        isClosed: false,
+        openTime: hour.openTime ? hour.openTime.slice(0, 5) : null,
+        closeTime: hour.closeTime ? hour.closeTime.slice(0, 5) : null,
+        closesNextDay: hour.closesNextDay,
+      }
+}
+
+/** Whether a branch is actively accepting orders right now based on both status and workingHours. */
+export function isBranchOpenNow(
+  branch: BranchDetails | null,
+  timeZoneId: string | null,
+  now = new Date(),
+): boolean {
+  if (!branch || !branch.isActive || branch.status !== 'Open') return false
+  if (!hasSchedule(branch)) return true
+  const clock = localClock(now, resolveBranchTimeZone(timeZoneId))
+  if (!clock) return true
+  return isWithinHours(branch, clock)
+}
+
+/**
+ * Builds the minimal PATCH payload needed to open a branch right now, including
+ * adjusting today's working hours if the current local time falls outside them.
+ */
+export function buildOpenBranchNowPatch(
+  branch: BranchDetails,
+  timeZoneId: string | null,
+  now = new Date(),
+): UpdateBranchInput {
+  const tz = resolveBranchTimeZone(timeZoneId)
+  const clock = localClock(now, tz)
+  if (!clock || !hasSchedule(branch) || isWithinHours(branch, clock)) {
+    return { status: 'Open' }
+  }
+
+  const todayName = DAYS_OF_WEEK[clock.dayIndex]
+  const nowTime = formatClockHHmm(clock.minutes)
+  const lateNight = clock.minutes >= 23 * 60 + 55
+  const fullWeek = DAYS_OF_WEEK.map((day) => {
+    const found = branch.workingHours.find((entry) => entry.dayOfWeek === day)
+    return found
+      ? normalizeHour(found)
+      : { dayOfWeek: day, isClosed: true, openTime: null, closeTime: null, closesNextDay: false }
+  })
+
+  const updatedWeek = fullWeek.map((entry) => {
+    if (entry.dayOfWeek !== todayName) return entry
+    const openMin = toMinutes(entry.openTime)
+    const closeMin = toMinutes(entry.closeTime)
+    if (entry.isClosed || openMin === null || closeMin === null) {
+      return lateNight
+        ? { dayOfWeek: todayName, isClosed: false, openTime: nowTime, closeTime: '02:00', closesNextDay: true }
+        : { dayOfWeek: todayName, isClosed: false, openTime: nowTime, closeTime: '23:59', closesNextDay: false }
+    }
+    if (clock.minutes < openMin) {
+      return {
+        dayOfWeek: todayName,
+        isClosed: false,
+        openTime: nowTime,
+        closeTime: entry.closeTime,
+        closesNextDay: entry.closesNextDay,
+      }
+    }
+    return lateNight
+      ? { dayOfWeek: todayName, isClosed: false, openTime: entry.openTime, closeTime: '02:00', closesNextDay: true }
+      : { dayOfWeek: todayName, isClosed: false, openTime: entry.openTime, closeTime: '23:59', closesNextDay: false }
+  })
+
+  return { status: 'Open', workingHours: updatedWeek }
+}
+
+const WEEKDAY_NAMES: readonly DayOfWeekName[] = [
+  'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+]
+
+/** Normalizes localized AM/PM strings ("01:00 م") or "HH:mm:ss" into "HH:mm" for <input type="time">. */
+export function normalizeTimeInput(raw: string | null | undefined, fallback = '09:00'): string {
+  const value = (raw ?? '').trim()
+  if (!value) return fallback
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm|ص|م))?$/i.exec(value)
+  if (!match) return fallback
+  let hour = Number(match[1])
+  const minute = Number(match[2])
+  const meridiem = match[3]?.toLowerCase()
+  if (minute < 0 || minute > 59) return fallback
+  if (meridiem === 'am' || meridiem === 'ص') {
+    if (hour < 1 || hour > 12) return fallback
+    if (hour === 12) hour = 0
+  } else if (meridiem === 'pm' || meridiem === 'م') {
+    if (hour < 1 || hour > 12) return fallback
+    if (hour !== 12) hour += 12
+  } else if (hour < 0 || hour > 23) {
+    return fallback
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+export function extractSettingsHoursFromBranch(
+  branch: BranchDetails,
+  fallback: RestaurantWorkingHours,
+): Pick<RestaurantWorkingHours, 'weekdaysFrom' | 'weekdaysTo' | 'fridayFrom' | 'fridayTo'> {
+  const weekday = branch.workingHours.find(
+    (h) => WEEKDAY_NAMES.includes(h.dayOfWeek) && !h.isClosed && h.openTime && h.closeTime,
+  )
+  const friday = branch.workingHours.find(
+    (h) => h.dayOfWeek === 'Friday' && !h.isClosed && h.openTime && h.closeTime,
+  )
+  return {
+    weekdaysFrom: normalizeTimeInput(weekday?.openTime, normalizeTimeInput(fallback.weekdaysFrom, '11:00')),
+    weekdaysTo: normalizeTimeInput(weekday?.closeTime, normalizeTimeInput(fallback.weekdaysTo, '03:00')),
+    fridayFrom: normalizeTimeInput(friday?.openTime, normalizeTimeInput(fallback.fridayFrom, '13:00')),
+    fridayTo: normalizeTimeInput(friday?.closeTime, normalizeTimeInput(fallback.fridayTo, '04:00')),
+  }
+}
+
+export function buildBranchHoursFromSettings(
+  hours: Pick<RestaurantWorkingHours, 'weekdaysFrom' | 'weekdaysTo' | 'fridayFrom' | 'fridayTo'>,
+): BranchWorkingHour[] {
+  const wFrom = normalizeTimeInput(hours.weekdaysFrom, '11:00')
+  const wTo = normalizeTimeInput(hours.weekdaysTo, '03:00')
+  const fFrom = normalizeTimeInput(hours.fridayFrom, '13:00')
+  const fTo = normalizeTimeInput(hours.fridayTo, '04:00')
+
+  const wFromMin = toMinutes(wFrom) ?? 660
+  const wToMin = toMinutes(wTo) ?? 180
+  const fFromMin = toMinutes(fFrom) ?? 780
+  const fToMin = toMinutes(fTo) ?? 240
+
+  return DAYS_OF_WEEK.map((dayOfWeek) => {
+    const isFri = dayOfWeek === 'Friday'
+    const openTime = isFri ? fFrom : wFrom
+    const closeTime = isFri ? fTo : wTo
+    const closesNextDay = isFri ? fToMin <= fFromMin : wToMin <= wFromMin
+    return {
+      dayOfWeek,
+      isClosed: false,
+      openTime,
+      closeTime,
+      closesNextDay,
+    }
+  })
 }

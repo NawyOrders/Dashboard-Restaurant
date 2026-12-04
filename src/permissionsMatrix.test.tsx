@@ -1,11 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS, canAny } from './authz'
 import { MenuSectionTabs, MENU_SECTION_PATHS } from './components/MenuSectionTabs'
-import { SettingsAdminLinks, SETTINGS_ADMIN_PATHS } from './components/SettingsAdminLinks'
+import { Sidebar } from './components/Sidebar'
+import { translations } from './i18n'
 import { canOpenModule, MANAGE_MODULES } from './manage/modules'
-import ManagePage from './pages/ManagePage'
 
 afterEach(cleanup)
 
@@ -24,22 +23,30 @@ function moduleFor(path: string) {
   return found
 }
 
-describe('permission matrix: a link is visible exactly when the user holds one of its permissions', () => {
-  const groups = SETTINGS_ADMIN_PATHS.flatMap((p) => moduleFor(p).permissions)
-  const combos = subsets([...new Set(groups)] as string[])
+function renderSidebarModules(permissions: string[], roles: string[] = [], lang: 'ar' | 'en' = 'en') {
+  const quickLinks = MANAGE_MODULES.flatMap((m) =>
+    canOpenModule(m, permissions, roles) ? [{ path: m.path, label: m.title(lang) }] : [],
+  )
+  return render(
+    <Sidebar
+      t={translations[lang]}
+      active="home"
+      isOpen
+      brandName="Test"
+      brandSub="Sub"
+      orderBadge={0}
+      unreadCount={0}
+      onToggleOpen={vi.fn()}
+      onNavigate={vi.fn()}
+      quickLinks={quickLinks}
+      quickLinksLabel="Manage"
+      currentPath="/"
+      onNavigatePath={vi.fn()}
+    />,
+  )
+}
 
-  it.each(combos.map((c) => [c.join(',') || '(none)', c] as const))('settings links for [%s]', (_label, permissions) => {
-    const { container } = render(<SettingsAdminLinks lang="en" dir="ltr" permissions={permissions} onNavigate={vi.fn()} />)
-    const expected = SETTINGS_ADMIN_PATHS.filter((p) => canAny(permissions, ...moduleFor(p).permissions))
-    expect(container.querySelectorAll('li')).toHaveLength(expected.length)
-    for (const path of SETTINGS_ADMIN_PATHS) {
-      const title = moduleFor(path).title('en')
-      const shown = screen.queryByRole('button', { name: new RegExp(title) }) !== null
-      expect(shown).toBe(expected.includes(path))
-    }
-    cleanup()
-  })
-
+describe('permission matrix: a sidebar management link is visible exactly when the user holds one of its permissions', () => {
   const menuPerms = [...new Set(MENU_SECTION_PATHS.flatMap((p) => moduleFor(p).permissions))] as string[]
   it.each(subsets(menuPerms).map((c) => [c.join(',') || '(none)', c] as const))('menu tabs for [%s]', (_label, permissions) => {
     const { container } = render(<MenuSectionTabs lang="en" permissions={permissions} currentPath="/manage/categories" onNavigate={vi.fn()} label="Menu" />)
@@ -50,17 +57,21 @@ describe('permission matrix: a link is visible exactly when the user holds one o
     cleanup()
   })
 
-  it('management hub shows one card per module the user holds, for every single permission', () => {
+  it('sidebar management links show one item per module the user holds, for every single permission', () => {
     for (const permission of RELEVANT) {
       const expected = MANAGE_MODULES.filter((m) => canAny([permission], ...m.permissions)).length
-      const { unmount } = render(
-        <MemoryRouter>
-          <ManagePage lang="en" dir="ltr" permissions={[permission]} />
-        </MemoryRouter>,
-      )
-      expect(screen.queryAllByRole('button')).toHaveLength(expected)
+      const { unmount } = renderSidebarModules([permission])
+      const nav = screen.queryByRole('navigation', { name: 'Manage' })
+      expect(nav ? nav.querySelectorAll('button') : []).toHaveLength(expected)
       unmount()
     }
+  })
+
+  it('owner sees all management links in priority order starting with menu items', () => {
+    renderSidebarModules(ALL, ['Owner'], 'en')
+    const nav = screen.getByRole('navigation', { name: 'Manage' })
+    const labels = [...nav.querySelectorAll('button')].map((b) => b.textContent?.trim())
+    expect(labels).toEqual(MANAGE_MODULES.map((m) => m.title('en')))
   })
 })
 
@@ -73,46 +84,38 @@ describe('permission input edge cases', () => {
 
   it('ignores unknown, empty and differently-cased permission strings', () => {
     const odd = ['', ' ', 'branches.view', PERMISSIONS.branchesView.toUpperCase(), 'Branches.View ', '*', 'admin']
-    const { container } = render(<SettingsAdminLinks lang="en" dir="ltr" permissions={odd} onNavigate={vi.fn()} />)
+    const { unmount } = renderSidebarModules(odd)
     const exact = odd.includes(PERMISSIONS.branchesView)
-    expect(container.querySelectorAll('li')).toHaveLength(exact ? 1 : 0)
+    const nav = screen.queryByRole('navigation', { name: 'Manage' })
+    expect(nav ? nav.querySelectorAll('button') : []).toHaveLength(exact ? 1 : 0)
+    unmount()
   })
 
   it('does not change the permission list it is given', () => {
     const permissions = Object.freeze([...ALL]) as readonly string[]
-    expect(() => render(<SettingsAdminLinks lang="en" dir="ltr" permissions={permissions} onNavigate={vi.fn()} />)).not.toThrow()
+    expect(() => renderSidebarModules([...permissions])).not.toThrow()
     expect(permissions).toEqual(ALL)
   })
 
-  it('handles duplicated permissions without duplicating links', () => {
-    const doubled = [...ALL, ...ALL]
-    const { container } = render(<SettingsAdminLinks lang="en" dir="ltr" permissions={doubled} onNavigate={vi.fn()} />)
-    expect(container.querySelectorAll('li')).toHaveLength(SETTINGS_ADMIN_PATHS.length)
-  })
-
-  it('renders both languages and directions for every permitted link with non-empty text', () => {
-    for (const [lang, dir] of [['en', 'ltr'], ['ar', 'rtl']] as const) {
-      const { container, unmount } = render(<SettingsAdminLinks lang={lang} dir={dir} permissions={ALL} onNavigate={vi.fn()} />)
-      for (const button of container.querySelectorAll('button')) {
+  it('renders both languages for every permitted management module with non-empty text', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      const { unmount } = renderSidebarModules(ALL, ['Owner'], lang)
+      const nav = screen.getByRole('navigation', { name: 'Manage' })
+      for (const button of nav.querySelectorAll('button')) {
         expect((button.textContent ?? '').trim().length).toBeGreaterThan(0)
       }
       unmount()
     }
   })
 
-  it('module list has unique paths and every module requires at least one permission', () => {
+  it('module list has unique paths and every non-owner module requires at least one permission', () => {
     const paths = MANAGE_MODULES.map((m) => m.path)
     expect(new Set(paths).size).toBe(paths.length)
     for (const m of MANAGE_MODULES) if (!m.ownerOnly) expect(m.permissions.length).toBeGreaterThan(0)
   })
 
-  it('every settings and menu path is a real management module', () => {
-    for (const path of [...SETTINGS_ADMIN_PATHS, ...MENU_SECTION_PATHS]) expect(MANAGE_MODULES.some((m) => m.path === path)).toBe(true)
-  })
-
-  it('settings links and menu tabs do not overlap', () => {
-    const overlap = SETTINGS_ADMIN_PATHS.filter((p) => (MENU_SECTION_PATHS as readonly string[]).includes(p))
-    expect(overlap).toEqual([])
+  it('every menu tab path is a real management module', () => {
+    for (const path of MENU_SECTION_PATHS) expect(MANAGE_MODULES.some((m) => m.path === path)).toBe(true)
   })
 })
 

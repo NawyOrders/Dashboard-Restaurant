@@ -14,7 +14,12 @@ const REFRESH_MS = 10 * 60_000
 type BranchSource = Pick<Api, 'listBranches'>
 
 // The branch list the dot is computed from; refreshed so schedule edits show up
-export function useStatusBranch(api: BranchSource | null, enabled: boolean): BranchDetails | null {
+export function useStatusBranch(
+  api: BranchSource | null,
+  enabled: boolean,
+  selectedBranchId: string | null = null,
+  refreshKey = 0,
+): BranchDetails | null {
   const [branch, setBranch] = useState<BranchDetails | null>(null)
   useEffect(() => {
     if (!api || !enabled) {
@@ -26,7 +31,11 @@ export function useStatusBranch(api: BranchSource | null, enabled: boolean): Bra
       api
         .listBranches({ pageSize: 100 })
         .then((result) => {
-          if (!cancelled) setBranch(pickStatusBranch(result.items))
+          if (cancelled) return
+          const picked =
+            (selectedBranchId ? result.items.find((item) => item.id === selectedBranchId) : null) ??
+            pickStatusBranch(result.items)
+          setBranch(picked)
         })
         .catch(() => {
           // No schedule: the dot falls back to the live connection state.
@@ -38,7 +47,7 @@ export function useStatusBranch(api: BranchSource | null, enabled: boolean): Bra
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [api, enabled])
+  }, [api, enabled, selectedBranchId, refreshKey])
   return branch
 }
 

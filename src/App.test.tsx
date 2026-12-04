@@ -472,11 +472,13 @@ describe('sidebar management shortcuts', () => {
     await screen.findByText(ar.auth.liveTitle)
   }
 
-  it('shows permitted management links directly in the sidebar', async () => {
+  it('shows all permitted management links directly in the sidebar by priority', async () => {
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.offersView, PERMISSIONS.staffView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    expect(nav.querySelectorAll('button')).toHaveLength(3)
+    expect(nav.querySelectorAll('button')).toHaveLength(5)
+    expect(nav.textContent).toContain(manageCopy.ar.categories.title)
+    expect(nav.textContent).toContain(manageCopy.ar.addons.title)
   })
 
   it('hides shortcuts the role has no permission for', async () => {
@@ -486,11 +488,11 @@ describe('sidebar management shortcuts', () => {
     expect(nav.querySelectorAll('button')).toHaveLength(1)
   })
 
-  it('shows Coupons directly in the sidebar only with the offers manage permission', async () => {
+  it('shows Coupons and Daily Offers directly in the sidebar with offers manage permission', async () => {
     mount()
     await signInWith([PERMISSIONS.offersView, PERMISSIONS.offersManage])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    expect(nav.querySelectorAll('button')).toHaveLength(2)
+    expect(nav.querySelectorAll('button')).toHaveLength(3)
     expect(nav.textContent).toContain(manageCopy.ar.coupons.title)
   })
 
@@ -511,14 +513,24 @@ describe('sidebar management shortcuts', () => {
     window.history.pushState({}, '', '/')
   })
 
-  it('keeps Menu items highlighted on the Categories and Add-ons pages', async () => {
+  it('highlights the active category page directly in the sidebar', async () => {
     window.history.pushState({}, '', '/manage/categories')
     mount()
-    await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit])
+    await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.branchesView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
     const current = nav.querySelector('button[aria-current="page"]')
     expect(current).not.toBeNull()
-    expect(current?.textContent).toContain('أصناف القائمة')
+    expect(current?.textContent).toContain(manageCopy.ar.categories.title)
+    window.history.pushState({}, '', '/')
+  })
+
+  it('removes the management hub button and admin links card from Settings', async () => {
+    window.history.pushState({}, '', '/settings')
+    mount()
+    await signInWith([PERMISSIONS.menuView, PERMISSIONS.branchesView, PERMISSIONS.rolesView])
+    await screen.findByRole('heading', { name: ar.settingsPage.title })
+    expect(screen.queryByRole('button', { name: manageCopy.ar.hubTitle })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: new RegExp(manageCopy.ar.branches.subtitle) })).not.toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 })

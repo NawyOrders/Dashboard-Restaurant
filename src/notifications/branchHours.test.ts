@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { BranchDetails, BranchWorkingHour, DayOfWeekName } from '../api/branches'
+import { validateUpdateBranch, type BranchDetails, type BranchWorkingHour, type DayOfWeekName } from '../api/branches'
 import { DAYS_OF_WEEK } from '../api/branches'
 import { translations } from '../i18n'
-import { branchPresence, pickStatusBranch } from './branchHours'
+import { branchPresence, buildOpenBranchNowPatch, isBranchOpenNow, pickStatusBranch } from './branchHours'
 import { describePresence } from './usePresence'
 
 const TZ = 'Africa/Cairo'
@@ -94,5 +94,54 @@ describe('describePresence', () => {
   it('falls back to the connection state with no schedule', () => {
     expect(describePresence({ kind: 'unknown' }, 'live', t, 'ar').label).toBe(t.notifications.live)
     expect(describePresence({ kind: 'unknown' }, 'offline', t, 'ar').label).toBe(t.notifications.offline)
+  })
+})
+
+describe('isBranchOpenNow & buildOpenBranchNowPatch', () => {
+  const daily = branch({
+    workingHours: hours(Object.fromEntries(DAYS_OF_WEEK.map((d) => [d, ['10:00:00', '02:00:00', true]]))),
+  })
+
+  it('reflects both TemporarilyClosed status and out-of-hours schedule as closed', () => {
+    expect(isBranchOpenNow(daily, TZ, at('2026-11-28T13:00:00Z'))).toBe(true) // 15:00 Cairo
+    expect(isBranchOpenNow({ ...daily, status: 'TemporarilyClosed' }, TZ, at('2026-11-28T13:00:00Z'))).toBe(false)
+    expect(isBranchOpenNow(daily, TZ, at('2026-12-04T01:30:00Z'))).toBe(false) // 03:30 Cairo (closed at 02:00, opens at 10:00)
+    expect(isBranchOpenNow(null, TZ)).toBe(false)
+  })
+
+  it('returns status-only patch when current time is already inside working hours', () => {
+    const patch = buildOpenBranchNowPatch({ ...daily, status: 'TemporarilyClosed' }, TZ, at('2026-11-28T13:00:00Z'))
+    expect(patch).toEqual({ status: 'Open' })
+  })
+
+  it('extends today hours so opening at 03:30 AM makes the branch immediately open', () => {
+    const now = at('2026-12-04T01:30:00Z') // Friday 03:30 Cairo
+    const patch = buildOpenBranchNowPatch({ ...daily, status: 'TemporarilyClosed' }, TZ, now)
+    validateUpdateBranch(patch)
+    expect(patch.status).toBe('Open')
+    const updated: BranchDetails = { ...daily, status: 'Open', workingHours: patch.workingHours! }
+    expect(isBranchOpenNow(updated, TZ, now)).toBe(true)
+    expect(updated.workingHours.find((h) => h.dayOfWeek === 'Friday')).toMatchObject({
+      isClosed: false,
+      openTime: '03:30',
+      closeTime: '02:00',
+      closesNextDay: true,
+    })
+  })
+
+  it('opens a branch when today was marked closed all day and handles near-midnight', () => {
+    const fridayClosed = branch({
+      status: 'TemporarilyClosed',
+      workingHours: hours({ Saturday: ['10:00:00', '22:00:00'] }),
+    })
+    const friMorning = at('2026-12-04T01:30:00Z') // Friday 03:30 Cairo
+    const morningPatch = buildOpenBranchNowPatch(fridayClosed, TZ, friMorning)
+    validateUpdateBranch(morningPatch)
+    expect(isBranchOpenNow({ ...fridayClosed, status: 'Open', workingHours: morningPatch.workingHours! }, TZ, friMorning)).toBe(true)
+
+    const friMidnight = at('2026-12-04T21:57:00Z') // Friday 23:57 Cairo
+    const nightPatch = buildOpenBranchNowPatch(fridayClosed, TZ, friMidnight)
+    validateUpdateBranch(nightPatch)
+    expect(isBranchOpenNow({ ...fridayClosed, status: 'Open', workingHours: nightPatch.workingHours! }, TZ, friMidnight)).toBe(true)
   })
 })

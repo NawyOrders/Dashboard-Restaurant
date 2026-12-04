@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { AdminOrderDetails, Api } from '../api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, type AdminOrderDetails, type Api } from '../api'
 import { can, PERMISSIONS } from '../authz'
 import { BranchSelector } from '../branches/BranchSelector'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
+import { OrdersHistoryTable } from '../components/OrdersHistoryTable'
+import { PaymentReviewDrawer } from '../components/PaymentReviewDrawer'
 import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
@@ -36,7 +38,7 @@ export type OrdersPageProps = {
   refreshKey?: number
 }
 
-const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'delivered']
+const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready']
 
 const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
   new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
@@ -80,11 +82,17 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<'live' | 'history'>('live')
+  const [reviewOrderId, setReviewOrderId] = useState<string | null>(null)
+  const [loadingDrawerDetail, setLoadingDrawerDetail] = useState(false)
+  const [drawerError, setDrawerError] = useState<string | null>(null)
 
   // Rejected (2), cancelled (7) and closed (8) orders leave the board.
   const [details, setDetails] = useState<Record<string, AdminOrderDetails>>({})
+  const detailsRef = useRef(details)
+  detailsRef.current = details
 
-  // The list endpoint omits lines and phone; fetch details for the detailed //
+  // Fetch line items and phone details for incoming orders in the New column.
   useEffect(() => {
     const fresh = remoteOrders.filter((order) => order.statusCode === 0 && order.orderId)
     if (!fresh.length) return
@@ -103,6 +111,35 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     return () => controller.abort()
   }, [api, remoteOrders])
 
+  // Lazily enrich delivered orders with items and phone when viewing the History tab.
+  useEffect(() => {
+    if (tab !== 'history') return
+    const missing = remoteOrders
+      .filter((order) => {
+        const statusCode = overrides[order.id] ?? order.statusCode ?? 0
+        return (
+          mapLiveOrderStatus(statusCode) === 'delivered' &&
+          Boolean(order.orderId) &&
+          !detailsRef.current[order.id]
+        )
+      })
+      .slice(0, 40)
+    if (!missing.length) return
+    const controller = new AbortController()
+    for (const order of missing) {
+      api
+        .getOrderDetails(order.orderId ?? order.id, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return
+          setDetails((current) => ({ ...current, [order.id]: result }))
+        })
+        .catch(() => {
+          // Keep summary data when detail fetch fails.
+        })
+    }
+    return () => controller.abort()
+  }, [api, remoteOrders, overrides, tab])
+
   // Rejected (2), cancelled (7) and closed (8) orders leave the board.
   const orders = useMemo(
     () =>
@@ -110,9 +147,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         const statusCode = overrides[order.id] ?? order.statusCode ?? 0
         const status = mapLiveOrderStatus(statusCode)
         if (!status || rejected.includes(order.id)) return []
-        const paymentStatus = paymentOverrides[order.id] ?? order.paymentStatus
-        const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
         const detail = details[order.id]
+        const paymentStatus = paymentOverrides[order.id] ?? detail?.payment?.paymentStatus ?? order.paymentStatus
+        const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
         if (!detail) return [base]
         return [{
           ...base,
@@ -139,7 +176,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     return groups
   }, [orders])
 
-  const run = async (order: LiveOrder, action: () => Promise<void>, apply: () => void, toast: string) => {
+  const run = async (order: LiveOrder, action: () => Promise<void>, apply: () => void, toast: string): Promise<boolean> => {
     setError(null)
     setPending((current) => ({ ...current, [order.id]: true }))
     try {
@@ -147,8 +184,10 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       apply()
       onOrdersChanged?.()
       onToast(toast)
+      return true
     } catch {
       setError(t.liveOrders.transitionError)
+      return false
     } finally {
       setPending((current) => {
         const updated = { ...current }
@@ -173,29 +212,133 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     void run(
       order,
       () => api.rejectOrder(order.orderId ?? order.id, reason),
-      () => setRejected((current) => [...current, order.id]),
+      () => {
+        setRejected((current) => [...current, order.id])
+        setReviewOrderId((current) => (current === order.id ? null : current))
+      },
       t.liveOrders.rejected,
     )
   }
 
-  const confirmProof = (order: LiveOrder) =>
-    run(
-      order,
-      () => api.confirmPayment(order.orderId ?? order.id),
-      () => setPaymentOverrides((current) => ({ ...current, [order.id]: 3 })),
-      t.liveOrders.paymentConfirmedToast,
-    )
+  const reviewOrder = useMemo(
+    () => (reviewOrderId ? orders.find((order) => order.id === reviewOrderId) ?? null : null),
+    [orders, reviewOrderId],
+  )
+  const reviewOrderBackendId = reviewOrder?.orderId ?? reviewOrder?.id ?? null
 
-  const rejectProof = (order: LiveOrder) => {
+  // Re-fetch details when the drawer opens so short-lived presigned proof URLs are fresh.
+  useEffect(() => {
+    if (!reviewOrderId || !reviewOrderBackendId) {
+      setLoadingDrawerDetail(false)
+      return
+    }
+    const controller = new AbortController()
+    setLoadingDrawerDetail(true)
+    api
+      .getOrderDetails(reviewOrderBackendId, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setDetails((current) => ({ ...current, [reviewOrderId]: result }))
+      })
+      .catch(() => {
+        // Keep any previously loaded details when refresh fails.
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDrawerDetail(false)
+      })
+    return () => controller.abort()
+  }, [api, reviewOrderId, reviewOrderBackendId])
+
+  const refreshDrawerDetails = useCallback(() => {
+    if (!reviewOrderId || !reviewOrderBackendId) return
+    setDrawerError(null)
+    setLoadingDrawerDetail(true)
+    api
+      .getOrderDetails(reviewOrderBackendId)
+      .then((result) => {
+        setDetails((current) => ({ ...current, [reviewOrderId]: result }))
+      })
+      .catch(() => {
+        setDrawerError(t.liveOrders.loadError)
+      })
+      .finally(() => {
+        setLoadingDrawerDetail(false)
+      })
+  }, [api, reviewOrderBackendId, reviewOrderId, t.liveOrders.loadError])
+
+  const openReviewDrawer = (order: LiveOrder) => {
+    setDrawerError(null)
+    setReviewOrderId(order.id)
+  }
+
+  const confirmReceiptFromDrawer = async (order: LiveOrder) => {
+    const id = order.orderId ?? order.id
+    const needsConfirm = !order.paymentConfirmed && order.payment !== 'cash'
+    if (needsConfirm && !canConfirmProof && !canAccept) return
+
+    setDrawerError(null)
+    setPending((current) => ({ ...current, [order.id]: true }))
+    let confirmedNow = false
+    try {
+      if (needsConfirm && canConfirmProof) {
+        await api.confirmPayment(id)
+        setPaymentOverrides((current) => ({ ...current, [order.id]: 3 }))
+        confirmedNow = true
+      }
+      if (canAccept && (order.statusCode ?? 0) === 0) {
+        await api.acceptOrder(id)
+        setOverrides((current) => ({ ...current, [order.id]: 1 }))
+      }
+      onOrdersChanged?.()
+      onToast(canAccept ? t.liveOrders.moved : t.liveOrders.paymentConfirmedToast)
+      setReviewOrderId(null)
+    } catch (err) {
+      if (confirmedNow) onOrdersChanged?.()
+      if (
+        err instanceof ApiError &&
+        (Boolean(err.fieldErrors['Payment.NotInSubmittableState']) ||
+          (err.code === 'validation' && !confirmedNow && !order.paymentConfirmed && order.paymentStatus !== 2))
+      ) {
+        setDrawerError(t.liveOrders.proofNotReadyError)
+      } else if (
+        err instanceof ApiError &&
+        (Boolean(err.fieldErrors['Order.PaymentVerificationRequired']) ||
+          (err.code === 'conflict' && !confirmedNow && !order.paymentConfirmed))
+      ) {
+        setDrawerError(t.liveOrders.paymentRequiredError)
+      } else {
+        setDrawerError(t.liveOrders.transitionError)
+      }
+    } finally {
+      setPending((current) => {
+        const updated = { ...current }
+        delete updated[order.id]
+        return updated
+      })
+    }
+  }
+
+  const rejectProofFromDrawer = async (order: LiveOrder) => {
     // The API requires a non-empty reason (max 1000 characters).
     const reason = window.prompt(t.liveOrders.proofReasonPrompt)?.trim()
     if (!reason) return
-    void run(
-      order,
-      () => api.rejectPaymentProof(order.orderId ?? order.id, reason),
-      () => setPaymentOverrides((current) => ({ ...current, [order.id]: 4 })),
-      t.liveOrders.proofRejectedToast,
-    )
+    setDrawerError(null)
+    setPending((current) => ({ ...current, [order.id]: true }))
+    try {
+      await api.rejectPaymentProof(order.orderId ?? order.id, reason)
+      setPaymentOverrides((current) => ({ ...current, [order.id]: 4 }))
+      onOrdersChanged?.()
+      onToast(t.liveOrders.proofRejectedToast)
+      setReviewOrderId((current) => (current === order.id ? null : current))
+    } catch {
+      setDrawerError(t.liveOrders.transitionError)
+    } finally {
+      setPending((current) => {
+        const updated = { ...current }
+        delete updated[order.id]
+        return updated
+      })
+    }
   }
 
   const receipt = async (order: LiveOrder) => {
@@ -213,10 +356,10 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
   }
 
-  const advance = (order: LiveOrder) => {
+  const advance = (order: LiveOrder): Promise<boolean> => {
     const next = transitionCodeFor(overrides[order.id] ?? order.statusCode ?? 0, order.fulfilment)
-    if (next == null) return
-    void run(
+    if (next == null) return Promise.resolve(false)
+    return run(
       order,
       () => api.transitionOrderStatus(order.orderId ?? order.id, next),
       () => setOverrides((current) => ({ ...current, [order.id]: next })),
@@ -257,6 +400,53 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </span>
       </div>
 
+      <div
+        role="tablist"
+        aria-label={t.liveOrders.title}
+        className="mb-5 inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1 shadow-card"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'live'}
+          onClick={() => setTab('live')}
+          className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors ${
+            tab === 'live'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+          }`}
+        >
+          <span>{t.liveOrders.tabLive}</span>
+          <span
+            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${
+              tab === 'live' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
+            }`}
+          >
+            {activeCount}
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          onClick={() => setTab('history')}
+          className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-4 text-xs font-bold transition-colors ${
+            tab === 'history'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+          }`}
+        >
+          <span>{t.liveOrders.tabHistory}</span>
+          <span
+            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${
+              tab === 'history' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
+            }`}
+          >
+            {grouped.delivered.length}
+          </span>
+        </button>
+      </div>
+
       {state === 'error' && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
           <span>{t.liveOrders.loadError}</span>
@@ -275,74 +465,145 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       )}
 
-      <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
-        {COLUMNS.map((status) => {
-          const style = COLUMN_STYLE[status]
-          const items = grouped[status]
-          return (
-            <section
-              key={status}
-              aria-label={t.liveOrders.columns[status]}
-              className={`min-w-[280px] shrink-0 rounded-2xl border border-line p-3.5 shadow-card lg:min-w-0 ${style.surface}`}
-            >
-              <div className="mb-3 flex items-center justify-between gap-2 border-b border-line/70 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className={`h-2 w-2 rounded-full ${style.dot}`} aria-hidden="true" />
-                  <h2 className="text-[13.5px] font-bold text-ink-900">{t.liveOrders.columns[status]}</h2>
+      {tab === 'live' ? (
+        <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-3 lg:overflow-visible">
+          {COLUMNS.map((status) => {
+            const style = COLUMN_STYLE[status]
+            const items = grouped[status]
+            return (
+              <section
+                key={status}
+                aria-label={t.liveOrders.columns[status]}
+                className={`min-w-[280px] shrink-0 rounded-2xl border border-line p-3.5 shadow-card lg:min-w-0 ${style.surface}`}
+              >
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-line/70 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${style.dot}`} aria-hidden="true" />
+                    <h2 className="text-[13.5px] font-bold text-ink-900">{t.liveOrders.columns[status]}</h2>
+                  </div>
+                  <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${style.badge}`}>
+                    {items.length}
+                  </span>
                 </div>
-                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${style.badge}`}>
-                  {items.length}
-                </span>
-              </div>
 
-              <div className="flex flex-col gap-3">
-                {items.map((order) =>
-                  status === 'new' ? (
-                    <DetailedOrderCard
-                      key={order.id}
-                      order={order}
-                      t={t}
-                      lang={lang}
-                      isPending={Boolean(pending[order.id])}
-                      canAccept={canAccept}
-                      canReject={canReject}
-                      canViewReceipt={canViewReceipt}
-                      canConfirmProof={canConfirmProof}
-                      canRejectProof={canRejectProof}
-                      onConfirmProof={() => void confirmProof(order)}
-                      onRejectProof={() => rejectProof(order)}
-                      onAccept={() => void accept(order)}
-                      onReject={() => reject(order)}
-                      onReceipt={() => void receipt(order)}
-                    />
-                  ) : (
-                    <CompactOrderCard
-                      key={order.id}
-                      order={order}
-                      t={t}
-                      lang={lang}
-                      isPending={Boolean(pending[order.id])}
-                      canAdvance={canUpdateStatus}
-                      onAdvance={() => void advance(order)}
-                      onPreparing={() => onToast(t.liveOrders.preparing)}
-                    />
-                  ),
-                )}
-                {items.length === 0 && (
-                  <p className="rounded-xl border border-dashed border-line bg-white/60 p-4 text-center text-xs font-semibold text-stone-500">
-                    {t.liveOrders.empty}
-                  </p>
-                )}
-              </div>
-            </section>
-          )
-        })}
-      </div>
+                <div className="flex flex-col gap-3">
+                  {items.map((order) =>
+                    status === 'new' ? (
+                      <DetailedOrderCard
+                        key={order.id}
+                        order={order}
+                        t={t}
+                        lang={lang}
+                        isPending={Boolean(pending[order.id])}
+                        canAccept={canAccept}
+                        canReject={canReject}
+                        canViewReceipt={canViewReceipt}
+                        canReviewPayment={canAccept || canConfirmProof || canRejectProof}
+                        onOpenDetails={() => openReviewDrawer(order)}
+                        onReviewPayment={() => openReviewDrawer(order)}
+                        onAccept={() => void accept(order)}
+                        onReject={() => reject(order)}
+                        onReceipt={() => void receipt(order)}
+                      />
+                    ) : (
+                      <CompactOrderCard
+                        key={order.id}
+                        order={order}
+                        t={t}
+                        lang={lang}
+                        isPending={Boolean(pending[order.id])}
+                        canAdvance={canUpdateStatus}
+                        onOpenDetails={() => openReviewDrawer(order)}
+                        onAdvance={() => void advance(order)}
+                        onPreparing={() => onToast(t.liveOrders.preparing)}
+                      />
+                    ),
+                  )}
+                  {items.length === 0 && (
+                    <p className="rounded-xl border border-dashed border-line bg-white/60 p-4 text-center text-xs font-semibold text-stone-500">
+                      {t.liveOrders.empty}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      ) : (
+        <OrdersHistoryTable
+          orders={grouped.delivered}
+          t={t}
+          lang={lang}
+          onToast={onToast}
+          onSelectOrder={openReviewDrawer}
+        />
+      )}
+
+      <PaymentReviewDrawer
+        key={reviewOrder?.id ?? 'closed'}
+        open={Boolean(reviewOrder)}
+        order={reviewOrder}
+        detail={reviewOrder ? details[reviewOrder.id] ?? null : null}
+        loadingDetail={loadingDrawerDetail}
+        t={t}
+        lang={lang}
+        isPending={Boolean(reviewOrder && pending[reviewOrder.id])}
+        error={drawerError}
+        canConfirmReceipt={Boolean(
+          reviewOrder &&
+            (reviewOrder.paymentConfirmed
+              ? canAccept
+              : canConfirmProof || canAccept),
+        )}
+        canAcceptOrder={canAccept}
+        canAdvanceOrder={canUpdateStatus}
+        advanceLabel={
+          reviewOrder?.status === 'preparing'
+            ? reviewOrder.statusCode === 1
+              ? t.liveOrders.preparing
+              : t.liveOrders.markReady
+            : reviewOrder?.status === 'ready'
+              ? t.liveOrders.deliver
+              : null
+        }
+        canViewReceipt={canViewReceipt}
+        canRejectProof={canRejectProof}
+        canRejectOrder={canReject}
+        onClose={() => {
+          setDrawerError(null)
+          setReviewOrderId(null)
+        }}
+        onRefresh={refreshDrawerDetails}
+        onConfirmReceipt={() => {
+          if (reviewOrder) void confirmReceiptFromDrawer(reviewOrder)
+        }}
+        onAcceptOrder={() => {
+          if (!reviewOrder) return
+          void accept(reviewOrder).then((ok) => {
+            if (ok) setReviewOrderId(null)
+          })
+        }}
+        onAdvanceOrder={() => {
+          if (!reviewOrder) return
+          void advance(reviewOrder).then((ok) => {
+            if (ok) setReviewOrderId(null)
+          })
+        }}
+        onReceipt={() => {
+          if (reviewOrder) void receipt(reviewOrder)
+        }}
+        onRejectProof={() => {
+          if (reviewOrder) void rejectProofFromDrawer(reviewOrder)
+        }}
+        onRejectOrder={() => {
+          if (reviewOrder) reject(reviewOrder)
+        }}
+      />
     </div>
   )
 }
 
-function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, canViewReceipt, canConfirmProof, canRejectProof, onConfirmProof, onRejectProof, onAccept, onReject, onReceipt }: {
+function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, canViewReceipt, canReviewPayment, onOpenDetails, onReviewPayment, onAccept, onReject, onReceipt }: {
   order: LiveOrder
   t: T
   lang: Lang
@@ -350,18 +611,25 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
   canAccept: boolean
   canReject: boolean
   canViewReceipt: boolean
-  canConfirmProof: boolean
-  canRejectProof: boolean
-  onConfirmProof: () => void
-  onRejectProof: () => void
+  canReviewPayment: boolean
+  onOpenDetails: () => void
+  onReviewPayment: () => void
   onAccept: () => void
   onReject: () => void
   onReceipt: () => void
 }) {
+  const showReviewPayment = order.payment !== 'cash' && !order.paymentConfirmed
   return (
     <article className="rounded-2xl border border-brand-200 bg-white p-3.5 shadow-card">
       <div className="flex items-start justify-between gap-2">
-        <bdi className="text-[13px] font-bold tabular-nums text-ink-500">{order.id}</bdi>
+        <button
+          type="button"
+          onClick={onOpenDetails}
+          title={t.liveOrders.orderDetails}
+          className="inline-flex items-center rounded-md px-1 -mx-1 text-[13px] font-bold tabular-nums text-ink-500 underline decoration-line/80 underline-offset-4 transition-colors hover:text-brand-700 hover:decoration-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+        >
+          <bdi>{order.id}</bdi>
+        </button>
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600" aria-hidden="true">
           <BellIcon className="h-3.5 w-3.5" />
         </span>
@@ -420,30 +688,26 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
             </span>
           </div>
         )}
-        {order.paymentStatus === 2 && order.payment !== 'cash' && (
-          <div className="mt-2">
-            <p className="text-[11px] text-stone-600">{t.liveOrders.proofSubmitted}</p>
-            {(canConfirmProof || canRejectProof) && (
-              <div className="mt-2 flex flex-col gap-2">
-                {canConfirmProof && (
-                  <button type="button" onClick={onConfirmProof} disabled={isPending} className={MINT_BUTTON}>
-                    {t.liveOrders.confirmPayment}
-                  </button>
-                )}
-                {canRejectProof && (
-                  <button type="button" onClick={onRejectProof} disabled={isPending} className={OUTLINE_BUTTON}>
-                    {t.liveOrders.rejectProof}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+        {!order.paymentConfirmed && order.payment !== 'cash' && (
+          <p className="mt-2 text-[11px] font-medium text-stone-600">
+            {order.paymentStatus === 2
+              ? t.liveOrders.proofSubmitted
+              : order.paymentStatus === 4
+                ? t.liveOrders.paymentProofRejected
+                : t.liveOrders.paymentAwaitingProof}
+          </p>
         )}
       </div>
 
-      {(canAccept || canReject) && (
+      {((showReviewPayment && canReviewPayment) || (!showReviewPayment && canAccept) || canReject) && (
         <div className="mt-3 flex flex-col gap-2">
-          {canAccept && (
+          {showReviewPayment && canReviewPayment && (
+            <button type="button" onClick={onReviewPayment} disabled={isPending} className={PRIMARY_BUTTON}>
+              {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
+              {t.liveOrders.reviewPayment}
+            </button>
+          )}
+          {!showReviewPayment && canAccept && (
             <button type="button" onClick={onAccept} disabled={isPending} className={PRIMARY_BUTTON}>
               {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
               {t.liveOrders.accept}
@@ -460,18 +724,26 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
   )
 }
 
-function CompactOrderCard({ order, t, lang, isPending, canAdvance, onAdvance }: {
+function CompactOrderCard({ order, t, lang, isPending, canAdvance, onOpenDetails, onAdvance }: {
   order: LiveOrder
   t: T
   lang: Lang
   isPending: boolean
   canAdvance: boolean
+  onOpenDetails: () => void
   onAdvance: () => void
   onPreparing: () => void
 }) {
   return (
     <article className="rounded-2xl border border-line bg-white p-3.5 shadow-card">
-      <bdi className="text-[13px] font-bold tabular-nums text-ink-500">{order.id}</bdi>
+      <button
+        type="button"
+        onClick={onOpenDetails}
+        title={t.liveOrders.orderDetails}
+        className="inline-flex items-center rounded-md px-1 -mx-1 text-[13px] font-bold tabular-nums text-ink-500 underline decoration-line/80 underline-offset-4 transition-colors hover:text-brand-700 hover:decoration-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+      >
+        <bdi>{order.id}</bdi>
+      </button>
       <h3 className="mt-1.5 text-[15px] font-bold leading-snug text-ink-900">{order.customer}</h3>
       <p className="mt-0.5 text-xs text-stone-500">
         {order.itemCount} {t.liveOrders.items} · {t.liveOrders[order.fulfilment]}

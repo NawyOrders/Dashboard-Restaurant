@@ -20,6 +20,7 @@ export type LiveOrder = {
   itemCount: number
   fulfilment: 'delivery' | 'pickup'
   minutes: number
+  createdAtUtc?: string
   total: number
   status: LiveOrderStatus
   payment: LiveOrderPayment

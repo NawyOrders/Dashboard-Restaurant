@@ -24,6 +24,9 @@ export type ManageCopy = {
     edit: string
     empty: string
     statuses: { Open: string; TemporarilyClosed: string }
+    openNowAction: string
+    closeBranchAction: string
+    closedOutsideHours: string
     primary: string
     inactive: string
     nameAr: string
@@ -286,6 +289,9 @@ const ar: ManageCopy = {
     edit: 'تعديل الفرع',
     empty: 'لا توجد فروع بعد.',
     statuses: { Open: 'مفتوح', TemporarilyClosed: 'مغلق مؤقتاً' },
+    openNowAction: 'فتح الفرع الآن',
+    closeBranchAction: 'إغلاق الفرع',
+    closedOutsideHours: 'مغلق الآن (خارج أوقات العمل)',
     primary: 'الفرع الرئيسي',
     inactive: 'غير مفعل',
     nameAr: 'الاسم بالعربية',
@@ -548,6 +554,9 @@ const en: ManageCopy = {
     edit: 'Edit branch',
     empty: 'No branches yet.',
     statuses: { Open: 'Open', TemporarilyClosed: 'Temporarily closed' },
+    openNowAction: 'Open branch now',
+    closeBranchAction: 'Close branch',
+    closedOutsideHours: 'Closed now (outside hours)',
     primary: 'Primary branch',
     inactive: 'Inactive',
     nameAr: 'Name (Arabic)',

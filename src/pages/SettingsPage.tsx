@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Api } from '../api'
+import type { BranchDetails } from '../api/branches'
 import type {
   RestaurantNotificationSettings,
   RestaurantPaymentSettings,
@@ -7,7 +9,12 @@ import type {
 } from '../api/types'
 import type { T } from '../i18n'
 import { PageHeading } from '../components/PageHeading'
-import { manageCopy } from '../manage/text'
+import {
+  buildBranchHoursFromSettings,
+  extractSettingsHoursFromBranch,
+  isBranchOpenNow,
+  normalizeTimeInput,
+} from '../notifications/branchHours'
 import {
   BanknoteIcon,
   BellIcon,
@@ -27,10 +34,13 @@ export type SettingsPageProps = {
   lang: string
   storageKey: string
   onToast: (message: string) => void
-  // Opens the management hub (offers and the other admin modules).
-  onOpenManage?: () => void
-  // Set-up pages (branches, payments, roles) shown in the settings side rail
-  adminLinks?: ReactNode
+  // Optional live branch binding so working-hour changes update branch status in real time.
+  api?: Api | null
+  branch?: BranchDetails | null
+  isOpen?: boolean
+  timeZoneId?: string | null
+  canManageBranch?: boolean
+  onBranchSaved?: (branch: BranchDetails) => void
 }
 
 const INPUT =
@@ -43,9 +53,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readSettings(storageKey: string, fallback: RestaurantSettings): RestaurantSettings {
   try {
     const raw = window.localStorage.getItem(storageKey)
-    if (!raw) return fallback
+    const normalizeHours = (hours: RestaurantWorkingHours): RestaurantWorkingHours => ({
+      ...hours,
+      weekdaysFrom: normalizeTimeInput(hours.weekdaysFrom, '11:00'),
+      weekdaysTo: normalizeTimeInput(hours.weekdaysTo, '03:00'),
+      fridayFrom: normalizeTimeInput(hours.fridayFrom, '13:00'),
+      fridayTo: normalizeTimeInput(hours.fridayTo, '04:00'),
+    })
+    if (!raw) return { ...fallback, workingHours: normalizeHours(fallback.workingHours) }
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return fallback
+    if (!isRecord(parsed)) return { ...fallback, workingHours: normalizeHours(fallback.workingHours) }
+    const mergedHours = isRecord(parsed.workingHours)
+      ? { ...fallback.workingHours, ...parsed.workingHours }
+      : fallback.workingHours
     return {
       ...fallback,
       ...parsed,
@@ -55,20 +75,78 @@ function readSettings(storageKey: string, fallback: RestaurantSettings): Restaur
       payments: isRecord(parsed.payments)
         ? { ...fallback.payments, ...parsed.payments }
         : fallback.payments,
-      workingHours: isRecord(parsed.workingHours)
-        ? { ...fallback.workingHours, ...parsed.workingHours }
-        : fallback.workingHours,
+      workingHours: normalizeHours(mergedHours as RestaurantWorkingHours),
     } as RestaurantSettings
   } catch {
     return fallback
   }
 }
 
-export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManage, adminLinks }: SettingsPageProps) {
+export default function SettingsPage({
+  t,
+  storageKey,
+  onToast,
+  api = null,
+  branch = null,
+  isOpen,
+  timeZoneId = null,
+  canManageBranch = false,
+  onBranchSaved,
+}: SettingsPageProps) {
   const [settings, setSettings] = useState<RestaurantSettings>(() =>
     readSettings(storageKey, t.settingsPage.defaults),
   )
-  const [saving, setSaving] = useState(false)
+  const [savedSnapshot, setSavedSnapshot] = useState<RestaurantSettings>(settings)
+  const [savingCard, setSavingCard] = useState<'branch' | 'hours' | 'kitchen' | 'payments' | null>(null)
+  const [syncedBranchId, setSyncedBranchId] = useState<string | null>(null)
+
+  const branchDirty =
+    settings.restaurantName !== savedSnapshot.restaurantName ||
+    settings.branchPhone !== savedSnapshot.branchPhone ||
+    settings.address !== savedSnapshot.address ||
+    settings.deliveryFee !== savedSnapshot.deliveryFee ||
+    settings.minimumOrder !== savedSnapshot.minimumOrder ||
+    settings.prepTimeMinutes !== savedSnapshot.prepTimeMinutes
+
+  const hoursDirty =
+    settings.workingHours.autoClose !== savedSnapshot.workingHours.autoClose ||
+    settings.workingHours.weekdaysFrom !== savedSnapshot.workingHours.weekdaysFrom ||
+    settings.workingHours.weekdaysTo !== savedSnapshot.workingHours.weekdaysTo ||
+    settings.workingHours.fridayFrom !== savedSnapshot.workingHours.fridayFrom ||
+    settings.workingHours.fridayTo !== savedSnapshot.workingHours.fridayTo
+
+  const kitchenDirty =
+    settings.notifications.repeatSound !== savedSnapshot.notifications.repeatSound ||
+    settings.notifications.autoPrint !== savedSnapshot.notifications.autoPrint ||
+    settings.notifications.notifyOnDispatch !== savedSnapshot.notifications.notifyOnDispatch
+
+  const paymentsDirty =
+    settings.payments.cash !== savedSnapshot.payments.cash ||
+    settings.payments.instapay !== savedSnapshot.payments.instapay ||
+    settings.payments.instapayHandle !== savedSnapshot.payments.instapayHandle ||
+    settings.payments.wallets !== savedSnapshot.payments.wallets ||
+    settings.payments.walletProviders !== savedSnapshot.payments.walletProviders
+
+  useEffect(() => {
+    if (!branch) return
+    if (hoursDirty && syncedBranchId === branch.id) return
+    const nextHours = extractSettingsHoursFromBranch(branch, t.settingsPage.defaults.workingHours)
+    setSettings((current) => ({
+      ...current,
+      workingHours: {
+        ...current.workingHours,
+        ...nextHours,
+      },
+    }))
+    setSavedSnapshot((current) => ({
+      ...current,
+      workingHours: {
+        ...current.workingHours,
+        ...nextHours,
+      },
+    }))
+    setSyncedBranchId(branch.id)
+  }, [branch, hoursDirty, syncedBranchId, t.settingsPage.defaults.workingHours])
 
   const patch = (partial: Partial<RestaurantSettings>) => setSettings((current) => ({ ...current, ...partial }))
   const patchNotifications = (partial: Partial<RestaurantNotificationSettings>) =>
@@ -78,19 +156,50 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
   const patchHours = (partial: Partial<RestaurantWorkingHours>) =>
     setSettings((current) => ({ ...current, workingHours: { ...current.workingHours, ...partial } }))
 
-  const handleSave = () => {
-    setSaving(true)
+  const handleSaveCard = async (card: 'branch' | 'hours' | 'kitchen' | 'payments') => {
+    setSavingCard(card)
+    const nextSaved: RestaurantSettings =
+      card === 'branch'
+        ? {
+            ...savedSnapshot,
+            restaurantName: settings.restaurantName,
+            branchPhone: settings.branchPhone,
+            address: settings.address,
+            deliveryFee: settings.deliveryFee,
+            minimumOrder: settings.minimumOrder,
+            prepTimeMinutes: settings.prepTimeMinutes,
+          }
+        : card === 'hours'
+          ? { ...savedSnapshot, workingHours: { ...settings.workingHours } }
+          : card === 'kitchen'
+            ? { ...savedSnapshot, notifications: { ...settings.notifications } }
+            : { ...savedSnapshot, payments: { ...settings.payments } }
+
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(settings))
+      window.localStorage.setItem(storageKey, JSON.stringify(nextSaved))
+      if (card === 'hours' && api && branch && canManageBranch) {
+        const nextWorkingHours = buildBranchHoursFromSettings(settings.workingHours)
+        const nowOpenWithNewHours = isBranchOpenNow(
+          { ...branch, status: 'Open', workingHours: nextWorkingHours },
+          timeZoneId,
+        )
+        const updated = await api.updateBranch(branch.id, {
+          workingHours: nextWorkingHours,
+          ...(nowOpenWithNewHours && branch.status === 'TemporarilyClosed' ? { status: 'Open' } : {}),
+        })
+        onBranchSaved?.(updated)
+      }
+      setSavedSnapshot(nextSaved)
       onToast(t.settingsPage.saved)
     } catch {
       onToast(t.settingsPage.saveError)
     } finally {
-      setSaving(false)
+      setSavingCard(null)
     }
   }
 
   const s = t.settingsPage
+  const liveOpen = branch ? isBranchOpenNow(branch, timeZoneId) : (isOpen ?? true)
   const currency = t.reports.currency
   const activePaymentCount = [settings.payments.cash, settings.payments.instapay, settings.payments.wallets].filter(Boolean).length
 
@@ -103,32 +212,7 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeading
-        title={s.title}
-        subtitle={s.subtitle}
-        action={
-          <>
-            {onOpenManage && (
-              <button
-                type="button"
-                onClick={onOpenManage}
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[13px] font-bold text-ink-700 shadow-card transition-colors hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-              >
-                {manageCopy[lang === 'ar' ? 'ar' : 'en'].hubTitle}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-            >
-              {saving ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
-              {s.save}
-            </button>
-          </>
-        }
-      />
+      <PageHeading title={s.title} subtitle={s.subtitle} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[290px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
@@ -136,8 +220,8 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-white/75">{s.summary}</span>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
-                <span className="h-1.5 w-1.5 rounded-full bg-mint-600" aria-hidden="true" />
-                {s.openNow}
+                <span className={`h-1.5 w-1.5 rounded-full ${liveOpen ? 'bg-mint-600' : 'bg-white/45'}`} aria-hidden="true" />
+                {liveOpen ? s.openNow : t.nav.closed}
               </span>
             </div>
             <p className="mt-2 truncate text-base font-bold text-white">{settings.restaurantName || '—'}</p>
@@ -180,8 +264,6 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
               ))}
             </ul>
           </nav>
-
-          {adminLinks}
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -189,6 +271,10 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
             id="settings-sec-branch"
             title={s.branch}
             icon={<StoreIcon className="h-[18px] w-[18px]" />}
+            dirty={branchDirty}
+            saving={savingCard === 'branch'}
+            saveLabel={s.save}
+            onSave={() => void handleSaveCard('branch')}
             action={
               <span className="inline-flex items-center gap-1.5 rounded-md bg-mint-100 px-2.5 py-1 text-[11px] font-semibold text-[#176B4B]">
                 <span className="h-1.5 w-1.5 rounded-full bg-mint-600" aria-hidden="true" />
@@ -288,6 +374,10 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
             title={s.hours}
             subtitle={s.hoursSub}
             icon={<ClockIcon className="h-[18px] w-[18px]" />}
+            dirty={hoursDirty}
+            saving={savingCard === 'hours'}
+            saveLabel={s.save}
+            onSave={() => void handleSaveCard('hours')}
           >
             <div className="rounded-xl border border-line/70 bg-cream-50/60 px-4">
               <ToggleRow
@@ -304,19 +394,21 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
                   <Field id="settings-weekdays-from" label={s.from}>
                     <input
                       id="settings-weekdays-from"
-                      type="text"
+                      type="time"
+                      dir="ltr"
                       value={settings.workingHours.weekdaysFrom}
                       onChange={(event) => patchHours({ weekdaysFrom: event.target.value })}
-                      className={`${INPUT} bg-white`}
+                      className={`${INPUT} bg-white tabular-nums`}
                     />
                   </Field>
                   <Field id="settings-weekdays-to" label={s.to}>
                     <input
                       id="settings-weekdays-to"
-                      type="text"
+                      type="time"
+                      dir="ltr"
                       value={settings.workingHours.weekdaysTo}
                       onChange={(event) => patchHours({ weekdaysTo: event.target.value })}
-                      className={`${INPUT} bg-white`}
+                      className={`${INPUT} bg-white tabular-nums`}
                     />
                   </Field>
                 </div>
@@ -328,19 +420,21 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
                   <Field id="settings-friday-from" label={s.from}>
                     <input
                       id="settings-friday-from"
-                      type="text"
+                      type="time"
+                      dir="ltr"
                       value={settings.workingHours.fridayFrom}
                       onChange={(event) => patchHours({ fridayFrom: event.target.value })}
-                      className={`${INPUT} bg-white`}
+                      className={`${INPUT} bg-white tabular-nums`}
                     />
                   </Field>
                   <Field id="settings-friday-to" label={s.to}>
                     <input
                       id="settings-friday-to"
-                      type="text"
+                      type="time"
+                      dir="ltr"
                       value={settings.workingHours.fridayTo}
                       onChange={(event) => patchHours({ fridayTo: event.target.value })}
-                      className={`${INPUT} bg-white`}
+                      className={`${INPUT} bg-white tabular-nums`}
                     />
                   </Field>
                 </div>
@@ -353,6 +447,10 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
             title={s.kitchen}
             subtitle={s.kitchenSub}
             icon={<VolumeIcon className="h-[18px] w-[18px]" />}
+            dirty={kitchenDirty}
+            saving={savingCard === 'kitchen'}
+            saveLabel={s.save}
+            onSave={() => void handleSaveCard('kitchen')}
           >
             <div className="divide-y divide-line/70">
               <ToggleRow
@@ -387,6 +485,10 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
             title={s.payments}
             subtitle={s.paymentsSub}
             icon={<CreditCardIcon className="h-[18px] w-[18px]" />}
+            dirty={paymentsDirty}
+            saving={savingCard === 'payments'}
+            saveLabel={s.save}
+            onSave={() => void handleSaveCard('payments')}
             action={
               <span className="rounded-md bg-cream-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-ink-700">
                 {activePaymentCount} / 3 {s.enabled}
@@ -460,12 +562,16 @@ export default function SettingsPage({ t, lang, storageKey, onToast, onOpenManag
   )
 }
 
-function SettingsCard({ id, title, subtitle, icon, action, children }: {
+function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving = false, saveLabel, onSave, children }: {
   id?: string
   title: string
   subtitle?: string
   icon: ReactNode
   action?: ReactNode
+  dirty?: boolean
+  saving?: boolean
+  saveLabel?: string
+  onSave?: () => void
   children: ReactNode
 }) {
   return (
@@ -481,6 +587,19 @@ function SettingsCard({ id, title, subtitle, icon, action, children }: {
         {action}
       </div>
       {children}
+      {dirty && onSave && saveLabel && (
+        <div className="mt-5 flex justify-end border-t border-line/70 pt-4">
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={saving}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+          >
+            {saving ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
+            {saveLabel}
+          </button>
+        </div>
+      )}
     </section>
   )
 }
