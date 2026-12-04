@@ -67,6 +67,8 @@ export interface Api {
   rejectOrder(id: string, rejectionReason: string, signal?: AbortSignal): Promise<void>
   confirmPayment(id: string, signal?: AbortSignal): Promise<void>
   rejectPaymentProof(id: string, rejectionReason: string, signal?: AbortSignal): Promise<void>
+  // POST /api/v1/orders/{id}/mark-refunded (RefundRequired -> Refunded)
+  markPaymentRefunded(id: string, signal?: AbortSignal): Promise<void>
   listPaymentMethods(signal?: AbortSignal): Promise<RestaurantPaymentMethodConfig[]>
   updatePaymentMethod(
     method: PaymentMethodName,

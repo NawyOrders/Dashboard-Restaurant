@@ -25,7 +25,7 @@ export type LiveOrder = {
   status: LiveOrderStatus
   payment: LiveOrderPayment
   paymentConfirmed?: boolean
-  // PaymentStatus code: 0 CashDue, 1 AwaitingProof, 2 ProofSubmitted, 3 Confirmed
+  // PaymentStatus code: 0 CashDue, 1 AwaitingProof, 2 ProofSubmitted, 3 Confirmed, 4 ProofRejected, 5 RefundRequired, 6 Refunded, 7 Voided
   paymentStatus?: number
   lines: LiveOrderLine[]
 }
