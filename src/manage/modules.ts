@@ -79,7 +79,8 @@ export const MANAGE_MODULES: ManageModule[] = [
     path: '/manage/staff',
     title: (lang) => manageCopy[lang].staff.title,
     subtitle: (lang) => manageCopy[lang].staff.subtitle,
-    permissions: [PERMISSIONS.staffView, PERMISSIONS.staffManage],
+    permissions: [],
+    ownerOnly: true,
   },
   {
     path: '/manage/roles',

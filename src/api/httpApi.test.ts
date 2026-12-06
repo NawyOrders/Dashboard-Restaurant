@@ -163,6 +163,53 @@ describe('HTTP API adapter', () => {
     await expect(api().listOrders()).rejects.toMatchObject({ code: 'invalidResponse' })
   })
 
+  it('parses string enum values for status, fulfilmentType, paymentMethod, and paymentStatus', async () => {
+    respond(
+      paged([
+        {
+          orderId: '01a24c8c-004f-7732-86c9-19e3c77a1307',
+          orderNumber: '#ORD-20261206-0002',
+          status: 'New',
+          fulfilmentType: 'Pickup',
+          branchId: '3fdcbf1f-cfa3-f438-59a2-efee9be84b41',
+          customerName: 'omar salem',
+          total: 120.0,
+          vatAmount: null,
+          createdAtUtc: '2026-12-06T18:09:33.436326+00:00',
+          paymentMethod: 'Cash',
+          paymentStatus: 'CashDue',
+        },
+        {
+          orderId: '01a24859-f49d-7745-bdc4-166c661c4510',
+          orderNumber: '#ORD-20261206-0001',
+          status: 'Accepted',
+          fulfilmentType: 'Delivery',
+          branchId: '58dddd42-137f-b99b-5146-db2a090ac65d',
+          customerName: 'Seif ahmed',
+          total: 595.0,
+          vatAmount: null,
+          createdAtUtc: '2026-12-06T18:05:00+00:00',
+          paymentMethod: 'InstaPay',
+          paymentStatus: 'ProofSubmitted',
+        },
+      ]),
+    )
+    const result = await api().listOrders()
+    expect(result.items).toHaveLength(2)
+    expect(result.items[0]).toMatchObject({
+      status: 0,
+      fulfilmentType: 1,
+      paymentMethod: 0,
+      paymentStatus: 0,
+    })
+    expect(result.items[1]).toMatchObject({
+      status: 1,
+      fulfilmentType: 0,
+      paymentMethod: 1,
+      paymentStatus: 2,
+    })
+  })
+
   it('reports network failure as a safe network error', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
     await expect(api().listOrders()).rejects.toMatchObject({ code: 'network' })

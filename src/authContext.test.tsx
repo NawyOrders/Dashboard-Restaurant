@@ -55,6 +55,22 @@ describe('AuthProvider', () => {
     expect(screen.getByText('orders.view,menu.view|Owner|true|true|0|true')).toBeInTheDocument()
   })
 
+  it('exposes branchScope from the live session when present', () => {
+    const scoped: Session = {
+      ...session(),
+      branchScope: {
+        isTenantWide: false,
+        branches: [{ id: '0195-b1', name: 'Nasr City', isPrimary: true }],
+      },
+    }
+    render(
+      <AuthProvider session={scoped} mock={false}>
+        <Probe />
+      </AuthProvider>,
+    )
+    expect(screen.getByText('orders.view,menu.view|Owner|false|false|1|true')).toBeInTheDocument()
+  })
+
   it('rejects use outside the provider', () => {
     expect(() => render(<Probe />)).toThrow('useAuth must be used inside AuthProvider')
   })

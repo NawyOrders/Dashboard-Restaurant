@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Api } from '../api'
 import type { BranchDetails } from '../api/branches'
 import type {
@@ -7,8 +7,12 @@ import type {
   RestaurantSettings,
   RestaurantWorkingHours,
 } from '../api/types'
-import type { T } from '../i18n'
+import { ChangePasswordError, changePasswordTwoStep } from '../changePassword'
+import { getApiErrorMessage } from '../errorMessages'
+import type { Lang, T } from '../i18n'
+import { isStrongPassword } from '../setPassword'
 import { PageHeading } from '../components/PageHeading'
+import { PasswordInput } from '../components/PasswordInput'
 import {
   buildBranchHoursFromSettings,
   extractSettingsHoursFromBranch,
@@ -21,6 +25,7 @@ import {
   CheckIcon,
   ClockIcon,
   CreditCardIcon,
+  LockIcon,
   ReceiptIcon,
   SpinnerIcon,
   StoreIcon,
@@ -41,6 +46,11 @@ export type SettingsPageProps = {
   timeZoneId?: string | null
   canManageBranch?: boolean
   onBranchSaved?: (branch: BranchDetails) => void
+  authSession?: {
+    accessToken: string
+    refreshToken: string | null
+    isMock?: boolean
+  } | null
 }
 
 const INPUT =
@@ -84,6 +94,7 @@ function readSettings(storageKey: string, fallback: RestaurantSettings): Restaur
 
 export default function SettingsPage({
   t,
+  lang,
   storageKey,
   onToast,
   api = null,
@@ -92,6 +103,7 @@ export default function SettingsPage({
   timeZoneId = null,
   canManageBranch = false,
   onBranchSaved,
+  authSession = null,
 }: SettingsPageProps) {
   const [settings, setSettings] = useState<RestaurantSettings>(() =>
     readSettings(storageKey, t.settingsPage.defaults),
@@ -208,6 +220,7 @@ export default function SettingsPage({
     { id: 'settings-sec-hours', label: s.hours, icon: ClockIcon },
     { id: 'settings-sec-kitchen', label: s.kitchen, icon: VolumeIcon },
     { id: 'settings-sec-payments', label: s.payments, icon: CreditCardIcon },
+    { id: 'settings-sec-security', label: s.security, icon: LockIcon },
   ]
 
   return (
@@ -555,10 +568,179 @@ export default function SettingsPage({
             </div>
           </SettingsCard>
 
+          <PasswordSecurityCard
+            t={t}
+            s={s}
+            lang={lang === 'ar' ? 'ar' : 'en'}
+            authSession={authSession}
+            onToast={onToast}
+          />
+
           <p className="px-1 text-xs font-medium text-ink-500">{s.saveHint}</p>
         </div>
       </div>
     </div>
+  )
+}
+
+function PasswordSecurityCard({
+  t,
+  s,
+  lang,
+  authSession,
+  onToast,
+}: {
+  t: T
+  s: T['settingsPage']
+  lang: Lang
+  authSession: SettingsPageProps['authSession']
+  onToast: (message: string) => void
+}) {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const weak = newPassword.length > 0 && !isStrongPassword(newPassword)
+  const mismatch = confirmPassword.length > 0 && confirmPassword !== newPassword
+  const sameAsCurrent = newPassword.length > 0 && newPassword === currentPassword
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (submitting) return
+    setError(null)
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setError(s.passwordRequiredFields)
+      return
+    }
+    if (!isStrongPassword(newPassword)) {
+      setError(s.passwordRule)
+      return
+    }
+    if (newPassword === currentPassword) {
+      setError(s.passwordSameAsCurrent)
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError(s.passwordMismatch)
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      if (authSession?.isMock) {
+        setCurrentPassword('')
+        setNewPassword('')
+        setConfirmPassword('')
+        onToast(s.passwordUpdated)
+        return
+      }
+      await changePasswordTwoStep(authSession?.accessToken ?? '', {
+        currentPassword,
+        newPassword,
+        confirmPassword,
+        currentRefreshToken: authSession?.refreshToken ?? null,
+      })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      onToast(s.passwordUpdated)
+    } catch (cause) {
+      if (cause instanceof ChangePasswordError) {
+        const mapped = getApiErrorMessage(cause.serverCode, lang)
+        if (mapped) {
+          setError(mapped)
+        } else if (cause.code === 'differentFromCurrent') {
+          setError(s.passwordSameAsCurrent)
+        } else if (cause.code === 'mismatch') {
+          setError(s.passwordMismatch)
+        } else if (cause.code === 'rateLimited') {
+          setError(getApiErrorMessage('RateLimit.Exceeded', lang) ?? s.passwordUpdateError)
+        } else {
+          setError(s.passwordUpdateError)
+        }
+      } else {
+        setError(s.passwordUpdateError)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <SettingsCard
+      id="settings-sec-security"
+      title={s.security}
+      subtitle={s.securitySub}
+      icon={<LockIcon className="h-[18px] w-[18px]" />}
+    >
+      <form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        {error && (
+          <p role="alert" className="rounded-xl border border-brand-600/30 bg-brand-50 px-3.5 py-2.5 text-sm font-bold text-brand-700 md:col-span-2">
+            {error}
+          </p>
+        )}
+        <div className="md:col-span-2">
+          <Field id="settings-current-password" label={s.currentPassword}>
+            <PasswordInput
+              id="settings-current-password"
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              autoComplete="current-password"
+              disabled={submitting}
+              dir={t.dir}
+              showLabel={t.auth.show}
+              hideLabel={t.auth.hide}
+              className={`${INPUT} text-start`}
+            />
+          </Field>
+        </div>
+        <Field id="settings-new-password" label={s.newPassword}>
+          <PasswordInput
+            id="settings-new-password"
+            value={newPassword}
+            onChange={setNewPassword}
+            autoComplete="new-password"
+            disabled={submitting}
+            ariaInvalid={weak || sameAsCurrent}
+            dir={t.dir}
+            showLabel={t.auth.show}
+            hideLabel={t.auth.hide}
+            className={`${INPUT} text-start`}
+          />
+          <p className={`mt-1 text-[11px] font-medium ${weak ? 'text-brand-700' : 'text-ink-500'}`}>
+            {sameAsCurrent ? s.passwordSameAsCurrent : s.passwordRule}
+          </p>
+        </Field>
+        <Field id="settings-confirm-password" label={s.confirmPassword}>
+          <PasswordInput
+            id="settings-confirm-password"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            autoComplete="new-password"
+            disabled={submitting}
+            ariaInvalid={mismatch}
+            dir={t.dir}
+            showLabel={t.auth.show}
+            hideLabel={t.auth.hide}
+            className={`${INPUT} text-start`}
+          />
+          {mismatch && <p className="mt-1 text-[11px] font-bold text-brand-700">{s.passwordMismatch}</p>}
+        </Field>
+        <div className="flex justify-end border-t border-line/70 pt-4 md:col-span-2">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+          >
+            {submitting ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <LockIcon className="h-4 w-4" />}
+            {submitting ? s.updatingPassword : s.updatePassword}
+          </button>
+        </div>
+      </form>
+    </SettingsCard>
   )
 }
 

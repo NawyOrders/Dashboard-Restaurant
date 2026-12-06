@@ -472,13 +472,14 @@ describe('sidebar management shortcuts', () => {
     await screen.findByText(ar.auth.liveTitle)
   }
 
-  it('shows all permitted management links directly in the sidebar by priority', async () => {
+  it('shows all permitted management links directly in the sidebar by priority and hides owner-only staff for managers', async () => {
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.offersView, PERMISSIONS.staffView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    expect(nav.querySelectorAll('button')).toHaveLength(5)
+    expect(nav.querySelectorAll('button')).toHaveLength(4)
     expect(nav.textContent).toContain(manageCopy.ar.categories.title)
     expect(nav.textContent).toContain(manageCopy.ar.addons.title)
+    expect(nav.textContent).not.toContain(manageCopy.ar.staff.title)
   })
 
   it('hides shortcuts the role has no permission for', async () => {
@@ -533,4 +534,41 @@ describe('sidebar management shortcuts', () => {
     expect(screen.queryByRole('button', { name: new RegExp(manageCopy.ar.branches.subtitle) })).not.toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
+
+  it.each(['/invitation', '/accept-invitation'])(
+    'opens the invitation onboarding screen on %s?token=... even when a session is stored',
+    async (routePath) => {
+      localStorage.setItem(
+        'nawy_dashboard_session',
+        JSON.stringify({
+          apiOrigin: 'https://tenant.test',
+          user: { id: '1', name: 'Owner', email: 'owner@test.com', roles: ['Owner'], permissions: [] },
+          accessToken: 'tok',
+          refreshToken: null,
+          expiresAt: Date.now() + 60_000,
+        }),
+      )
+      fetchMock.mockImplementation(async (input) => {
+        if (String(input).includes('/api/v1/auth/invitations/verify')) {
+          return new Response(
+            JSON.stringify({
+              isSuccess: true,
+              statusCode: 200,
+              data: {
+                fullName: 'Karim Mostafa',
+                email: 'karim@burgerhouse.com',
+                roleName: 'BranchManager',
+                expiresAtUtc: '2026-12-08T20:00:00Z',
+              },
+            }),
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 404 })
+      })
+      window.history.pushState({}, '', `${routePath}?token=raw-token-123`)
+      mount()
+      expect(await screen.findByText('Karim Mostafa')).toBeInTheDocument()
+      window.history.pushState({}, '', '/')
+    },
+  )
 })

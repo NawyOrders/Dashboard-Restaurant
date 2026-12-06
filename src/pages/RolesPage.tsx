@@ -5,8 +5,8 @@ import { can, canAny, PERMISSIONS } from '../authz'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
-import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
+import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, SpinnerIcon } from '../icons'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
 export type RolesPageProps = {
@@ -19,6 +19,8 @@ export type RolesPageProps = {
 
 // Display order for the assignable permission groups; unknown modules follow
 const GROUP_ORDER = ['orders', 'payments', 'branches', 'reports']
+
+const ROLE_INPUT = `${INPUT} !min-h-11 !text-[15px]`
 
 export default function RolesPage({ t, lang, api, permissions, onToast }: RolesPageProps) {
   const c = manageCopy[lang]
@@ -56,13 +58,13 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
   if (!canView) return <EmptyPanel text={c.noAccess} />
 
   return (
-    <div>
+    <div className="text-[15px] [&_label]:!text-sm [&_span.inline-flex]:!text-xs">
       <PageHeading
         title={r.title}
         subtitle={r.subtitle}
         action={
           canManage && (
-            <button type="button" onClick={() => setEditing({ role: null })} className={BTN_PRIMARY}>
+            <button type="button" onClick={() => setEditing({ role: null })} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
               <PlusIcon className="h-4 w-4" />
               {r.add}
             </button>
@@ -76,18 +78,18 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
           {roles.length === 0 && <EmptyPanel text={r.empty} />}
           <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             {roles.map((role) => (
-              <li key={role.id} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-white p-4 shadow-card">
+              <li key={role.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-line bg-white p-5 shadow-card">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-extrabold text-stone-800">{role.name}</h3>
+                  <h3 className="min-w-0 break-words text-base font-extrabold text-stone-800">{role.name}</h3>
                   <Pill tone={role.kind === 'Custom' ? 'good' : 'gold'}>{r.kinds[role.kind]}</Pill>
                 </div>
-                {role.description && <p className="text-xs text-stone-500">{role.description}</p>}
-                <p className="text-xs text-stone-500">
+                {role.description && <p className="text-sm text-stone-500">{role.description}</p>}
+                <p className="text-sm text-stone-500">
                   {role.staffCount} {r.staffCount} · {role.permissionKeys.length} {r.permissionsCount}
                 </p>
                 {canManage && !role.isProtected && (
                   <div className="mt-1">
-                    <button type="button" onClick={() => setEditing({ role })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                    <button type="button" onClick={() => setEditing({ role })} className={`${BTN_EDIT} min-h-10 px-3.5 text-sm`}>
                       <EditIcon className="h-4 w-4" />
                       {c.edit}
                     </button>
@@ -137,6 +139,8 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [permissionSearch, setPermissionSearch] = useState('')
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
   const { dependsOn, dependedOnBy } = useMemo(() => buildDependencyMaps(catalog), [catalog])
   const byKey = useMemo(() => new Map(catalog.map((item) => [item.key, item])), [catalog])
@@ -155,6 +159,39 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
 
   const nameValid = name.trim().length > 0 && name.length <= 100
   const canSave = nameValid && description.length <= 500 && keys.length > 0
+  const searchNeedle = permissionSearch.trim().toLowerCase()
+
+  const filteredGroups = useMemo(() => {
+    if (!searchNeedle) return groups
+    return groups
+      .map(([module, items]) => {
+        const groupTitle = groupLabel(items).toLowerCase()
+        if (groupTitle.includes(searchNeedle) || module.toLowerCase().includes(searchNeedle)) {
+          return [module, items] as [string, PermissionInfo[]]
+        }
+        const matched = items.filter((item) =>
+          [item.nameAr, item.nameEn, item.descriptionAr ?? '', item.descriptionEn ?? '', item.key]
+            .some((text) => text.toLowerCase().includes(searchNeedle)),
+        )
+        return [module, matched] as [string, PermissionInfo[]]
+      })
+      .filter(([, items]) => items.length > 0)
+  }, [groups, searchNeedle])
+
+  const allExpanded = groups.length > 0 && groups.every(([module]) => Boolean(openGroups[module]))
+  const allCatalogSelected = catalog.length > 0 && catalog.every((item) => selected.has(item.key))
+
+  const toggleGroupOpen = (module: string) => {
+    setOpenGroups((current) => ({ ...current, [module]: !current[module] }))
+  }
+
+  const setAllOpen = (open: boolean) => {
+    setOpenGroups(Object.fromEntries(groups.map(([module]) => [module, open])))
+  }
+
+  const toggleAllCatalog = () => {
+    setKeys(allCatalogSelected ? [] : catalog.map((item) => item.key))
+  }
 
   const toggle = (key: string) => {
     setKeys((current) => {
@@ -232,28 +269,28 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
         }
       >
         <div>
-          <p className="mb-3 text-xs font-bold text-stone-600">{r.templates}</p>
+          <p className="mb-3 text-sm font-bold text-stone-600">{r.templates}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {templates.map((template) => (
               <button
                 key={template.key}
                 type="button"
                 onClick={() => applyTemplate(template)}
-                className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-line bg-white p-4 text-start transition-colors hover:border-brand-600 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-white p-4 text-start transition-colors hover:border-brand-600 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
               >
-                <span className="text-sm font-extrabold text-stone-800">
+                <span className="text-base font-extrabold text-stone-800">
                   {lang === 'ar' ? template.nameAr || template.nameEn : template.nameEn || template.nameAr}
                 </span>
-                <span className="text-xs text-stone-500" dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+                <span className="text-sm text-stone-500" dir={lang === 'ar' ? 'ltr' : 'rtl'}>
                   {lang === 'ar' ? template.nameEn : template.nameAr}
                 </span>
-                <span className="mt-1 text-[11px] font-bold text-brand-700">
+                <span className="mt-1 text-xs font-bold text-brand-700">
                   {template.permissionKeys.length} {r.permissionsCount}
                 </span>
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setStep('form')} className={`${BTN_GHOST} mt-3 w-full justify-center text-xs`}>
+          <button type="button" onClick={() => setStep('form')} className={`${BTN_INFO} mt-3 w-full justify-center text-sm`}>
             {r.templatesBlank}
           </button>
         </div>
@@ -272,7 +309,7 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {role?.canBeDeleted && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}
@@ -287,63 +324,154 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
         </div>
       }
     >
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
         <Field id="role-name" label={r.name}>
-          <input id="role-name" type="text" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className={INPUT} />
+          <input id="role-name" type="text" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className={ROLE_INPUT} />
         </Field>
         <Field id="role-description" label={r.description}>
-          <textarea id="role-description" rows={2} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} className={INPUT} />
+          <textarea id="role-description" rows={2} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} className={`${INPUT} !text-[15px]`} />
         </Field>
-        <div>
-          <p className="mb-2 text-xs font-bold text-stone-600">{r.permissions}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {groups.map(([module, items]) => {
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-bold text-stone-700">{r.permissions}</p>
+              <Pill tone={keys.length > 0 ? 'good' : 'muted'}>
+                {keys.length} / {catalog.length}
+              </Pill>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleAllCatalog}
+                className={`${allCatalogSelected ? btnDanger(false) : BTN_POSITIVE} !min-h-8 !px-3 !text-xs`}
+              >
+                {allCatalogSelected ? r.clearAll : r.selectAll}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllOpen(!allExpanded)}
+                className={`${BTN_INFO} !min-h-8 !px-3 !text-xs`}
+              >
+                {allExpanded ? r.collapseAll : r.expandAll}
+              </button>
+            </div>
+          </div>
+
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              value={permissionSearch}
+              onChange={(event) => setPermissionSearch(event.target.value)}
+              placeholder={r.searchPermissions}
+              aria-label={r.searchPermissions}
+              className={`${ROLE_INPUT} !ps-9`}
+            />
+          </div>
+
+          {filteredGroups.length === 0 && (
+            <p className="rounded-xl border border-line bg-cream-50/50 px-4 py-3 text-center text-sm font-semibold text-stone-500">
+              {r.noMatchingPermissions}
+            </p>
+          )}
+
+          <div className="grid gap-3">
+            {filteredGroups.map(([module, items]) => {
               const count = items.filter((item) => selected.has(item.key)).length
               const all = count === items.length && items.length > 0
               const some = count > 0 && !all
+              const isOpen = Boolean(searchNeedle) || Boolean(openGroups[module])
+              const titleText = groupLabel(items)
               return (
-                <fieldset key={module} className="rounded-xl border border-line p-3">
-                  <legend className="px-1 text-xs font-extrabold text-stone-700">{groupLabel(items)}</legend>
-                  <label className="flex items-center gap-2 border-b border-line py-1 pb-2 text-xs font-bold text-stone-600">
-                    <input
-                      type="checkbox"
-                      checked={all}
-                      ref={(node) => {
-                        if (node) node.indeterminate = some
-                      }}
-                      onChange={() => toggleGroup(items)}
-                    />
-                    {r.selectAll}
-                  </label>
-                  {items.map((item) => {
-                    const secondary = secondaryLabel(item)
-                    const hint = item.dependsOn
-                      .map((key) => {
-                        const dependency = byKey.get(key)
-                        return dependency ? label(dependency) : key
-                      })
-                      .join(', ')
-                    return (
-                      <label key={item.key} className="flex items-start gap-2 py-1.5 text-xs text-stone-700">
-                        <input type="checkbox" className="mt-0.5" checked={selected.has(item.key)} onChange={() => toggle(item.key)} />
-                        <span className="min-w-0">
-                          <span className="font-bold">{label(item)}</span>
-                          {secondary && secondary !== label(item) && (
-                            <span className="text-stone-400"> · <span dir={lang === 'ar' ? 'ltr' : 'rtl'}>{secondary}</span></span>
-                          )}
-                          {descriptionOf(item) && <span className="block text-stone-500">{descriptionOf(item)}</span>}
-                          {hint && <span className="block italic text-stone-400">{r.dependsOn}: {hint}</span>}
-                        </span>
-                      </label>
-                    )
-                  })}
+                <fieldset
+                  key={module}
+                  aria-labelledby={`role-group-${module}`}
+                  className={`overflow-hidden rounded-2xl border transition-colors ${
+                    count > 0 ? 'border-brand-200 bg-brand-50/20' : 'border-line bg-cream-50/30'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleGroupOpen(module)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                    >
+                      <ChevronDownIcon
+                        className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${isOpen ? 'rotate-180 text-brand-600' : ''}`}
+                      />
+                      <span id={`role-group-${module}`} className="truncate text-[15px] font-extrabold text-stone-800">{titleText}</span>
+                      <Pill tone={all ? 'good' : some ? 'gold' : 'muted'}>
+                        {count} / {items.length}
+                      </Pill>
+                    </button>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-cream-50/70 px-3 py-1.5 text-xs font-bold text-stone-700 transition-colors hover:border-brand-300 hover:bg-brand-50">
+                      <input
+                        type="checkbox"
+                        checked={all}
+                        ref={(node) => {
+                          if (node) node.indeterminate = some
+                        }}
+                        onChange={() => toggleGroup(items)}
+                      />
+                      {r.selectAll}
+                    </label>
+                  </div>
+
+                  {isOpen && (
+                    <div className="grid gap-2.5 border-t border-line/80 p-3 sm:grid-cols-2">
+                      {items.map((item) => {
+                        const isChecked = selected.has(item.key)
+                        const secondary = secondaryLabel(item)
+                        const hint = item.dependsOn
+                          .map((key) => {
+                            const dependency = byKey.get(key)
+                            return dependency ? label(dependency) : key
+                          })
+                          .join(', ')
+                        return (
+                          <label
+                            key={item.key}
+                            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm transition-colors ${
+                              isChecked
+                                ? 'border-brand-300 bg-white shadow-sm'
+                                : 'border-line/80 bg-white/80 hover:border-line-strong hover:bg-white'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+                              checked={isChecked}
+                              onChange={() => toggle(item.key)}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-bold text-stone-800">
+                                {label(item)}
+                                {secondary && secondary !== label(item) && (
+                                  <span className="font-medium text-stone-400"> · <span dir={lang === 'ar' ? 'ltr' : 'rtl'}>{secondary}</span></span>
+                                )}
+                              </span>
+                              {descriptionOf(item) && (
+                                <span className="mt-0.5 block text-[13px] leading-snug text-stone-500">{descriptionOf(item)}</span>
+                              )}
+                              {hint && (
+                                <span className="mt-1.5 inline-flex rounded-md bg-gold-50 px-2 py-0.5 text-[11px] font-semibold text-gold-800">
+                                  {r.dependsOn}: {hint}
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </fieldset>
               )
             })}
           </div>
           {!canSave && (
-            <p aria-live="polite" className="mt-2 text-[11px] font-semibold text-stone-500">
+            <p aria-live="polite" className="mt-1 text-xs font-semibold text-stone-500">
               {nameValid ? r.permissionsRequired : r.invalid}
             </p>
           )}

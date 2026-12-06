@@ -110,4 +110,52 @@ describe('settings page', () => {
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })
+
+  it('submits 2-step password change from the Security card and preserves current session', async () => {
+    const t = translations.en
+    const onToast = vi.fn()
+    const user = userEvent.setup()
+    const fetchMock = vi.fn<typeof fetch>()
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ isSuccess: true, data: { token: 'pw-token', expiresAtUtc: '2026-12-06T21:15:00Z' } }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ isSuccess: true, data: null }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <SettingsPage
+        t={t}
+        lang="en"
+        storageKey="settings-security-test"
+        onToast={onToast}
+        authSession={{ accessToken: 'access-jwt', refreshToken: 'refresh-jwt', isMock: false }}
+      />,
+    )
+
+    const currentInput = screen.getByLabelText(t.settingsPage.currentPassword)
+    const newInput = screen.getByLabelText(t.settingsPage.newPassword)
+    expect(currentInput).toHaveAttribute('type', 'password')
+    const showButtons = screen.getAllByRole('button', { name: t.auth.show })
+    expect(showButtons).toHaveLength(3)
+    await user.click(showButtons[0])
+    expect(currentInput).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: t.auth.hide }))
+    expect(currentInput).toHaveAttribute('type', 'password')
+
+    await user.type(currentInput, 'OldPassword1!')
+    await user.type(newInput, 'NewStrongPassword2@')
+    await user.type(screen.getByLabelText(t.settingsPage.confirmPassword), 'NewStrongPassword2@')
+    await user.click(screen.getByRole('button', { name: t.settingsPage.updatePassword }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toMatchObject({
+      passwordChangeToken: 'pw-token',
+      currentRefreshToken: 'refresh-jwt',
+    })
+    expect(onToast).toHaveBeenCalledWith(t.settingsPage.passwordUpdated)
+  })
 })

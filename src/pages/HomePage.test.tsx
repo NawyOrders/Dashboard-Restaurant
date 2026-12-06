@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Api } from '../api/Api'
+import type { AdminOrderListItem, Api, PagedResult } from '../api'
 import { translations } from '../i18n'
 import HomePage from './HomePage'
 
@@ -64,5 +64,34 @@ describe('HomePage data source', () => {
     const listOrders = vi.fn()
     render(<HomePage {...baseProps} api={null} />)
     expect(listOrders).not.toHaveBeenCalled()
+  })
+
+  it('shows a loader instead of zeros while overview data is loading', async () => {
+    let resolveOrders!: (value: PagedResult<AdminOrderListItem>) => void
+    const api = fakeApi({
+      listOrders: vi.fn(
+        () =>
+          new Promise<PagedResult<AdminOrderListItem>>((resolve) => {
+            resolveOrders = resolve
+          }),
+      ),
+      getOrderDetails: vi.fn(async () => {
+        throw new Error('skip')
+      }),
+    })
+    render(<HomePage {...baseProps} api={api} state="loading" />)
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+
+    resolveOrders({
+      items: [order('a', 500, 'Omar')],
+      totalCount: 1,
+      page: 1,
+      pageSize: 100,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    })
+    expect(await screen.findAllByText('500')).toHaveLength(2)
   })
 })
