@@ -491,7 +491,7 @@ export function PaymentReviewDrawer({
                       type="button"
                       onClick={onRejectProof}
                       disabled={isPending}
-                      className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-xs font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                      className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
                     >
                       {t.liveOrders.rejectProof}
                     </button>
@@ -501,7 +501,7 @@ export function PaymentReviewDrawer({
                       type="button"
                       onClick={onRejectOrder}
                       disabled={isPending}
-                      className={`inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-xs font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${
+                      className={`inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
                         !showRejectProof ? 'sm:col-span-2' : ''
                       }`}
                     >

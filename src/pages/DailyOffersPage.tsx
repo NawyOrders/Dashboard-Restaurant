@@ -9,7 +9,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { manageCopy } from '../manage/text'
 import { offerItemId } from './OffersPage'
@@ -71,11 +71,11 @@ function ItemRows({ rows, setRows, choices, lang, showPrice, labels }: {
           {showPrice && (
             <input aria-label={labels.overridePrice} placeholder={labels.overridePrice} type="number" min="0" step="0.01" inputMode="decimal" value={row.overridePrice} onChange={(event) => patch(index, { overridePrice: event.target.value })} className={`${INPUT} w-32`} />
           )}
-          <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, i) => i !== index))} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>{labels.removeItem}</button>
+          <button type="button" disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, i) => i !== index))} className={`${btnDanger(false)} min-h-10 px-3 text-xs`}>{labels.removeItem}</button>
         </div>
       ))}
       <div>
-        <button type="button" disabled={choices.length === 0} onClick={() => setRows([...rows, { value: choices[0]?.value ?? '', overridePrice: '' }])} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+        <button type="button" disabled={choices.length === 0} onClick={() => setRows([...rows, { value: choices[0]?.value ?? '', overridePrice: '' }])} className={`${BTN_POSITIVE} min-h-10 px-3 text-xs`}>
           <PlusIcon className="h-4 w-4" />
           {labels.addItem}
         </button>
@@ -166,7 +166,7 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast }: 
               </p>
               <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                 <Switch checked={offer.isEnabled} label={`${d.enabled}: ${name(offer.titleEn, offer.titleAr)}`} disabled={busyId === offer.id} onChange={() => void toggle(offer)} />
-                <button type="button" onClick={() => setEditing(offer)} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>{d.editItems}</button>
+                <button type="button" onClick={() => setEditing(offer)} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>{d.editItems}</button>
               </div>
             </li>
           ))}

@@ -14,6 +14,7 @@ import { createApi, isMockErrorRequested, isMockRequested } from './api'
 import type { OrdersHubConfig } from './realtime/ordersHub'
 import { useOrders } from './useOrders'
 import { Login } from './components/Login'
+import { AcceptInvitation, INVITATION_PATHS } from './components/AcceptInvitation'
 import { SetPassword, SET_PASSWORD_PATH } from './components/SetPassword'
 import type { SectionKey } from './types'
 import { filterOrders, mapLiveOrder } from './orders'
@@ -115,6 +116,9 @@ export default function App() {
     if (!session) return
     let timer: ReturnType<typeof setTimeout>
     const version = sessionVersion.current
+    // Refresh 45s before the 10-minute access token expires, unless the session itself started shorter than 90s.
+    const REFRESH_LEAD_MS = 45_000
+    const leadMs = session.refreshToken && session.expiresAt - Date.now() > REFRESH_LEAD_MS * 2 ? REFRESH_LEAD_MS : 0
     const signOutExpired = () => {
       if (sessionVersion.current !== version) return
       sessionVersion.current += 1
@@ -125,7 +129,7 @@ export default function App() {
     const checkExpiry = () => {
       clearTimeout(timer)
       const remaining = session.expiresAt - Date.now()
-      if (remaining <= 0) {
+      if (remaining <= leadMs) {
         // Another tab may already have rotated this session
         const stored = loadStoredSession()
         if (
@@ -138,16 +142,22 @@ export default function App() {
           return
         }
         if (!session.refreshToken) {
-          signOutExpired()
+          if (remaining <= 0) signOutExpired()
           return
         }
         // Rotate the session instead of forcing a new login
         void refreshSession(session).then((next) => {
           if (sessionVersion.current !== version) return
-          setSession({ ...session, ...next })
+          setSession({
+            ...session,
+            accessToken: next.accessToken,
+            refreshToken: next.refreshToken,
+            expiresAt: next.expiresAt,
+            ...(next.branchScope !== undefined ? { branchScope: next.branchScope } : {}),
+          })
         }, signOutExpired)
       } else {
-        timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
+        timer = setTimeout(checkExpiry, Math.min(remaining - leadMs, 2_147_483_647))
       }
     }
     checkExpiry()
@@ -179,20 +189,34 @@ export default function App() {
       isMockRequested(typeof window === 'undefined' ? '' : window.location.search)
     : false
 
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/+$/, '') || '/'
+  const isInvitationRoute = INVITATION_PATHS.includes(pathname)
+  const isSetPasswordRoute = pathname === SET_PASSWORD_PATH
+
   return (
     <BrowserRouter>
-      {session ? (
-        <AuthProvider session={session} mock={mockSession}>
-          <BranchScopeProvider>
-            <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
-          </BranchScopeProvider>
-        </AuthProvider>
-      ) : typeof window !== 'undefined' && window.location.pathname === SET_PASSWORD_PATH ? (
+      {isInvitationRoute ? (
+        <AcceptInvitation
+          lang={lang}
+          onToggleLang={() => setLang((previous) => previous === 'ar' ? 'en' : 'ar')}
+          onDone={() => {
+            clearStoredSession()
+            setSession(null)
+            window.location.assign('/')
+          }}
+        />
+      ) : isSetPasswordRoute && !session ? (
         <SetPassword
           lang={lang}
           onToggleLang={() => setLang((previous) => previous === 'ar' ? 'en' : 'ar')}
           onDone={() => window.location.assign('/')}
         />
+      ) : session ? (
+        <AuthProvider session={session} mock={mockSession}>
+          <BranchScopeProvider>
+            <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
+          </BranchScopeProvider>
+        </AuthProvider>
       ) : (
         <Login t={t} langToggle={t.nav.langToggle} onToggleLang={() => setLang((previous) => previous === 'ar' ? 'en' : 'ar')} onSuccess={handleSuccess} initialNotice={notice ? t.auth[notice] : undefined} brand={loginBrand} />
       )}
@@ -597,7 +621,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                       lang={lang}
                       orders={filteredOrders}
                       api={remoteApi}
-                      state={api ? remote.state : 'ready'}
+                      state={ordersApi ? remote.state : 'ready'}
                       query={query}
                       brandName={brandName}
                       isMock={Boolean(api)}
@@ -625,6 +649,11 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                       isOpen={isOpen}
                       timeZoneId={notifications.timeZoneId}
                       canManageBranch={canToggleOpen}
+                      authSession={{
+                        accessToken: session.accessToken,
+                        refreshToken: session.refreshToken,
+                        isMock: mockMode,
+                      }}
                       onBranchSaved={(updated) => {
                         setBranchOverride(updated)
                         setBranchVersion((v) => v + 1)
@@ -654,7 +683,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                   }
                 />
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
-                <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
+                <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} currentUserId={session.user.id} onToast={showToast} />} />
                 <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/categories" element={<>{menuTabs}<CategoriesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} /></>} />
                 <Route path="/manage/menu-items" element={<>{menuTabs}<MenuItemsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} /></>} />

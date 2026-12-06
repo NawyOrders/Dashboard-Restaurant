@@ -62,10 +62,15 @@ import { PERMISSIONS } from '../authz'
 import {
   validateInviteStaff,
   validateStaffBranches,
+  validateStaffInvitationsQuery,
   validateStaffListQuery,
+  validateUpdateStaff,
   type InviteStaffInput,
+  type ListStaffInvitationsQuery,
   type ListStaffQuery,
+  type StaffInvitation,
   type StaffUser,
+  type UpdateStaffInput,
 } from './staff'
 import {
   DAYS_OF_WEEK,
@@ -502,8 +507,6 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       branchIds: ['00000000-0000-7000-8000-0000000000b1'],
       isActive: true,
       status: 'Active',
-      mustSetInitialPassword: false,
-      activationTokenExpiresAtUtc: null,
       lastLoginAt: null,
     },
     {
@@ -516,11 +519,11 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       branchIds: ['00000000-0000-7000-8000-0000000000b1'],
       isActive: true,
       status: 'Active',
-      mustSetInitialPassword: false,
-      activationTokenExpiresAtUtc: null,
       lastLoginAt: null,
     },
   ]
+  let invitations: StaffInvitation[] = []
+  let invitationSeq = 0
   let roles: RoleSummary[] = [
     {
       id: MOCK_ROLE_IDS.owner,
@@ -567,7 +570,6 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   }
   let categorySeq = 0
   let roleSeq = 2
-  let staffSeq = 1
   let branchSeq = 1
   let deliverySettings: DeliverySettings = { baseDeliveryFee: 20, deliveryFeePerKm: 4.5, maxDeliveryRadiusKm: 15 }
   let offers: PromotionalOffer[] = []
@@ -1554,37 +1556,110 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       }
     },
 
-    async inviteStaff(input: InviteStaffInput, signal?: AbortSignal): Promise<StaffUser> {
+    async listStaffInvitations(query: ListStaffInvitationsQuery = {}, signal?: AbortSignal): Promise<PagedResult<StaffInvitation>> {
+      await guard(signal)
+      validateStaffInvitationsQuery(query)
+      const search = query.search?.trim().toLowerCase()
+      const filtered = invitations.filter(
+        (inv) =>
+          (!query.status || inv.status === query.status) &&
+          (!query.branchId || inv.branchIds.includes(query.branchId)) &&
+          (!query.roleId || inv.roleId === query.roleId) &&
+          (!search || inv.fullName.toLowerCase().includes(search) || inv.email.toLowerCase().includes(search)),
+      )
+      const page = query.pageNumber ?? 1
+      const pageSize = query.pageSize ?? 20
+      const totalPages = Math.ceil(filtered.length / pageSize)
+      return {
+        items: structuredClone(filtered.slice((page - 1) * pageSize, page * pageSize)),
+        totalCount: filtered.length,
+        page,
+        pageSize,
+        totalPages,
+        hasPreviousPage: page > 1,
+        hasNextPage: page < totalPages,
+      }
+    },
+
+    async inviteStaff(input: InviteStaffInput, signal?: AbortSignal): Promise<StaffInvitation> {
       await guard(signal)
       validateInviteStaff(input)
-      if (input.roleId === MOCK_ROLE_IDS.owner) throw new ApiError('conflict')
-      if (staff.some((user) => user.email.toLowerCase() === input.email.toLowerCase())) throw new ApiError('conflict')
-      staffSeq += 1
-      const created: StaffUser = {
-        id: `00000000-0000-7000-8000-a${String(staffSeq).padStart(11, '0')}`,
+      if (input.roleId === MOCK_ROLE_IDS.owner) throw new ApiError('conflict', { 'StaffUser.CannotAssignOwnerRole': 'Owner' })
+      const normalizedEmail = input.email.trim().toLowerCase()
+      if (
+        staff.some((user) => user.email.toLowerCase() === normalizedEmail) ||
+        invitations.some((inv) => inv.status === 'Pending' && inv.email.toLowerCase() === normalizedEmail)
+      ) {
+        throw new ApiError('conflict', { 'StaffInvitation.EmailConflict': 'Email conflict' })
+      }
+      const role = roles.find((item) => item.id === input.roleId)
+      if (!role) throw new ApiError('notFound', { 'Role.NotFound': 'Role not found' })
+      if (!input.branchIds.every((branchId) => branches.some((branch) => branch.id === branchId))) {
+        throw new ApiError('notFound', { 'StaffUser.BranchNotFound': 'Branch not found' })
+      }
+      invitationSeq += 1
+      const now = Date.now()
+      const created: StaffInvitation = {
+        id: `00000000-0000-7000-8000-b${String(invitationSeq).padStart(11, '0')}`,
         fullName: input.fullName.trim(),
-        email: input.email,
+        email: normalizedEmail,
         phone: input.phone || null,
         roleId: input.roleId,
-        role: 'OrderStaff',
+        roleName: role.name,
         branchIds: [...input.branchIds],
-        isActive: false,
-        status: 'PendingInvitation',
-        mustSetInitialPassword: true,
-        activationTokenExpiresAtUtc: new Date(Date.now() + 3 * 86_400_000).toISOString(),
-        lastLoginAt: null,
+        status: 'Pending',
+        expiresAtUtc: new Date(now + 3 * 86_400_000).toISOString(),
+        invitedAtUtc: new Date(now).toISOString(),
+        lastSentAtUtc: new Date(now).toISOString(),
+        acceptedAtUtc: null,
+        cancelledAtUtc: null,
       }
-      staff = [...staff, created]
+      invitations = [created, ...invitations]
       return structuredClone(created)
     },
 
     async resendStaffInvitation(id: string, signal?: AbortSignal): Promise<void> {
       await guard(signal)
       requireId(id)
+      const inv = invitations.find((item) => item.id === id)
+      if (!inv) throw new ApiError('notFound', { 'StaffInvitation.NotFound': 'Not found' })
+      if (inv.status === 'Accepted') throw new ApiError('conflict', { 'StaffInvitation.AlreadyAccepted': 'Accepted' })
+      if (inv.status === 'Cancelled') throw new ApiError('conflict', { 'StaffInvitation.AlreadyCancelled': 'Cancelled' })
+      const now = Date.now()
+      inv.status = 'Pending'
+      inv.expiresAtUtc = new Date(now + 3 * 86_400_000).toISOString()
+      inv.lastSentAtUtc = new Date(now).toISOString()
+    },
+
+    async cancelStaffInvitation(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      const inv = invitations.find((item) => item.id === id)
+      if (!inv) throw new ApiError('notFound', { 'StaffInvitation.NotFound': 'Not found' })
+      if (inv.status === 'Accepted') throw new ApiError('conflict', { 'StaffInvitation.AlreadyAccepted': 'Accepted' })
+      if (inv.status === 'Cancelled') throw new ApiError('conflict', { 'StaffInvitation.AlreadyCancelled': 'Cancelled' })
+      inv.status = 'Cancelled'
+      inv.cancelledAtUtc = new Date().toISOString()
+    },
+
+    async updateStaff(id: string, input: UpdateStaffInput, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      validateUpdateStaff(input)
       const user = staff.find((item) => item.id === id)
-      if (!user) throw new ApiError('notFound')
-      if (user.status !== 'PendingInvitation') throw new ApiError('conflict')
-      user.activationTokenExpiresAtUtc = new Date(Date.now() + 3 * 86_400_000).toISOString()
+      if (!user) throw new ApiError('notFound', { 'StaffUser.NotFound': 'Not found' })
+      if (user.role === 'Owner') throw new ApiError('conflict', { 'StaffUser.CannotModifyOwner': 'Owner' })
+      if (input.roleId === MOCK_ROLE_IDS.owner) throw new ApiError('conflict', { 'StaffUser.CannotAssignOwnerRole': 'Owner' })
+      const role = roles.find((item) => item.id === input.roleId)
+      if (!role) throw new ApiError('notFound', { 'Role.NotFound': 'Role not found' })
+      if (!input.branchIds.every((branchId) => branches.some((branch) => branch.id === branchId))) {
+        throw new ApiError('notFound', { 'StaffUser.BranchNotFound': 'Branch not found' })
+      }
+      user.fullName = input.fullName.trim()
+      user.phone = input.phone || null
+      user.roleId = input.roleId
+      user.role = role.name
+      user.branchIds = [...input.branchIds]
     },
 
     async changeStaffRole(id: string, roleId: string, signal?: AbortSignal): Promise<void> {
@@ -1593,8 +1668,11 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       requireId(roleId)
       const user = staff.find((item) => item.id === id)
       if (!user) throw new ApiError('notFound')
+      if (user.role === 'Owner') throw new ApiError('conflict', { 'StaffUser.CannotModifyOwner': 'Owner' })
       if (roleId === MOCK_ROLE_IDS.owner) throw new ApiError('conflict')
+      const role = roles.find((item) => item.id === roleId)
       user.roleId = roleId
+      if (role) user.role = role.name
     },
 
     async updateStaffBranches(id: string, branchIds: string[], signal?: AbortSignal): Promise<void> {
@@ -1619,6 +1697,17 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       if (user.status !== 'Active') throw new ApiError('conflict')
       user.isActive = false
       user.status = 'Inactive'
+    },
+
+    async reactivateStaff(id: string, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      requireId(id)
+      const user = staff.find((item) => item.id === id)
+      if (!user) throw new ApiError('notFound', { 'StaffUser.NotFound': 'Not found' })
+      if (user.role === 'Owner') throw new ApiError('conflict', { 'StaffUser.CannotModifyOwner': 'Owner' })
+      if (user.status === 'Active') throw new ApiError('conflict', { 'StaffUser.AlreadyActive': 'Already active' })
+      user.isActive = true
+      user.status = 'Active'
     },
 
     async deleteStaff(id: string, signal?: AbortSignal): Promise<void> {

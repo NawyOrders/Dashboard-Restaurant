@@ -4,6 +4,7 @@ import { AuthError, API_BASE_URL, login } from '../auth'
 import type { AuthErrorCode, Session } from '../auth'
 import { isMockRequested } from '../api'
 import type { MockRole } from '../mockAuth'
+import { getApiErrorMessage } from '../errorMessages'
 import type { T } from '../i18n'
 import { EyeIcon, SpinnerIcon } from '../icons'
 import { BrandLogo } from './BrandLogo'
@@ -41,6 +42,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(null)
+  const [serverErrorCode, setServerErrorCode] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [demoPending, setDemoPending] = useState<MockRole | null>(null)
   const demoAvailable =
@@ -98,6 +100,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
     // A ref closes the gap before React renders the disabled controls.
     if (submittingRef.current) return
     setErrorCode(null)
+    setServerErrorCode(null)
 
     const normalizedEmail = email.trim()
     const errors: FieldErrors = {}
@@ -124,6 +127,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
       if (!controller.signal.aborted) {
         // Never render server messages or disclose which credential failed.
         setErrorCode(cause instanceof AuthError ? cause.code : 'service')
+        setServerErrorCode(cause instanceof AuthError ? cause.serverCode : null)
       }
     } finally {
       if (requestRef.current === controller) {
@@ -137,6 +141,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
   const handleDemoSignIn = async (role: MockRole) => {
     if (!import.meta.env.DEV || demoPending) return
     setErrorCode(null)
+    setServerErrorCode(null)
     setDemoPending(role)
     try {
       const { createMockSession } = await import('../mockAuth')
@@ -237,7 +242,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   tabIndex={-1}
                   className="rounded-xl border border-brand-600/30 bg-brand-600/5 px-4 py-3 text-sm font-medium leading-relaxed text-brand-600 outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:ring-offset-cream-50"
                 >
-                  {errorMessages[errorCode]}
+                  {getApiErrorMessage(serverErrorCode, t.dir === 'rtl' ? 'ar' : 'en') ?? errorMessages[errorCode]}
                 </p>
               )}
 

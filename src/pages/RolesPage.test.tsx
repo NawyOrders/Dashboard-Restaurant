@@ -51,6 +51,7 @@ describe('roles screen', () => {
     await user.type(within(dialog).getByLabelText(r.name), 'Cashier')
     expect(save).toBeDisabled()
     expect(within(dialog).getByText(r.permissionsRequired)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: /Orders/ }))
     await user.click(within(dialog).getByText('View Orders'))
     expect(create).not.toHaveBeenCalled()
     expect(save).toBeEnabled()
@@ -100,6 +101,7 @@ describe('roles screen', () => {
     await user.click(within(dialog).getByRole('button', { name: r.templatesBlank }))
     await user.type(within(dialog).getByLabelText(r.name), 'Canceller')
 
+    await user.click(within(dialog).getByRole('button', { name: /Orders/ }))
     await user.click(within(dialog).getByText('Cancel Orders'))
     const requires = within(dialog).getAllByText(new RegExp(`^${r.dependsOn}`))
     expect(requires.length).toBeGreaterThan(0)
@@ -112,19 +114,24 @@ describe('roles screen', () => {
     const card = (await screen.findByText('Canceller', { selector: 'h3' })).closest('li')!
     await user.click(within(card).getByRole('button', { name: manageCopy.en.edit }))
     const editDialog = await screen.findByRole('dialog')
+    await user.click(within(editDialog).getByRole('button', { name: /Orders/ }))
     await user.click(within(editDialog).getByText('View Orders'))
     const save = within(editDialog).getByRole('button', { name: manageCopy.en.save })
     expect(save).toBeDisabled()
     expect(within(editDialog).getByText(r.permissionsRequired)).toBeInTheDocument()
   })
 
-  it('selects a whole group with the group checkbox', async () => {
+  it('collapses groups by default, supports select all while collapsed, and expands on click or search', async () => {
     const { api, user } = setup()
     const create = vi.spyOn(api, 'createRole')
     await user.click(await screen.findByRole('button', { name: r.add }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: r.templatesBlank }))
     await user.type(within(dialog).getByLabelText(r.name), 'Orders Team')
+
+    const ordersHeader = within(dialog).getByRole('button', { name: /Orders/ })
+    expect(ordersHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialog).queryByText('View Orders')).toBeNull()
 
     const ordersGroup = within(dialog).getByText('Orders').closest('fieldset')!
     await user.click(within(ordersGroup).getByRole('checkbox', { name: r.selectAll }))

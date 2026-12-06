@@ -6,7 +6,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
 
@@ -93,7 +93,7 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
                 <p className="text-xs text-stone-500">{itemName(addOn.menuItemId)}</p>
                 <p className="text-sm font-extrabold tabular-nums text-brand-600">{formatOrderTotal(addOn.price, lang)}</p>
                 <div>
-                  <button type="button" onClick={() => setEditing({ addOn })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                  <button type="button" onClick={() => setEditing({ addOn })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
                     <EditIcon className="h-4 w-4" />
                     {c.edit}
                   </button>
@@ -103,7 +103,7 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
           </ul>
           {hasNext && (
             <div className="mt-4 flex justify-center">
-              <button type="button" onClick={() => setPage((value) => value + 1)} className={BTN_GHOST}>{a.more}</button>
+              <button type="button" onClick={() => setPage((value) => value + 1)} className={BTN_INFO}>{a.more}</button>
             </div>
           )}
         </section>
@@ -193,7 +193,7 @@ function AddOnForm({ t, lang, api, addOn, choices, onClose, onDone }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {addOn && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void run(() => api.deleteAddOn(addOn.menuItemId, addOn.id), c.deleted) : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void run(() => api.deleteAddOn(addOn.menuItemId, addOn.id), c.deleted) : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}

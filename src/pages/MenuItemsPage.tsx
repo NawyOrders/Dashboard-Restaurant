@@ -10,7 +10,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
 
@@ -114,7 +114,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
                 {!item.available && <div><Pill tone="muted">{m.hidden}</Pill></div>}
                 {editable(item) && (
                   <div>
-                    <button type="button" onClick={() => setEditing({ item })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                    <button type="button" onClick={() => setEditing({ item })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
                       <EditIcon className="h-4 w-4" />
                       {c.edit}
                     </button>
@@ -301,12 +301,12 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             {item && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void act(() => api.deleteMenuItem(item.id), c.deleted) : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void act(() => api.deleteMenuItem(item.id), c.deleted) : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}
             {item?.imageUrl && (
-              <button type="button" disabled={saving} onClick={() => void act(() => api.removeMenuItemImage(item.id), c.saved)} className={BTN_GHOST}>
+              <button type="button" disabled={saving} onClick={() => void act(() => api.removeMenuItemImage(item.id), c.saved)} className={btnDanger(false)}>
                 {m.removeImage}
               </button>
             )}
@@ -361,7 +361,7 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
               type="button"
               disabled={addOnsState !== 'ready'}
               onClick={() => setAddOns((list) => [...list, { id: null, nameAr: '', nameEn: '', price: '', isActive: true }])}
-              className={`${BTN_GHOST} min-h-9 px-3 text-xs`}
+              className={`${BTN_POSITIVE} min-h-9 px-3 text-xs`}
             >
               <PlusIcon className="h-4 w-4" />
               {m.addAddOn}
@@ -379,7 +379,7 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
                   <input type="checkbox" checked={addOn.isActive} onChange={(event) => patchAddOn(index, { isActive: event.target.checked })} />
                   {m.addOnActive}
                 </label>
-                <button type="button" aria-label={`${m.remove} ${index + 1}`} onClick={() => setAddOns((list) => list.filter((_, position) => position !== index))} className={`${BTN_GHOST} min-h-9 px-2 text-xs`}>
+                <button type="button" aria-label={`${m.remove} ${index + 1}`} onClick={() => setAddOns((list) => list.filter((_, position) => position !== index))} className={`${btnDanger(false)} min-h-9 px-2.5 text-xs`}>
                   {m.remove}
                 </button>
               </div>
@@ -392,7 +392,7 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
           <div>
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-bold text-stone-600">{m.sizes}</p>
-              <button type="button" onClick={() => setSizes((list) => [...list, { nameAr: '', nameEn: '', price: '', isDefault: false }])} className={`${BTN_GHOST} min-h-9 px-3 text-xs`}>
+              <button type="button" onClick={() => setSizes((list) => [...list, { nameAr: '', nameEn: '', price: '', isDefault: false }])} className={`${BTN_POSITIVE} min-h-9 px-3 text-xs`}>
                 <PlusIcon className="h-4 w-4" />
                 {m.addSize}
               </button>

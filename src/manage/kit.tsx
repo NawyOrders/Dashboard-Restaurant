@@ -6,10 +6,38 @@ export const INPUT =
   '!min-h-10 h-10 w-full rounded-xl border border-line bg-cream-50/40 px-3 text-[13.5px] text-ink-900 placeholder:text-ink-500/70 focus:border-brand-600 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:bg-cream-50 disabled:text-ink-500/60'
 
 export const BTN_PRIMARY =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:cursor-not-allowed disabled:bg-brand-600/45 disabled:text-white'
 
 export const BTN_GHOST =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[13px] font-semibold text-ink-700 transition-colors hover:border-line-strong hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-100 px-4 text-[13px] font-semibold text-ink-700 transition-colors hover:border-stone-400 hover:bg-stone-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+
+export const BTN_EDIT =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50/80 px-4 text-[13px] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+
+export const BTN_POSITIVE =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-mint-600/30 bg-mint-100 px-4 text-[13px] font-bold text-[#176B4B] transition-colors hover:border-mint-600 hover:bg-mint-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100 disabled:opacity-60'
+
+export const BTN_INFO =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 text-[13px] font-bold text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 disabled:opacity-60'
+
+export const BTN_GOLD =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-gold-300 bg-gold-50 px-4 text-[13px] font-bold text-gold-800 transition-colors hover:border-gold-400 hover:bg-gold-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-200 disabled:opacity-60'
+
+export function btnWarning(confirming = false): string {
+  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 disabled:opacity-60 ${
+    confirming
+      ? 'border-amber-600 bg-amber-600 text-white hover:bg-amber-700'
+      : 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100'
+  }`
+}
+
+export function btnDanger(confirming = false): string {
+  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:opacity-60 ${
+    confirming
+      ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
+      : 'border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100'
+  }`
+}
 
 export function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
   return (

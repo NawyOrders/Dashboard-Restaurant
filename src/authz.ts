@@ -34,6 +34,13 @@ export const PERMISSIONS = {
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 
+export const OWNER_ROLES: readonly string[] = ['Owner', 'RestaurantOwner']
+
+/** True when the session holds the restaurant owner role. */
+export function isOwner(roles: readonly string[] | null | undefined): boolean {
+  return Array.isArray(roles) && roles.some((role) => OWNER_ROLES.includes(role))
+}
+
 /** True when the session's permission list contains the key. */
 export function can(permissions: readonly string[] | null | undefined, key: PermissionKey): boolean {
   return Array.isArray(permissions) && permissions.includes(key)

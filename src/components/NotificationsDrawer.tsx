@@ -276,7 +276,7 @@ export function AlertToastCard({ t, lang, item, permissions, onDismiss, onView, 
           <button
             type="button"
             onClick={onReject}
-            className="rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-50/80"
+            className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100"
           >
             {labels.reject}
           </button>

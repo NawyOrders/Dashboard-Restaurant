@@ -9,7 +9,7 @@ import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
 export type CouponsPageProps = {
@@ -199,7 +199,7 @@ export default function CouponsPage({ t, lang, api, permissions, onToast }: Coup
               </p>
               <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                 <Switch checked={coupon.isActive} label={`${o.active}: ${coupon.code}`} disabled={busyId === coupon.id} onChange={() => void toggle(coupon)} />
-                <button type="button" onClick={() => setEditing({ coupon })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                <button type="button" onClick={() => setEditing({ coupon })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
                   <EditIcon className="h-4 w-4" />
                   {c.edit}
                 </button>
@@ -337,7 +337,7 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {coupon && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}

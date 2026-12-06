@@ -10,7 +10,7 @@ import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
 export type OffersPageProps = {
@@ -255,13 +255,13 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
                           type="button"
                           disabled={busyId === offer.id}
                           onClick={() => void broadcast(offer)}
-                          className={`${armingId === offer.id ? BTN_PRIMARY : BTN_GHOST} min-h-10 px-3 text-xs disabled:opacity-60`}
+                          className={`${armingId === offer.id ? BTN_PRIMARY : BTN_GOLD} min-h-10 px-3 text-xs disabled:opacity-60`}
                         >
                           <MegaphoneIcon className="h-4 w-4" />
                           {armingId === offer.id ? o.broadcastConfirm : o.broadcast}
                         </button>
                       )}
-                      <button type="button" onClick={() => setEditing({ offer })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                      <button type="button" onClick={() => setEditing({ offer })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
                         <EditIcon className="h-4 w-4" />
                         {c.edit}
                       </button>
@@ -426,7 +426,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {offer && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}
@@ -493,7 +493,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
                   <input aria-label={o.quantity} type="number" min="1" step="1" value={row.quantity} onChange={(event) => patchRow(index, { quantity: Number(event.target.value) })} className={INPUT} />
                 </div>
                 {draft.rows.length > 1 && (
-                  <button type="button" aria-label={c.delete} onClick={() => patch({ rows: draft.rows.filter((_, i) => i !== index) })} className={`${BTN_GHOST} px-3`}>×</button>
+                  <button type="button" aria-label={c.delete} onClick={() => patch({ rows: draft.rows.filter((_, i) => i !== index) })} className={`${btnDanger(false)} px-3`}>×</button>
                 )}
               </li>
             ))}

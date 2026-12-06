@@ -7,7 +7,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { ArrowDownIcon, ArrowUpIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 
 export type CategoriesPageProps = {
@@ -19,6 +19,8 @@ export type CategoriesPageProps = {
 }
 
 type Editing = { category: CategorySummary | null; parentId: string | null }
+
+const CATEGORY_INPUT = `${INPUT} !h-11 !text-[15px]`
 
 // Menu categories (one level of subcategories)
 export default function CategoriesPage({ t, lang, api, permissions, onToast }: CategoriesPageProps) {
@@ -94,8 +96,8 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
   const row = (item: CategorySummary, list: CategorySummary[], index: number, parentId: string | null) => (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
-        <h3 className="break-words text-sm font-extrabold text-stone-800">{lang === 'ar' ? item.nameAr : item.nameEn}</h3>
-        <p className="text-xs text-stone-500">
+        <h3 className="break-words text-base font-extrabold text-stone-800">{lang === 'ar' ? item.nameAr : item.nameEn}</h3>
+        <p className="mt-0.5 text-sm text-stone-500">
           <bdi>{lang === 'ar' ? item.nameEn : item.nameAr}</bdi> · {item.itemCount} {k.items}
         </p>
       </div>
@@ -103,13 +105,13 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
         {!item.isActive && <Pill tone="muted">{k.inactive}</Pill>}
         {canEdit && (
           <>
-            <button type="button" aria-label={k.moveUp} disabled={busy || index === 0} onClick={() => void move(list, index, -1, parentId)} className={`${BTN_GHOST} min-h-10 px-2`}>
+            <button type="button" aria-label={k.moveUp} disabled={busy || index === 0} onClick={() => void move(list, index, -1, parentId)} className={`${BTN_INFO} min-h-10 px-2.5`}>
               <ArrowUpIcon className="h-4 w-4" />
             </button>
-            <button type="button" aria-label={k.moveDown} disabled={busy || index === list.length - 1} onClick={() => void move(list, index, 1, parentId)} className={`${BTN_GHOST} min-h-10 px-2`}>
+            <button type="button" aria-label={k.moveDown} disabled={busy || index === list.length - 1} onClick={() => void move(list, index, 1, parentId)} className={`${BTN_INFO} min-h-10 px-2.5`}>
               <ArrowDownIcon className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => setEditing({ category: item, parentId })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+            <button type="button" onClick={() => setEditing({ category: item, parentId })} className={`${BTN_EDIT} min-h-10 px-3.5 text-sm`}>
               <EditIcon className="h-4 w-4" />
               {c.edit}
             </button>
@@ -120,13 +122,13 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
   )
 
   return (
-    <div>
+    <div className="text-[15px] [&_label]:!text-sm [&_span.inline-flex]:!text-xs">
       <PageHeading
         title={k.title}
         subtitle={k.subtitle}
         action={
           canEdit ? (
-            <button type="button" onClick={() => setEditing({ category: null, parentId: null })} className={BTN_PRIMARY}>
+            <button type="button" onClick={() => setEditing({ category: null, parentId: null })} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
               <PlusIcon className="h-4 w-4" />
               {k.add}
             </button>
@@ -140,22 +142,22 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
           {roots.length === 0 && <EmptyPanel text={k.empty} />}
           <ul className="grid grid-cols-1 gap-4">
             {roots.map((root, index) => (
-              <li key={root.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <li key={root.id} className="rounded-2xl border border-line bg-white p-5 shadow-card">
                 {row(root, roots, index, null)}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" aria-expanded={open === root.id} onClick={() => toggle(root.id)} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                <div className="mt-3.5 flex flex-wrap gap-2">
+                  <button type="button" aria-expanded={open === root.id} onClick={() => toggle(root.id)} className={`${BTN_INFO} min-h-10 px-3.5 text-sm`}>
                     {k.subcategories}
                   </button>
                   {canEdit && (
-                    <button type="button" onClick={() => setEditing({ category: null, parentId: root.id })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                    <button type="button" onClick={() => setEditing({ category: null, parentId: root.id })} className={`${BTN_POSITIVE} min-h-10 px-3.5 text-sm`}>
                       <PlusIcon className="h-4 w-4" />
                       {k.addSub}
                     </button>
                   )}
                 </div>
                 {open === root.id && (
-                  <ul className="mt-3 grid gap-3 border-t border-line pt-3">
-                    {(subs[root.id] ?? []).length === 0 && <li className="text-xs text-stone-500">{k.noSubs}</li>}
+                  <ul className="mt-3.5 grid gap-3 border-t border-line pt-3.5">
+                    {(subs[root.id] ?? []).length === 0 && <li className="text-sm text-stone-500">{k.noSubs}</li>}
                     {(subs[root.id] ?? []).map((child, childIndex, list) => (
                       <li key={child.id}>{row(child, list, childIndex, root.id)}</li>
                     ))}
@@ -242,7 +244,7 @@ function CategoryForm({ t, lang, api, editing, siblings, onClose, onDone }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {category && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? c.confirmDelete : c.delete}
               </button>
             )}
@@ -257,13 +259,13 @@ function CategoryForm({ t, lang, api, editing, siblings, onClose, onDone }: {
         </div>
       }
     >
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
         <Field id="cat-name-ar" label={k.nameAr}>
-          <input id="cat-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={INPUT} />
+          <input id="cat-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={CATEGORY_INPUT} />
         </Field>
         <Field id="cat-name-en" label={k.nameEn}>
-          <input id="cat-name-en" type="text" dir="ltr" maxLength={200} value={nameEn} onChange={(event) => setNameEn(event.target.value)} className={INPUT} />
+          <input id="cat-name-en" type="text" dir="ltr" maxLength={200} value={nameEn} onChange={(event) => setNameEn(event.target.value)} className={CATEGORY_INPUT} />
         </Field>
       </form>
     </Modal>

@@ -41,7 +41,9 @@ export function AuthProvider({ session, mock, children }: AuthProviderProps) {
         roles: session.user.roles,
       },
       permissions,
-      branchScope: { isTenantWide: mock, branches: [] },
+      branchScope: mock
+        ? { isTenantWide: true, branches: [] }
+        : (session.branchScope ?? { isTenantWide: false, branches: [] }),
       isMock: mock,
       hasPermission: (key: PermissionKey) => hasPermission(permissions, key),
       hasAnyPermission: (keys: readonly PermissionKey[]) => hasAnyPermission(permissions, keys),

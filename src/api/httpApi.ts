@@ -54,12 +54,17 @@ import {
   type UpdateRoleInput,
 } from './roles'
 import {
+  parseStaffInvitation,
   parseStaffUser,
   validateInviteStaff,
   validateStaffBranches,
+  validateStaffInvitationsQuery,
   validateStaffListQuery,
+  validateUpdateStaff,
   type InviteStaffInput,
+  type ListStaffInvitationsQuery,
   type ListStaffQuery,
+  type UpdateStaffInput,
 } from './staff'
 import {
   parseBranch,
@@ -186,10 +191,60 @@ function parsePagedOrders(data: unknown): PagedResult<AdminOrderListItem> {
   }
 }
 
+const ORDER_STATUS_MAP: Record<string, number> = {
+  new: 0,
+  accepted: 1,
+  rejected: 2,
+  preparing: 3,
+  ready: 4,
+  outfordelivery: 5,
+  completed: 6,
+  delivered: 6,
+  cancelled: 7,
+  canceled: 7,
+  closed: 8,
+}
+
+const FULFILMENT_TYPE_MAP: Record<string, number> = {
+  delivery: 0,
+  pickup: 1,
+}
+
+const PAYMENT_METHOD_MAP: Record<string, number> = {
+  cash: 0,
+  instapay: 1,
+  mobilewallet: 2,
+  wallet: 2,
+}
+
+const PAYMENT_STATUS_MAP: Record<string, number> = {
+  cashdue: 0,
+  pending: 0,
+  unpaid: 0,
+  none: 0,
+  awaitingproof: 1,
+  awaitingverification: 1,
+  proofsubmitted: 2,
+  confirmed: 3,
+  paid: 3,
+  verified: 3,
+  rejected: 4,
+  proofrejected: 4,
+}
+
+function parseEnumCode(value: unknown, map: Record<string, number>): number | null {
+  const num = numberOrNull(value)
+  if (num != null) return num
+  const str = stringOrNull(value)
+  if (!str) return null
+  const key = str.trim().toLowerCase()
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null
+}
+
 function parseOrder(value: unknown): AdminOrderListItem {
   if (!isRecord(value)) throw new ApiError('invalidResponse')
   const orderId = stringOrNull(value.orderId)
-  const status = numberOrNull(value.status)
+  const status = parseEnumCode(value.status, ORDER_STATUS_MAP)
   const total = numberOrNull(value.total)
   const createdAtUtc = stringOrNull(value.createdAtUtc)
   if (!orderId || status == null || total == null || createdAtUtc == null) {
@@ -199,14 +254,14 @@ function parseOrder(value: unknown): AdminOrderListItem {
     orderId,
     orderNumber: stringOrNull(value.orderNumber),
     status,
-    fulfilmentType: numberOrNull(value.fulfilmentType) ?? 0,
+    fulfilmentType: parseEnumCode(value.fulfilmentType, FULFILMENT_TYPE_MAP) ?? 0,
     branchId: stringOrNull(value.branchId) ?? '',
     customerName: stringOrNull(value.customerName),
     total,
     vatAmount: numberOrNull(value.vatAmount),
     createdAtUtc,
-    paymentMethod: numberOrNull(value.paymentMethod),
-    paymentStatus: numberOrNull(value.paymentStatus),
+    paymentMethod: parseEnumCode(value.paymentMethod, PAYMENT_METHOD_MAP),
+    paymentStatus: parseEnumCode(value.paymentStatus, PAYMENT_STATUS_MAP),
   }
 }
 
@@ -242,8 +297,8 @@ function parseOrderDetails(data: unknown): AdminOrderDetails {
   if (isRecord(data.payment)) {
     payment = {
       paymentId: stringOrNull(data.payment.paymentId) ?? '',
-      paymentMethod: numberOrNull(data.payment.paymentMethod),
-      paymentStatus: numberOrNull(data.payment.paymentStatus),
+      paymentMethod: parseEnumCode(data.payment.paymentMethod, PAYMENT_METHOD_MAP),
+      paymentStatus: parseEnumCode(data.payment.paymentStatus, PAYMENT_STATUS_MAP),
       accountIdentifier: stringOrNull(data.payment.accountIdentifier),
       requiresVerificationProof: data.payment.requiresVerificationProof === true,
       proofUrl: stringOrNull(data.payment.proofUrl),
@@ -254,8 +309,8 @@ function parseOrderDetails(data: unknown): AdminOrderDetails {
   return {
     orderId,
     orderNumber: stringOrNull(data.orderNumber),
-    status: numberOrNull(data.status) ?? 0,
-    fulfilmentType: numberOrNull(data.fulfilmentType) ?? 0,
+    status: parseEnumCode(data.status, ORDER_STATUS_MAP) ?? 0,
+    fulfilmentType: parseEnumCode(data.fulfilmentType, FULFILMENT_TYPE_MAP) ?? 0,
     branchId: stringOrNull(data.branchId) ?? '',
     branchNameAr: stringOrNull(data.branchNameAr),
     branchNameEn: stringOrNull(data.branchNameEn),
@@ -810,7 +865,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request(`/api/v1/admin/roles/${requireId(id)}`, { method: 'DELETE', signal })
     },
 
-    // Staff (reference section 17): Owner / RestaurantOwner only, prefix /api/v1/staff
+    // Staff & Invitations (Owner only, prefix /api/v1/staff)
     async listStaff(query: ListStaffQuery = {}, signal?: AbortSignal) {
       validateStaffListQuery(query)
       const response = await request('/api/v1/staff', {
@@ -827,14 +882,40 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parsePaged(readEnvelopeData(response.body), parseStaffUser)
     },
 
+    async listStaffInvitations(query: ListStaffInvitationsQuery = {}, signal?: AbortSignal) {
+      validateStaffInvitationsQuery(query)
+      const response = await request('/api/v1/staff/invitations', {
+        query: {
+          status: query.status,
+          branchId: query.branchId,
+          roleId: query.roleId,
+          search: query.search?.trim() || undefined,
+          pageNumber: query.pageNumber,
+          pageSize: query.pageSize,
+        },
+        signal,
+      })
+      return parsePaged(readEnvelopeData(response.body), parseStaffInvitation)
+    },
+
     async inviteStaff(input: InviteStaffInput, signal?: AbortSignal) {
       validateInviteStaff(input)
       const response = await request('/api/v1/staff/invitations', { method: 'POST', body: input, signal })
-      return parseStaffUser(readEnvelopeData(response.body))
+      return parseStaffInvitation(readEnvelopeData(response.body))
     },
 
     async resendStaffInvitation(id: string, signal?: AbortSignal) {
-      await request(`/api/v1/staff/${requireId(id)}/resend-invitation`, { method: 'POST', signal })
+      await request(`/api/v1/staff/invitations/${requireId(id)}/resend`, { method: 'POST', signal })
+    },
+
+    async cancelStaffInvitation(id: string, signal?: AbortSignal) {
+      await request(`/api/v1/staff/invitations/${requireId(id)}/cancel`, { method: 'POST', signal })
+    },
+
+    async updateStaff(id: string, input: UpdateStaffInput, signal?: AbortSignal) {
+      requireId(id)
+      validateUpdateStaff(input)
+      await request(`/api/v1/staff/${id}`, { method: 'PATCH', body: input, signal })
     },
 
     async changeStaffRole(id: string, roleId: string, signal?: AbortSignal) {
@@ -851,6 +932,10 @@ export function createHttpApi(options: HttpApiOptions): Api {
 
     async deactivateStaff(id: string, signal?: AbortSignal) {
       await request(`/api/v1/staff/${requireId(id)}/deactivate`, { method: 'POST', signal })
+    },
+
+    async reactivateStaff(id: string, signal?: AbortSignal) {
+      await request(`/api/v1/staff/${requireId(id)}/reactivate`, { method: 'POST', signal })
     },
 
     async deleteStaff(id: string, signal?: AbortSignal) {

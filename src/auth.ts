@@ -1,3 +1,5 @@
+import { extractKnownErrorCodeFromBody } from './errorMessages'
+
 // Contract: /swagger/v1/swagger.json on the configured Nawy Orders tenant API
 
 // One image serves every restaurant
@@ -79,18 +81,26 @@ export interface AuthUser {
   permissions: string[]
 }
 
+export interface AssignedBranch {
+  id: string
+  name?: string
+  nameAr?: string
+  nameEn?: string
+  isPrimary?: boolean
+}
+
+export interface BranchScope {
+  isTenantWide: boolean
+  branches: AssignedBranch[]
+}
+
 export interface Session {
   apiOrigin: string
   user: AuthUser
   accessToken: string
   refreshToken: string | null
   expiresAt: number
-}
-
-export interface AssignedBranch {
-  id: string
-  nameAr: string
-  nameEn: string
+  branchScope?: BranchScope
 }
 
 export type AuthErrorCode =
@@ -105,9 +115,39 @@ export type AuthErrorCode =
   | 'configuration'
 
 export class AuthError extends Error {
-  constructor(public readonly code: AuthErrorCode) {
+  constructor(
+    public readonly code: AuthErrorCode,
+    public readonly serverCode: string | null = null,
+  ) {
     super(code)
     this.name = 'AuthError'
+  }
+}
+
+function parseAssignedBranch(value: unknown): AssignedBranch {
+  if (!isRecord(value) || !nonEmptyString(value.id)) throw new AuthError('invalidResponse')
+  const name = nonEmptyString(value.name) ? value.name : undefined
+  const nameAr = nonEmptyString(value.nameAr) ? value.nameAr : undefined
+  const nameEn = nonEmptyString(value.nameEn) ? value.nameEn : undefined
+  if (!name && !nameAr && !nameEn) throw new AuthError('invalidResponse')
+  if (value.isPrimary != null && typeof value.isPrimary !== 'boolean') throw new AuthError('invalidResponse')
+  return {
+    id: value.id,
+    ...(name ? { name } : {}),
+    ...(nameAr ? { nameAr } : {}),
+    ...(nameEn ? { nameEn } : {}),
+    ...(typeof value.isPrimary === 'boolean' ? { isPrimary: value.isPrimary } : {}),
+  }
+}
+
+function parseBranchScope(value: unknown): BranchScope | undefined {
+  if (value == null) return undefined
+  if (!isRecord(value) || typeof value.isTenantWide !== 'boolean' || !Array.isArray(value.branches)) {
+    throw new AuthError('invalidResponse')
+  }
+  return {
+    isTenantWide: value.isTenantWide,
+    branches: value.branches.map(parseAssignedBranch),
   }
 }
 
@@ -130,7 +170,7 @@ async function request(
   body: object,
   signal?: AbortSignal,
   accessToken?: string,
-): Promise<{ status: number; ok: boolean; body: unknown }> {
+): Promise<{ status: number; ok: boolean; body: unknown; serverCode: string | null }> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   let timedOut = false
@@ -158,6 +198,7 @@ async function request(
       signal: controller.signal,
     })
     let payload: unknown = null
+    let serverCode: string | null = null
     if (response.ok) {
       try {
         payload = await response.json()
@@ -165,8 +206,14 @@ async function request(
         if (controller.signal.aborted) throw new DOMException('Request cancelled', 'AbortError')
         throw new AuthError('invalidResponse')
       }
+    } else {
+      try {
+        serverCode = extractKnownErrorCodeFromBody(await response.json())
+      } catch {
+        serverCode = null
+      }
     }
-    return { status: response.status, ok: response.ok, body: payload }
+    return { status: response.status, ok: response.ok, body: payload, serverCode }
   } catch (error) {
     if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
     if (error instanceof AuthError) throw error
@@ -183,9 +230,9 @@ export async function login(email: string, password: string, signal?: AbortSigna
   if (!normalizedEmail || !password) throw new AuthError('invalidCredentials')
 
   const response = await request('/api/v1/auth/login', { email: normalizedEmail, password }, signal)
-  if ([400, 401, 422].includes(response.status)) throw new AuthError('invalidCredentials')
-  if (response.status === 403) throw new AuthError('forbidden')
-  if (response.status === 429) throw new AuthError('rateLimited')
+  if ([400, 401, 422].includes(response.status)) throw new AuthError('invalidCredentials', response.serverCode)
+  if (response.status === 403) throw new AuthError('forbidden', response.serverCode)
+  if (response.status === 429) throw new AuthError('rateLimited', response.serverCode)
   if (!response.ok) throw new AuthError('service')
 
   const envelope = response.body
@@ -206,6 +253,8 @@ export async function login(email: string, password: string, signal?: AbortSigna
     throw new AuthError('invalidResponse')
   }
 
+  const branchScope = parseBranchScope(data.branchScope)
+
   return {
     apiOrigin: API_BASE_URL,
     user: {
@@ -218,6 +267,7 @@ export async function login(email: string, password: string, signal?: AbortSigna
     accessToken: data.accessToken,
     refreshToken: typeof data.refreshToken === 'string' ? data.refreshToken : null,
     expiresAt: Math.min(expiresAt, Date.now() + data.expiresIn * 1000),
+    ...(branchScope ? { branchScope } : {}),
   }
 }
 
@@ -225,6 +275,7 @@ export interface RefreshResult {
   accessToken: string
   refreshToken: string
   expiresAt: number
+  branchScope?: BranchScope
 }
 
 // The server rotates the refresh token on every refresh and revokes the whole // family
@@ -253,9 +304,9 @@ export function refreshSession(session: Session, signal?: AbortSignal): Promise<
   return refreshFlight
 }
 
-function parseRefresh(response: { status: number; ok: boolean; body: unknown }): RefreshResult {
-  if (response.status === 401 || response.status === 403) throw new AuthError('forbidden')
-  if (response.status === 429) throw new AuthError('rateLimited')
+function parseRefresh(response: { status: number; ok: boolean; body: unknown; serverCode?: string | null }): RefreshResult {
+  if (response.status === 401 || response.status === 403) throw new AuthError('forbidden', response.serverCode ?? null)
+  if (response.status === 429) throw new AuthError('rateLimited', response.serverCode ?? null)
   if (!response.ok) throw new AuthError('service')
   const envelope = response.body
   if (!isRecord(envelope) || envelope.isSuccess !== true || !isRecord(envelope.data)) {
@@ -272,10 +323,12 @@ function parseRefresh(response: { status: number; ok: boolean; body: unknown }):
   ) {
     throw new AuthError('invalidResponse')
   }
+  const branchScope = parseBranchScope(data.branchScope)
   return {
     accessToken: data.accessToken,
     refreshToken: data.refreshToken,
     expiresAt: Math.min(expiresAt, Date.now() + data.expiresIn * 1000),
+    ...(branchScope ? { branchScope } : {}),
   }
 }
 
@@ -317,6 +370,15 @@ function browserStorage(name: 'localStorage' | 'sessionStorage'): Storage | null
 
 function isStoredSession(value: unknown): value is Session {
   if (!isRecord(value) || !isRecord(value.user)) return false
+  if (value.branchScope !== undefined) {
+    if (
+      !isRecord(value.branchScope) ||
+      typeof value.branchScope.isTenantWide !== 'boolean' ||
+      !Array.isArray(value.branchScope.branches)
+    ) {
+      return false
+    }
+  }
   return (
     nonEmptyString(value.apiOrigin) &&
     nonEmptyString(value.accessToken) &&

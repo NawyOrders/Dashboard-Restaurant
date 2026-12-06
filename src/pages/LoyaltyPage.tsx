@@ -21,7 +21,7 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_GHOST, BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { loyaltyCopy } from '../manage/loyaltyText'
 import { manageCopy } from '../manage/text'
 
@@ -562,7 +562,7 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
                 <p className="mt-1 text-xs font-bold text-stone-500 tabular-nums">{reward.pointsCost} {l.points}</p>
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                   <Switch checked={reward.isActive} label={`${l.active}: ${name(reward)}`} disabled={busyId === reward.id} onChange={() => void toggle(reward)} />
-                  <button type="button" onClick={() => setEditing({ reward })} className={`${BTN_GHOST} min-h-10 px-3 text-xs`}>
+                  <button type="button" onClick={() => setEditing({ reward })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
                     <EditIcon className="h-4 w-4" />
                     {c.edit}
                   </button>
@@ -717,7 +717,7 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {reward && (
-              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={`${BTN_GHOST} text-brand-700`}>
+              <button type="button" disabled={saving} onClick={() => (confirming ? void remove() : setConfirming(true))} className={btnDanger(confirming)}>
                 {confirming ? l.confirmDelete : c.delete}
               </button>
             )}

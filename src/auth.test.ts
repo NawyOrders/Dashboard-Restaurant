@@ -341,4 +341,47 @@ describe('session refresh', () => {
     respond(body)
     await expect(refreshSession(session())).rejects.toMatchObject({ code: 'invalidResponse' })
   })
+
+  it('hydrates branchScope from login and refresh responses and allows null on customer refresh', async () => {
+    const loginBody = staffLoginResponse('BranchManager')
+    respond({
+      ...loginBody,
+      data: {
+        ...loginBody.data,
+        branchScope: {
+          isTenantWide: false,
+          branches: [{ id: '0195-branch-1', name: 'Nasr City', isPrimary: true }],
+        },
+      },
+    })
+    const loggedIn = await login('staff@example.test', 'Pass123!')
+    expect(loggedIn.branchScope).toEqual({
+      isTenantWide: false,
+      branches: [{ id: '0195-branch-1', name: 'Nasr City', isPrimary: true }],
+    })
+
+    const refreshBody = staffRefreshResponse()
+    respond({
+      ...refreshBody,
+      data: {
+        ...refreshBody.data,
+        branchScope: { isTenantWide: true, branches: [] },
+      },
+    })
+    const refreshed = await refreshSession(loggedIn)
+    expect(refreshed.branchScope).toEqual({ isTenantWide: true, branches: [] })
+
+    const customerRefresh = staffRefreshResponse()
+    respond({ ...customerRefresh, data: { ...customerRefresh.data, branchScope: null } })
+    const customerResult = await refreshSession({ ...loggedIn, refreshToken: 'another-refresh-token' })
+    expect(customerResult.branchScope).toBeUndefined()
+  })
+
+  it('captures allow-listed server error codes on login failure without leaking raw text', async () => {
+    respond({ isSuccess: false, errors: { 'Auth.InactiveAccount': 'Ignored raw message' } }, 401)
+    await expect(login('staff@example.test', 'Pass123!')).rejects.toMatchObject({
+      code: 'invalidCredentials',
+      serverCode: 'Auth.InactiveAccount',
+    })
+  })
 })

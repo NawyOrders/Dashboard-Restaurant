@@ -8,7 +8,7 @@ import { branchScopeCopy } from './branchScopeText'
 const FILTER_THRESHOLD = 8
 
 function branchName(branch: AssignedBranch, lang: Lang): string {
-  return (lang === 'ar' ? branch.nameAr : branch.nameEn) || branch.nameEn || branch.nameAr
+  return (lang === 'ar' ? branch.nameAr : branch.nameEn) || branch.name || branch.nameEn || branch.nameAr || branch.id
 }
 
 type Props = {
@@ -27,7 +27,7 @@ export function BranchSelector({ lang, className = '' }: Props) {
     const needle = filter.trim().toLowerCase()
     if (!needle) return scope.branches
     return scope.branches.filter((branch) =>
-      [branch.nameAr, branch.nameEn].some((name) => name.toLowerCase().includes(needle)),
+      [branch.name, branch.nameAr, branch.nameEn].some((name) => typeof name === 'string' && name.toLowerCase().includes(needle)),
     )
   }, [scope, filter])
 

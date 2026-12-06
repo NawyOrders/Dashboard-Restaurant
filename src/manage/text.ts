@@ -75,26 +75,42 @@ export type ManageCopy = {
     subtitle: string
     invite: string
     empty: string
+    invitationsEmpty: string
+    staffTab: string
+    invitationsTab: string
+    searchPlaceholder: string
+    allStatuses: string
     fullName: string
     email: string
     phone: string
     role: string
     branches: string
-    statuses: Record<string, string>
+    statuses: Record<'Active' | 'Inactive', string>
+    invitationStatuses: Record<'Pending' | 'Expired' | 'Accepted' | 'Cancelled', string>
     resend: string
+    resendWait: string
     resent: string
+    cancelInvitation: string
+    confirmCancelInvitation: string
+    invitationCancelled: string
     invited: string
     emailTaken: string
     roleOrBranch: string
     changeRole: string
+    editStaff: string
+    staffUpdated: string
     invalid: string
     owner: string
+    you: string
     deactivate: string
     confirmDeactivate: string
     deactivated: string
+    reactivate: string
+    reactivated: string
     editBranches: string
     branchesUpdated: string
     atLeastOneBranch: string
+    expiresAt: string
   }
   categories: {
     title: string
@@ -184,6 +200,11 @@ export type ManageCopy = {
     templates: string
     templatesBlank: string
     selectAll: string
+    clearAll: string
+    expandAll: string
+    collapseAll: string
+    searchPermissions: string
+    noMatchingPermissions: string
     dependsOn: string
     permissionsRequired: string
   }
@@ -336,30 +357,46 @@ const ar: ManageCopy = {
     save: 'حفظ الوسيلة',
   },
   staff: {
-    title: 'الموظفون',
-    subtitle: 'ادعُ الموظفين وغيّر أدوارهم',
+    title: 'الموظفون والدعوات',
+    subtitle: 'أدر فريق المطعم والدعوات المرسلة (للمالك فقط)',
     invite: 'دعوة موظف',
-    empty: 'لا يوجد موظفون بعد.',
+    empty: 'لا يوجد موظفون مطابقون.',
+    invitationsEmpty: 'لا توجد دعوات مطابقة.',
+    staffTab: 'الموظفون',
+    invitationsTab: 'الدعوات',
+    searchPlaceholder: 'ابحث بالاسم أو البريد الإلكتروني…',
+    allStatuses: 'كل الحالات',
     fullName: 'الاسم الكامل',
     email: 'البريد الإلكتروني',
     phone: 'الهاتف',
     role: 'الدور',
     branches: 'الفروع',
-    statuses: { Active: 'نشط', Inactive: 'غير نشط', PendingInvitation: 'في انتظار التفعيل' },
+    statuses: { Active: 'نشط', Inactive: 'غير نشط' },
+    invitationStatuses: { Pending: 'معلقة', Expired: 'منتهية الصلاحية', Accepted: 'مقبولة', Cancelled: 'ملغاة' },
     resend: 'إعادة إرسال الدعوة',
+    resendWait: 'إعادة الإرسال خلال',
     resent: 'تمت إعادة إرسال الدعوة',
+    cancelInvitation: 'إلغاء الدعوة',
+    confirmCancelInvitation: 'تأكيد الإلغاء',
+    invitationCancelled: 'تم إلغاء الدعوة',
     invited: 'تم إرسال الدعوة',
     emailTaken: 'في موظف مسجل بنفس الإيميل ده بالفعل.',
     roleOrBranch: 'راجع الدور والفروع المختارة للموظف.',
     changeRole: 'تغيير الدور',
+    editStaff: 'تعديل بيانات الموظف',
+    staffUpdated: 'تم تحديث بيانات الموظف وإلغاء جلساته النشطة',
     invalid: 'تحقق من الحقول: الاسم والبريد صحيحان واختر الدور وفرعاً واحداً على الأقل.',
     owner: 'المالك',
+    you: 'أنت',
     deactivate: 'تعطيل الحساب',
     confirmDeactivate: 'تأكيد التعطيل',
     deactivated: 'تم تعطيل حساب الموظف',
+    reactivate: 'إعادة تفعيل',
+    reactivated: 'تمت إعادة تفعيل الحساب',
     editBranches: 'تعديل الفروع',
     branchesUpdated: 'تم تحديث الفروع',
     atLeastOneBranch: 'اختر فرعاً واحداً على الأقل',
+    expiresAt: 'تنتهي في',
   },
   categories: {
     title: 'أقسام القائمة',
@@ -449,6 +486,11 @@ const ar: ManageCopy = {
     templates: 'ابدأ من قالب',
     templatesBlank: 'ابدأ من الصفر',
     selectAll: 'تحديد الكل',
+    clearAll: 'مسح الكل',
+    expandAll: 'توسيع الكل',
+    collapseAll: 'طي الكل',
+    searchPermissions: 'ابحث في الصلاحيات…',
+    noMatchingPermissions: 'لا توجد صلاحيات مطابقة للبحث.',
     dependsOn: 'يتطلب',
     permissionsRequired: 'اختر صلاحية واحدة على الأقل.',
   },
@@ -601,30 +643,46 @@ const en: ManageCopy = {
     save: 'Save method',
   },
   staff: {
-    title: 'Staff',
-    subtitle: 'Invite staff and change their roles',
+    title: 'Staff & invitations',
+    subtitle: 'Manage team members and sent invitations (Owner only)',
     invite: 'Invite staff',
-    empty: 'No staff yet.',
+    empty: 'No matching staff members.',
+    invitationsEmpty: 'No matching invitations.',
+    staffTab: 'Staff members',
+    invitationsTab: 'Invitations',
+    searchPlaceholder: 'Search by name or email…',
+    allStatuses: 'All statuses',
     fullName: 'Full name',
     email: 'Email',
     phone: 'Phone',
     role: 'Role',
     branches: 'Branches',
-    statuses: { Active: 'Active', Inactive: 'Inactive', PendingInvitation: 'Pending activation' },
+    statuses: { Active: 'Active', Inactive: 'Inactive' },
+    invitationStatuses: { Pending: 'Pending', Expired: 'Expired', Accepted: 'Accepted', Cancelled: 'Cancelled' },
     resend: 'Resend invitation',
+    resendWait: 'Resend in',
     resent: 'Invitation resent',
+    cancelInvitation: 'Cancel invitation',
+    confirmCancelInvitation: 'Confirm cancel',
+    invitationCancelled: 'Invitation cancelled',
     invited: 'Invitation sent',
     emailTaken: 'A staff member already uses this email.',
     roleOrBranch: 'Check the selected role and branches.',
     changeRole: 'Change role',
+    editStaff: 'Edit staff member',
+    staffUpdated: 'Staff updated and active sessions revoked',
     invalid: 'Check the fields: valid name and email, pick a role and at least one branch.',
     owner: 'Owner',
+    you: 'You',
     deactivate: 'Deactivate',
     confirmDeactivate: 'Confirm deactivate',
     deactivated: 'Staff member deactivated',
+    reactivate: 'Reactivate',
+    reactivated: 'Staff account reactivated',
     editBranches: 'Edit branches',
     branchesUpdated: 'Branches updated',
     atLeastOneBranch: 'Select at least one branch',
+    expiresAt: 'Expires',
   },
   categories: {
     title: 'Menu categories',
@@ -714,6 +772,11 @@ const en: ManageCopy = {
     templates: 'Start from a template',
     templatesBlank: 'Start blank',
     selectAll: 'Select all',
+    clearAll: 'Clear all',
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
+    searchPermissions: 'Search permissions…',
+    noMatchingPermissions: 'No matching permissions.',
     dependsOn: 'Requires',
     permissionsRequired: 'Select at least one permission.',
   },

@@ -1,3 +1,4 @@
+import { isOwner, OWNER_ROLES } from '../authz'
 import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 
 // Owner-only loyalty program: /api/v1/admin/loyalty (config, status, rewards)
@@ -10,10 +11,10 @@ export const LOYALTY_REWARD_TYPES: readonly LoyaltyRewardType[] = [
   'FreeDeliveryVoucher',
 ]
 
-export const LOYALTY_OWNER_ROLES: readonly string[] = ['Owner', 'RestaurantOwner']
+export const LOYALTY_OWNER_ROLES: readonly string[] = OWNER_ROLES
 
 export function isLoyaltyOwner(roles: readonly string[] | null | undefined): boolean {
-  return Array.isArray(roles) && roles.some((role) => LOYALTY_OWNER_ROLES.includes(role))
+  return isOwner(roles)
 }
 
 export type LoyaltyPriceRange = { minNetAmount: number; maxNetAmount: number | null; pointsAwarded: number }
