@@ -36,6 +36,20 @@ export function toMinutes(time: string | null): number | null {
   return value >= 0 && value <= MINUTES_PER_DAY ? value : null
 }
 
+/** Formats a 24-hour time string ("16:00" or "16:00:00") into 12-hour AM/PM ("04:00 PM" / "04:00 م"). */
+export function format12HourTime(value: string | null | undefined, lang: 'ar' | 'en'): string {
+  const match = /^(\d{1,2}):(\d{2})/.exec((value ?? '').trim())
+  if (!match) return '--:--'
+  const h24 = Number(match[1])
+  const minute = Number(match[2])
+  if (!Number.isFinite(h24) || !Number.isFinite(minute) || h24 < 0 || h24 > 23 || minute < 0 || minute > 59) {
+    return '--:--'
+  }
+  const period = h24 >= 12 ? (lang === 'ar' ? 'م' : 'PM') : lang === 'ar' ? 'ص' : 'AM'
+  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${String(hour12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`
+}
+
 type Window = { start: number; end: number }
 
 // The window a day opens, in minutes from that day's midnight; end may pass 24h

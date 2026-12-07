@@ -7,10 +7,11 @@ import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
-import { EditIcon, MapPinIcon, PhoneIcon, PlusIcon, SpinnerIcon, TruckIcon } from '../icons'
+import { TimeWheelPicker } from '../components/TimeWheelPicker'
+import { ClockIcon, EditIcon, MapPinIcon, PhoneIcon, PlusIcon, SpinnerIcon, StoreIcon, TruckIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
-import { buildOpenBranchNowPatch, isBranchOpenNow } from '../notifications/branchHours'
+import { buildOpenBranchNowPatch, format12HourTime, isBranchOpenNow, localClock, resolveBranchTimeZone, toMinutes } from '../notifications/branchHours'
 
 export type BranchesPageProps = {
   t: T
@@ -124,6 +125,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
   }
   if (!canView) return <EmptyPanel text={c.noAccess} />
   const name = (branch: BranchDetails) => (lang === 'ar' ? branch.nameAr || branch.nameEn : branch.nameEn || branch.nameAr)
+  const todayDayName = DAYS_OF_WEEK[localClock(new Date(), resolveBranchTimeZone(timeZoneId))?.dayIndex ?? new Date().getDay()]
 
   return (
     <div className="text-[15px] [&_label]:!text-sm [&_span.inline-flex]:!text-xs">
@@ -142,58 +144,126 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
       {state === 'loading' && <LoadingPanel text={c.loading} />}
       {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_350px]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
           <section className="min-w-0">
             {branches.length === 0 && <EmptyPanel text={b.empty} />}
-            <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {branches.map((branch) => (
-                <li key={branch.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5 shadow-card">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 break-words text-base font-extrabold leading-6 text-stone-800">{name(branch)}</h3>
-                    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                      {branch.isPrimary && <Pill tone="gold">{b.primary}</Pill>}
-                      {!branch.isActive && <Pill tone="muted">{b.inactive}</Pill>}
-                      <Pill tone={branch.status === 'Open' ? 'good' : 'bad'}>{b.statuses[branch.status]}</Pill>
-                      {branch.status === 'Open' && branch.isActive && !isBranchOpenNow(branch, timeZoneId) && (
-                        <Pill tone="muted">{b.closedOutsideHours}</Pill>
+            <ul className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              {branches.map((branch) => {
+                const liveOpen = isBranchOpenNow(branch, timeZoneId)
+                const accentBar = !branch.isActive
+                  ? 'bg-stone-300'
+                  : liveOpen
+                    ? 'bg-mint-600'
+                    : branch.status === 'Open'
+                      ? 'bg-gold-400'
+                      : 'bg-rose-500/80'
+                const iconTint = !branch.isActive
+                  ? 'bg-stone-100 text-stone-500'
+                  : liveOpen
+                    ? 'bg-mint-100 text-[#176B4B]'
+                    : branch.status === 'Open'
+                      ? 'bg-gold-50 text-gold-800'
+                      : 'bg-rose-50 text-rose-700'
+                return (
+                  <li
+                    key={branch.id}
+                    className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-card transition-shadow hover:shadow-soft"
+                  >
+                    <div className={`h-1.5 w-full ${accentBar}`} aria-hidden="true" />
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-start gap-3">
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconTint}`} aria-hidden="true">
+                          <StoreIcon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="break-words text-base font-extrabold leading-6 text-ink-900">{name(branch)}</h3>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {branch.isPrimary && <Pill tone="gold">{b.primary}</Pill>}
+                            {!branch.isActive && <Pill tone="muted">{b.inactive}</Pill>}
+                            <Pill tone={branch.status === 'Open' ? 'good' : 'bad'}>{b.statuses[branch.status]}</Pill>
+                            {branch.status === 'Open' && branch.isActive && !liveOpen && (
+                              <Pill tone="muted">{b.closedOutsideHours}</Pill>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 space-y-2 rounded-xl border border-line/70 bg-cream-50/70 px-3.5 py-2.5 text-[13px] text-ink-700">
+                        <p className="flex items-start gap-2 leading-5">
+                          <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                          <span className="min-w-0 break-words">{branch.address}</span>
+                        </p>
+                        {branch.phone && (
+                          <p className="flex items-center gap-2 font-semibold tabular-nums">
+                            <PhoneIcon className="h-4 w-4 shrink-0 text-brand-600" />
+                            <bdi dir="ltr">{branch.phone}</bdi>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink-500">
+                          <ClockIcon className="h-3.5 w-3.5 text-brand-600" />
+                          <span>{b.hours}</span>
+                        </div>
+                        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                          {branch.workingHours.map((hour) => {
+                            const isToday = hour.dayOfWeek === todayDayName
+                            return (
+                              <li
+                                key={hour.dayOfWeek}
+                                className={`flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 text-xs ${
+                                  isToday
+                                    ? 'border-brand-300 bg-brand-50/75 text-brand-900'
+                                    : 'border-line/70 bg-cream-50/40 text-ink-700'
+                                }`}
+                              >
+                                <span className="font-bold">{b.days[hour.dayOfWeek]}</span>
+                                {hour.isClosed ? (
+                                  <span className="w-fit rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-bold text-stone-500">
+                                    {b.closed}
+                                  </span>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold tabular-nums">
+                                    <bdi dir="ltr">{format12HourTime(hour.openTime, lang)}</bdi>
+                                    <span aria-hidden="true">-</span>
+                                    <bdi dir="ltr">{format12HourTime(hour.closeTime, lang)}</bdi>
+                                  </div>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+
+                      {canManage && (
+                        <div className="mt-auto pt-4">
+                          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line/70 pt-3.5">
+                            {branch.isActive && (() => {
+                              const isBusy = togglingId === branch.id
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void toggleBranchNow(branch)}
+                                  className={`${liveOpen ? btnWarning(false) : BTN_PRIMARY} min-h-10 px-3.5 text-sm`}
+                                >
+                                  {isBusy && <SpinnerIcon className="h-4 w-4" />}
+                                  {liveOpen ? b.closeBranchAction : b.openNowAction}
+                                </button>
+                              )
+                            })()}
+                            <button type="button" onClick={() => setEditing({ branch })} className={`${BTN_EDIT} min-h-10 px-3.5 text-sm`}>
+                              <EditIcon className="h-4 w-4" />
+                              {c.edit}
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
-                  <p className="mt-2.5 flex items-start gap-2 text-sm text-stone-500"><MapPinIcon className="mt-0.5 h-4 w-4 shrink-0" />{branch.address}</p>
-                  {branch.phone && <p className="mt-1 flex items-center gap-2 text-sm text-stone-500"><PhoneIcon className="h-4 w-4 shrink-0" /><span dir="ltr">{branch.phone}</span></p>}
-                  <ul className="mt-3 grid grid-cols-1 gap-1 border-t border-line pt-3 text-[13px] text-stone-600 sm:grid-cols-2">
-                    {branch.workingHours.map((hour) => (
-                      <li key={hour.dayOfWeek} className="flex justify-between gap-2">
-                        <span className="font-bold">{b.days[hour.dayOfWeek]}</span>
-                        <span dir="ltr" className="tabular-nums">{hour.isClosed ? b.closed : `${hour.openTime?.slice(0, 5)} - ${hour.closeTime?.slice(0, 5)}`}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {canManage && (
-                    <div className="mt-3.5 flex flex-wrap justify-end gap-2">
-                      {branch.isActive && (() => {
-                        const liveOpen = isBranchOpenNow(branch, timeZoneId)
-                        const isBusy = togglingId === branch.id
-                        return (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void toggleBranchNow(branch)}
-                            className={`${liveOpen ? btnWarning(false) : BTN_PRIMARY} min-h-10 px-3.5 text-sm`}
-                          >
-                            {isBusy && <SpinnerIcon className="h-4 w-4" />}
-                            {liveOpen ? b.closeBranchAction : b.openNowAction}
-                          </button>
-                        )
-                      })()}
-                      <button type="button" onClick={() => setEditing({ branch })} className={`${BTN_EDIT} min-h-10 px-3.5 text-sm`}>
-                        <EditIcon className="h-4 w-4" />
-                        {c.edit}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           </section>
           {delivery && <DeliveryCard lang={lang} api={api} settings={delivery} canManage={canManage} onSaved={(next) => { setDelivery(next); onToast(c.saved) }} onError={() => onToast(c.saveError)} />}
@@ -206,9 +276,15 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
           lang={lang}
           api={api}
           branch={editing.branch}
+          timeZoneId={timeZoneId}
           onClose={() => setEditing(null)}
-          onDone={() => {
+          onDone={(saved) => {
             setEditing(null)
+            setBranches((current) => {
+              const exists = current.some((item) => item.id === saved.id)
+              const next = exists ? current.map((item) => (item.id === saved.id ? saved : item)) : [...current, saved]
+              return next.sort((x, y) => x.sortOrder - y.sortOrder)
+            })
             onToast(c.saved)
             reload()
             onChanged?.()
@@ -247,51 +323,97 @@ function DeliveryCard({ lang, api, settings, canManage, onSaved, onError }: {
     }
   }
   return (
-    <section className="dashboard-panel h-fit p-5">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><TruckIcon className="h-5 w-5" /></span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-extrabold text-stone-800">{b.delivery}</h2>
-          <p className="mt-0.5 text-sm text-stone-500">{b.deliverySub}</p>
+    <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-card lg:sticky lg:top-20">
+      <div className="h-1.5 w-full bg-brand-600" aria-hidden="true" />
+      <div className="p-5">
+        <div className="mb-4 flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><TruckIcon className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-extrabold text-ink-900">{b.delivery}</h2>
+            <p className="mt-0.5 text-sm text-ink-500">{b.deliverySub}</p>
+          </div>
         </div>
+        <form className="grid gap-4 [&_label]:!text-sm [&_p]:!text-xs" onSubmit={(event) => { event.preventDefault(); void save() }}>
+          <Field id="delivery-base" label={b.baseFee}>
+            <input id="delivery-base" type="number" min="0" step="0.01" dir="ltr" value={base} disabled={!canManage} onChange={(event) => setBase(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
+          </Field>
+          <Field id="delivery-km" label={b.feePerKm}>
+            <input id="delivery-km" type="number" min="0" step="0.01" dir="ltr" value={perKm} disabled={!canManage} onChange={(event) => setPerKm(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
+          </Field>
+          <Field id="delivery-radius" label={b.maxRadius} hint={b.maxRadiusHint}>
+            <input id="delivery-radius" type="number" min="0" step="0.1" dir="ltr" value={radius} disabled={!canManage} onChange={(event) => setRadius(event.target.value)} className={`${BRANCH_INPUT} text-start tabular-nums`} />
+          </Field>
+          {canManage && (
+            <button type="submit" disabled={saving} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
+              {saving && <SpinnerIcon className="h-4 w-4" />}
+              {b.saveDelivery}
+            </button>
+          )}
+        </form>
       </div>
-      <form className="grid gap-4 [&_label]:!text-sm [&_p]:!text-xs" onSubmit={(event) => { event.preventDefault(); void save() }}>
-        <Field id="delivery-base" label={b.baseFee}>
-          <input id="delivery-base" type="number" min="0" step="0.01" value={base} disabled={!canManage} onChange={(event) => setBase(event.target.value)} className={BRANCH_INPUT} />
-        </Field>
-        <Field id="delivery-km" label={b.feePerKm}>
-          <input id="delivery-km" type="number" min="0" step="0.01" value={perKm} disabled={!canManage} onChange={(event) => setPerKm(event.target.value)} className={BRANCH_INPUT} />
-        </Field>
-        <Field id="delivery-radius" label={b.maxRadius} hint={b.maxRadiusHint}>
-          <input id="delivery-radius" type="number" min="0" step="0.1" value={radius} disabled={!canManage} onChange={(event) => setRadius(event.target.value)} className={BRANCH_INPUT} />
-        </Field>
-        {canManage && (
-          <button type="submit" disabled={saving} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
-            {saving && <SpinnerIcon className="h-4 w-4" />}
-            {b.saveDelivery}
-          </button>
-        )}
-      </form>
     </section>
   )
 }
 
-function BranchForm({ t, lang, api, branch, onClose, onDone }: {
+function normalizeWorkingHours(hours: BranchWorkingHour[]): BranchWorkingHour[] {
+  return hours.map((hour) =>
+    hour.isClosed
+      ? { dayOfWeek: hour.dayOfWeek, isClosed: true, openTime: null, closeTime: null, closesNextDay: false }
+      : hour,
+  )
+}
+
+function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
   t: T
   lang: Lang
   api: Api
   branch: BranchDetails | null
+  timeZoneId: string | null
   onClose: () => void
-  onDone: () => void
+  onDone: (saved: BranchDetails) => void
 }) {
   const c = manageCopy[lang]
   const b = c.branches
   const [draft, setDraft] = useState<Draft>(() => draftOf(branch))
+  const [statusManuallyChanged, setStatusManuallyChanged] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
-  const patchHour = (index: number, next: Partial<BranchWorkingHour>) =>
-    patch({ workingHours: draft.workingHours.map((hour, i) => (i === index ? { ...hour, ...next } : hour)) })
+  const patchHour = (index: number, next: Partial<BranchWorkingHour>) => {
+    const updatedHours = draft.workingHours.map((hour, i) => {
+      if (i !== index) return hour
+      const merged = { ...hour, ...next }
+      if (!merged.isClosed && (next.openTime !== undefined || next.closeTime !== undefined)) {
+        const openMin = toMinutes(merged.openTime)
+        const closeMin = toMinutes(merged.closeTime)
+        if (openMin !== null && closeMin !== null) {
+          merged.closesNextDay = closeMin <= openMin
+        }
+      }
+      return merged
+    })
+    const nextPatch: Partial<Draft> = { workingHours: updatedHours }
+    if (!statusManuallyChanged && draft.status === 'TemporarilyClosed') {
+      const candidate: BranchDetails = {
+        id: branch?.id ?? 'draft',
+        nameAr: draft.nameAr,
+        nameEn: draft.nameEn,
+        address: draft.address,
+        latitude: null,
+        longitude: null,
+        phone: null,
+        status: 'Open',
+        isActive: draft.isActive,
+        isPrimary: draft.isPrimary,
+        sortOrder: Number(draft.sortOrder) || 0,
+        workingHours: normalizeWorkingHours(updatedHours),
+      }
+      if (isBranchOpenNow(candidate, timeZoneId)) {
+        nextPatch.status = 'Open'
+      }
+    }
+    patch(nextPatch)
+  }
 
   const submit = async () => {
     setError(null)
@@ -299,9 +421,7 @@ function BranchForm({ t, lang, api, branch, onClose, onDone }: {
       setError(b.invalid)
       return
     }
-    const workingHours = draft.workingHours.map((hour) =>
-      hour.isClosed ? { dayOfWeek: hour.dayOfWeek, isClosed: true, openTime: null, closeTime: null, closesNextDay: false } : hour,
-    )
+    const workingHours = normalizeWorkingHours(draft.workingHours)
     const common = {
       nameAr: draft.nameAr.trim(),
       nameEn: draft.nameEn.trim(),
@@ -317,9 +437,8 @@ function BranchForm({ t, lang, api, branch, onClose, onDone }: {
     }
     setSaving(true)
     try {
-      if (branch) await api.updateBranch(branch.id, common)
-      else await api.createBranch(common)
-      onDone()
+      const saved = branch ? await api.updateBranch(branch.id, common) : await api.createBranch(common)
+      onDone(saved)
     } catch {
       setError(c.saveError)
       setSaving(false)
@@ -359,8 +478,16 @@ function BranchForm({ t, lang, api, branch, onClose, onDone }: {
         <Field id="branch-phone" label={b.phone}>
           <input id="branch-phone" type="tel" dir="ltr" value={draft.phone} onChange={(event) => patch({ phone: event.target.value })} className={`${BRANCH_INPUT} text-start`} />
         </Field>
-        <Field id="branch-status" label={b.status}>
-          <select id="branch-status" value={draft.status} onChange={(event) => patch({ status: event.target.value as BranchStatus })} className={BRANCH_INPUT}>
+        <Field id="branch-status" label={b.status} hint={draft.status === 'TemporarilyClosed' ? b.temporarilyClosedHint : undefined}>
+          <select
+            id="branch-status"
+            value={draft.status}
+            onChange={(event) => {
+              setStatusManuallyChanged(true)
+              patch({ status: event.target.value as BranchStatus })
+            }}
+            className={BRANCH_INPUT}
+          >
             {BRANCH_STATUSES.map((value) => <option key={value} value={value}>{b.statuses[value]}</option>)}
           </select>
         </Field>
@@ -386,6 +513,16 @@ function BranchForm({ t, lang, api, branch, onClose, onDone }: {
 
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-sm font-bold text-stone-700">{b.hours}</legend>
+          <div className="hidden items-center gap-2 px-1 pb-1.5 text-xs font-extrabold text-ink-500 sm:grid sm:grid-cols-[110px_44px_1fr_1fr_auto]" aria-hidden="true">
+            <span />
+            <span />
+            <span className="text-center">{b.from}</span>
+            <span className="text-center">{b.to}</span>
+            <span className="invisible flex items-center gap-1.5 text-xs font-bold">
+              <span className="h-3.5 w-3.5" />
+              {b.nextDay}
+            </span>
+          </div>
           <ul className="flex flex-col gap-2">
             {draft.workingHours.map((hour, index) => (
               <li key={hour.dayOfWeek} className="grid grid-cols-[96px_1fr] items-center gap-2 sm:grid-cols-[110px_auto_1fr_1fr_auto]">
@@ -396,8 +533,26 @@ function BranchForm({ t, lang, api, branch, onClose, onDone }: {
                 </div>
                 {!hour.isClosed && (
                   <>
-                    <input aria-label={`${b.days[hour.dayOfWeek]} ${b.opens}`} type="time" value={hour.openTime ?? ''} onChange={(event) => patchHour(index, { openTime: event.target.value })} className={BRANCH_INPUT} />
-                    <input aria-label={`${b.days[hour.dayOfWeek]} ${b.closes}`} type="time" value={hour.closeTime ?? ''} onChange={(event) => patchHour(index, { closeTime: event.target.value })} className={BRANCH_INPUT} />
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-bold text-ink-500 sm:hidden" aria-hidden="true">{b.from}</span>
+                      <TimeWheelPicker
+                        ariaLabel={`${b.days[hour.dayOfWeek]} ${b.opens}`}
+                        lang={lang}
+                        value={hour.openTime}
+                        onChange={(value) => patchHour(index, { openTime: value })}
+                        className={BRANCH_INPUT}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-bold text-ink-500 sm:hidden" aria-hidden="true">{b.to}</span>
+                      <TimeWheelPicker
+                        ariaLabel={`${b.days[hour.dayOfWeek]} ${b.closes}`}
+                        lang={lang}
+                        value={hour.closeTime}
+                        onChange={(value) => patchHour(index, { closeTime: value })}
+                        className={BRANCH_INPUT}
+                      />
+                    </div>
                     <label className="flex items-center gap-1.5 text-xs font-bold text-stone-600">
                       <input type="checkbox" checked={hour.closesNextDay} onChange={(event) => patchHour(index, { closesNextDay: event.target.checked })} />
                       {b.nextDay}

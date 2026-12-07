@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMockApi } from '../api/mockApi'
 import { PERMISSIONS } from '../authz'
 import { translations } from '../i18n'
@@ -19,6 +19,8 @@ function setup(permissions: readonly string[] = ALL) {
 }
 
 describe('branches screen', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('shows no access without branch permissions', async () => {
     setup([PERMISSIONS.menuView])
     expect(await screen.findByText(manageCopy.en.noAccess)).toBeInTheDocument()
@@ -83,5 +85,49 @@ describe('branches screen', () => {
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
     expect(update.mock.calls[1][1]).toEqual({ status: 'TemporarilyClosed' })
+  })
+
+  it('auto-switches TemporarilyClosed to Open and sets closesNextDay when editing today hours to cover now', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2026-12-07 is Monday, 14:53 UTC = 16:53 Africa/Cairo
+    vi.setSystemTime(new Date('2026-12-07T14:53:00Z'))
+
+    const api = createMockApi({ latencyMs: 0 })
+    const listed = await api.listBranches({ pageSize: 100 })
+    await api.updateBranch(listed.items[0].id, {
+      status: 'TemporarilyClosed',
+      workingHours: listed.items[0].workingHours.map((h) =>
+        h.dayOfWeek === 'Monday' ? { dayOfWeek: 'Monday', isClosed: true, openTime: null, closeTime: null, closesNextDay: false } : h,
+      ),
+    })
+
+    const update = vi.spyOn(api, 'updateBranch')
+    const user = userEvent.setup()
+    render(<BranchesPage t={t} lang="en" api={api} permissions={ALL} timeZoneId="Africa/Cairo" onToast={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: manageCopy.en.edit }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(b.status)).toHaveValue('TemporarilyClosed')
+
+    // Enable Monday (defaults to 09:00 - 23:00, which covers 16:53) -> Status flips to Open
+    await user.click(within(dialog).getByRole('switch', { name: `${b.days.Monday}: ${b.closed}` }))
+    expect(within(dialog).getByLabelText(b.status)).toHaveValue('Open')
+
+    // Changing Monday close time via the wheel picker to 02:00 AM auto-checks closesNextDay
+    const closeBtnTrigger = within(dialog).getByRole('button', { name: `${b.days.Monday} ${b.closes}` })
+    await user.click(closeBtnTrigger)
+    const wheelDialog = screen.getByRole('dialog', { name: `${b.days.Monday} ${b.closes}` })
+    await user.click(within(within(wheelDialog).getByRole('listbox', { name: 'Hour' })).getByRole('option', { name: '02' }))
+    await user.click(within(within(wheelDialog).getByRole('listbox', { name: 'Minute' })).getByRole('option', { name: '00' }))
+    await user.click(within(within(wheelDialog).getByRole('listbox', { name: 'Period' })).getByRole('option', { name: 'AM' }))
+    await user.click(within(wheelDialog).getByRole('button', { name: 'Done' }))
+
+    await user.click(within(dialog).getAllByRole('button', { name: manageCopy.en.save })[0])
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    const savedMonday = update.mock.calls[0][1].workingHours?.find((h) => h.dayOfWeek === 'Monday')
+    expect(update.mock.calls[0][1].status).toBe('Open')
+    expect(savedMonday).toMatchObject({ isClosed: false, closeTime: '02:00', closesNextDay: true })
+    expect(await screen.findByRole('button', { name: b.closeBranchAction })).toBeInTheDocument()
+    expect(screen.getByText(b.days.Monday).closest('li')).toHaveTextContent('09:00 AM-02:00 AM')
   })
 })

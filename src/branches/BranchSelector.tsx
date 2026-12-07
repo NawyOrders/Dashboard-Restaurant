@@ -59,18 +59,18 @@ export function BranchSelector({ lang, variant = 'panel', className = '' }: Prop
       <div
         role="group"
         aria-labelledby={labelId}
-        className={`flex items-center gap-2 rounded-xl border border-line bg-cream-50/80 px-2.5 py-1 ${className}`}
+        className={`flex min-w-0 max-w-full items-center gap-1.5 rounded-xl border border-line bg-cream-50/80 px-2 py-1 sm:gap-2 sm:px-2.5 ${className}`}
       >
         <StoreIcon className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-        <span id={labelId} className="text-[11px] font-bold text-ink-500">
+        <span id={labelId} className="hidden text-[11px] font-bold text-ink-500 sm:inline">
           {copy.label}
         </span>
         {selectable ? (
           renderSelect(
-            'h-7 min-w-36 max-w-52 truncate rounded-lg border border-line bg-white px-2.5 text-xs font-bold text-ink-900 transition-colors hover:border-line-strong focus:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200',
+            'h-7 min-w-0 w-full max-w-52 truncate rounded-lg border border-line bg-white px-2 text-xs font-bold text-ink-900 transition-colors hover:border-line-strong focus:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 sm:w-auto sm:min-w-36 sm:px-2.5',
           )
         ) : (
-          <span className="max-w-44 truncate text-xs font-bold text-ink-900" title={branchName(scope.branches[0], lang)}>
+          <span className="max-w-40 truncate text-xs font-bold text-ink-900 sm:max-w-44" title={branchName(scope.branches[0], lang)}>
             {branchName(scope.branches[0], lang)}
           </span>
         )}
