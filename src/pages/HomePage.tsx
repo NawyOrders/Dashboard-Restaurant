@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Api } from '../api/Api'
+import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { BrandContext } from '../brandContext'
 import { loadHomeOverview } from '../homeOverview'
 import { bucketDays, type HomeOverview } from '../reportsFromOrders'
@@ -81,6 +82,10 @@ export default function HomePage({
   const resolvedBrandName = brandName || brand.name
   const resolvedLogoUrl = brandLogoUrl ?? brand.logoUrl
 
+  const branchScope = useOptionalBranchScope()
+  const branchId = branchScope?.selectedBranchId ?? null
+  const allowedBranchIds = branchScope?.allowedBranchIds ?? null
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
   const [overview, setOverview] = useState<HomeOverview | null>(null)
   const [overviewState, setOverviewState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
     api ? 'loading' : 'idle',
@@ -93,7 +98,7 @@ export default function HomePage({
     }
     const controller = new AbortController()
     setOverviewState('loading')
-    loadHomeOverview(api, new Date(), controller.signal)
+    loadHomeOverview(api, new Date(), controller.signal, branchId, allowedBranchIds)
       .then((data) => {
         if (controller.signal.aborted) return
         setOverview(data)
@@ -104,7 +109,8 @@ export default function HomePage({
         setOverviewState('error')
       })
     return () => controller.abort()
-  }, [api, refreshKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, refreshKey, branchId, allowedKey])
 
   const number = new Intl.NumberFormat(numberLocale(lang), { maximumFractionDigits: 0 })
   const real = overview !== null

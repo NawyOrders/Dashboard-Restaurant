@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Lang, T } from '../i18n'
 import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
@@ -89,8 +89,26 @@ function matchesDays(iso: string | undefined, filter: DaysFilter, nowMs: number)
   return nowMs - ts <= days * 24 * 60 * 60 * 1000
 }
 
+function useCompactLayout(): boolean {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false,
+  )
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia('(max-width: 767px)')
+    setCompact(mq.matches)
+    const onChange = (event: MediaQueryListEvent) => setCompact(event.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return compact
+}
+
 export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: Props) {
   const h = t.liveOrders.history
+  const compact = useCompactLayout()
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
@@ -149,7 +167,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
       className="dashboard-panel min-w-0 p-4 sm:p-5"
     >
       {/* Toolbar matching search, status, type, date range, count, and CSV export */}
-      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+      <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         <input
           type="search"
           value={query}
@@ -159,64 +177,68 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
           }}
           placeholder={h.searchPlaceholder}
           aria-label={h.searchPlaceholder}
-          className="h-10 min-w-[210px] flex-1 rounded-xl border border-line bg-white px-3.5 text-xs font-medium text-ink-900 placeholder:text-stone-400 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:max-w-[260px]"
+          className="h-10 w-full rounded-xl border border-line bg-white px-3.5 text-xs font-medium text-ink-900 placeholder:text-stone-400 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:min-w-[210px] sm:max-w-[260px] sm:flex-1"
         />
 
-        <select
-          value={statusFilter}
-          onChange={(event) => {
-            setStatusFilter(event.target.value as StatusFilter)
-            setPage(1)
-          }}
-          aria-label={h.allStatuses}
-          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
-        >
-          <option value="all">{h.allStatuses}</option>
-          <option value="completed">{t.liveOrders.deliveredDone}</option>
-          <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
-        </select>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value as StatusFilter)
+              setPage(1)
+            }}
+            aria-label={h.allStatuses}
+            className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
+          >
+            <option value="all">{h.allStatuses}</option>
+            <option value="completed">{t.liveOrders.deliveredDone}</option>
+            <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
+          </select>
 
-        <select
-          value={typeFilter}
-          onChange={(event) => {
-            setTypeFilter(event.target.value as TypeFilter)
-            setPage(1)
-          }}
-          aria-label={h.allTypes}
-          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
-        >
-          <option value="all">{h.allTypes}</option>
-          <option value="delivery">{t.liveOrders.delivery}</option>
-          <option value="pickup">{t.liveOrders.pickup}</option>
-        </select>
+          <select
+            value={typeFilter}
+            onChange={(event) => {
+              setTypeFilter(event.target.value as TypeFilter)
+              setPage(1)
+            }}
+            aria-label={h.allTypes}
+            className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
+          >
+            <option value="all">{h.allTypes}</option>
+            <option value="delivery">{t.liveOrders.delivery}</option>
+            <option value="pickup">{t.liveOrders.pickup}</option>
+          </select>
 
-        <select
-          value={daysFilter}
-          onChange={(event) => {
-            setDaysFilter(event.target.value as DaysFilter)
-            setPage(1)
-          }}
-          aria-label={h.allDays}
-          className="h-10 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200"
-        >
-          <option value="all">{h.allDays}</option>
-          <option value="today">{h.today}</option>
-          <option value="7">{h.last7Days}</option>
-          <option value="30">{h.last30Days}</option>
-        </select>
+          <select
+            value={daysFilter}
+            onChange={(event) => {
+              setDaysFilter(event.target.value as DaysFilter)
+              setPage(1)
+            }}
+            aria-label={h.allDays}
+            className="col-span-2 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
+          >
+            <option value="all">{h.allDays}</option>
+            <option value="today">{h.today}</option>
+            <option value="7">{h.last7Days}</option>
+            <option value="30">{h.last30Days}</option>
+          </select>
+        </div>
 
-        <span className="px-1 text-xs font-semibold tabular-nums text-ink-500">
-          {h.countLabel(filtered.length)}
-        </span>
+        <div className="flex items-center justify-between gap-2 sm:ms-auto sm:justify-end">
+          <span className="px-1 text-xs font-semibold tabular-nums text-ink-500">
+            {h.countLabel(filtered.length)}
+          </span>
 
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={filtered.length === 0}
-          className="ms-auto inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-        >
-          {h.exportCsv}
-        </button>
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={filtered.length === 0}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+          >
+            {h.exportCsv}
+          </button>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -227,83 +249,34 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
           <p className="text-xs font-semibold text-ink-500">{h.empty}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-separate border-spacing-0 text-start text-xs">
-            <thead>
-              <tr className="bg-brand-50/90 text-ink-900">
-                <th scope="col" className="px-4 py-3 font-extrabold first:rounded-s-xl">
-                  {h.cols.order}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.customer}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.type}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.items}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.total}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.payment}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold">
-                  {h.cols.status}
-                </th>
-                <th scope="col" className="px-4 py-3 font-extrabold last:rounded-e-xl">
-                  {h.cols.time}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/70">
+        <>
+          {compact ? (
+            <ul className="space-y-3">
               {visibleOrders.map((order) => {
                 const isOutForDelivery = order.statusCode === 5
                 return (
-                  <tr key={order.id} className="transition-colors hover:bg-cream-50/70">
-                    <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-ink-900">
+                  <li
+                    key={order.id}
+                    className="rounded-2xl border border-line bg-white p-3.5 shadow-card transition-colors hover:border-brand-200"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-2.5">
                       {onSelectOrder ? (
                         <button
                           type="button"
                           onClick={() => onSelectOrder(order)}
                           title={t.liveOrders.orderDetails}
-                          className="inline-flex items-center rounded-md px-1 -mx-1 font-bold tabular-nums text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800 hover:decoration-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                          className="inline-flex items-center rounded-md px-1 -mx-1 text-xs font-extrabold tabular-nums text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
                         >
                           <bdi>{order.id}</bdi>
                         </button>
                       ) : (
-                        <bdi>{order.id}</bdi>
+                        <span className="text-xs font-extrabold tabular-nums text-ink-900">
+                          <bdi>{order.id}</bdi>
+                        </span>
                       )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-ink-900">{order.customer}</div>
-                      {order.phone && (
-                        <bdi dir="ltr" className="mt-0.5 block text-[11px] tabular-nums text-ink-500">
-                          {order.phone}
-                        </bdi>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className="inline-flex items-center rounded-lg bg-cream-50 px-2.5 py-1 text-[11px] font-semibold text-ink-700 ring-1 ring-line">
-                        {t.liveOrders[order.fulfilment]}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold tabular-nums text-ink-700">
-                      {formatItemsCell(order, t)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-extrabold tabular-nums text-brand-700">
-                      {formatOrderTotal(order.total, lang)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
-                        <PaymentIcon method={order.payment} className="h-3.5 w-3.5 text-brand-600" />
-                        {t.liveOrders[order.payment]}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
+
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           isOutForDelivery
                             ? 'bg-gold-50 text-gold-800'
                             : 'bg-mint-100 text-[#176B4B]'
@@ -311,15 +284,137 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                       >
                         {orderStatusLabel(order, t)}
                       </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-ink-500">
-                      {formatHistoryTimestamp(order.createdAtUtc, lang)}
-                    </td>
-                  </tr>
+                    </div>
+
+                    <div className="mt-2.5 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-start text-sm font-bold text-ink-900">{order.customer}</p>
+                        {order.phone && (
+                          <p className="mt-0.5 text-start text-xs tabular-nums text-ink-500">
+                            <bdi dir="ltr">{order.phone}</bdi>
+                          </p>
+                        )}
+                      </div>
+                      <p className="shrink-0 text-sm font-extrabold tabular-nums text-brand-700">
+                        {formatOrderTotal(order.total, lang)}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-ink-600">
+                      <span className="inline-flex items-center rounded-lg bg-cream-50 px-2 py-1 text-ink-700 ring-1 ring-line">
+                        {t.liveOrders[order.fulfilment]}
+                      </span>
+                      <span className="inline-flex items-center rounded-lg bg-cream-50 px-2 py-1 tabular-nums text-ink-700 ring-1 ring-line">
+                        {formatItemsCell(order, t)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-cream-50 px-2 py-1 text-ink-700 ring-1 ring-line">
+                        <PaymentIcon method={order.payment} className="h-3.5 w-3.5 text-brand-600" />
+                        {t.liveOrders[order.payment]}
+                      </span>
+                      <span className="ms-auto text-[11px] font-medium tabular-nums text-ink-500">
+                        {formatHistoryTimestamp(order.createdAtUtc, lang)}
+                      </span>
+                    </div>
+                  </li>
                 )
               })}
-            </tbody>
-          </table>
+            </ul>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-line/70 [overflow-wrap:normal]">
+              <table className="w-full min-w-[860px] border-separate border-spacing-0 text-start text-xs [overflow-wrap:normal]">
+                <thead>
+                  <tr className="bg-brand-50/90 text-ink-900">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold first:rounded-ts-xl">
+                      {h.cols.order}
+                    </th>
+                    <th scope="col" className="min-w-[170px] whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.customer}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.type}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.items}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.total}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.payment}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold">
+                      {h.cols.status}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-extrabold last:rounded-te-xl">
+                      {h.cols.time}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line/70 bg-white">
+                  {visibleOrders.map((order) => {
+                    const isOutForDelivery = order.statusCode === 5
+                    return (
+                      <tr key={order.id} className="transition-colors hover:bg-cream-50/70">
+                        <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-ink-900">
+                          {onSelectOrder ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectOrder(order)}
+                              title={t.liveOrders.orderDetails}
+                              className="inline-flex items-center rounded-md px-1 -mx-1 font-bold tabular-nums text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800 hover:decoration-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                            >
+                              <bdi>{order.id}</bdi>
+                            </button>
+                          ) : (
+                            <bdi>{order.id}</bdi>
+                          )}
+                        </td>
+                        <td className="min-w-[170px] whitespace-nowrap px-4 py-3.5 text-start">
+                          <div className="text-start font-bold text-ink-900">{order.customer}</div>
+                          {order.phone && (
+                            <div className="mt-0.5 text-start text-[11px] tabular-nums text-ink-500">
+                              <bdi dir="ltr">{order.phone}</bdi>
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span className="inline-flex items-center rounded-lg bg-cream-50 px-2.5 py-1 text-[11px] font-semibold text-ink-700 ring-1 ring-line">
+                            {t.liveOrders[order.fulfilment]}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-semibold tabular-nums text-ink-700">
+                          {formatItemsCell(order, t)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-extrabold tabular-nums text-brand-700">
+                          {formatOrderTotal(order.total, lang)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700">
+                            <PaymentIcon method={order.payment} className="h-3.5 w-3.5 text-brand-600" />
+                            {t.liveOrders[order.payment]}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              isOutForDelivery
+                                ? 'bg-gold-50 text-gold-800'
+                                : 'bg-mint-100 text-[#176B4B]'
+                            }`}
+                          >
+                            {orderStatusLabel(order, t)}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-ink-500">
+                          {formatHistoryTimestamp(order.createdAtUtc, lang)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {totalPages > 1 && (
             <nav
@@ -378,7 +473,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
               </div>
             </nav>
           )}
-        </div>
+        </>
       )}
     </section>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Api } from '../api'
 import type { PaymentBreakdown, PaymentMethodKey, PeakHourPoint, ReportRange, ReportsSummary } from '../api/types'
+import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { Lang, T } from '../i18n'
 import { formatNumber, formatOrderTotal, numberLocale } from '../orders'
 import { buildReportsCsv } from '../reports'
@@ -72,6 +73,10 @@ function smoothPath(points: ReadonlyArray<readonly [number, number]>): string {
 }
 
 export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps) {
+  const branchScope = useOptionalBranchScope()
+  const branchId = branchScope?.selectedBranchId ?? null
+  const allowedBranchIds = branchScope?.allowedBranchIds ?? null
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
   const [range, setRange] = useState<ReportRange>('week')
   const [summary, setSummary] = useState<ReportsSummary | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -80,8 +85,12 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
   useEffect(() => {
     let cancelled = false
     setState('loading')
-    api
-      .getReportsSummary(range)
+    const request = branchId
+      ? api.getReportsSummary(range, undefined, branchId)
+      : allowedBranchIds && allowedBranchIds.length > 0
+        ? api.getReportsSummary(range, undefined, null, allowedBranchIds)
+        : api.getReportsSummary(range)
+    request
       .then((data) => {
         if (cancelled) return
         setSummary(data)
@@ -94,7 +103,8 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
     return () => {
       cancelled = true
     }
-  }, [api, range, reloadKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, branchId, allowedKey, range, reloadKey])
 
   const handleExport = () => {
     if (!summary) return

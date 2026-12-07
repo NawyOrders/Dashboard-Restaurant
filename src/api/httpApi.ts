@@ -1,5 +1,6 @@
 import { parseDailyOffer, toApiTime, validateCreateDailyOffer, type CreateDailyOfferInput, type DailyOfferItemInput } from './dailyOffers'
 import type { Api } from './Api'
+import { loadAllScopedOrders } from '../branches/scopedOrders'
 import { resolveItemImageUrl } from '../media'
 import {
   ApiError,
@@ -1093,18 +1094,28 @@ export function createHttpApi(options: HttpApiOptions): Api {
     },
 
     // The backend has no reports endpoint
-    async getReportsSummary(range: ReportRange, signal?: AbortSignal): Promise<ReportsSummary> {
+    async getReportsSummary(
+      range: ReportRange,
+      signal?: AbortSignal,
+      branchId?: string | null,
+      allowedBranchIds?: readonly string[] | null,
+    ): Promise<ReportsSummary> {
       const now = new Date()
       const window = reportWindow(range, now)
-      const orders: AdminOrderListItem[] = []
-      for (let pageNumber = 1; pageNumber <= REPORT_MAX_PAGES; pageNumber += 1) {
-        const page = await api.listOrders(
-          { fromDate: window.previousFrom.toISOString(), toDate: now.toISOString(), pageNumber, pageSize: REPORT_PAGE_SIZE },
+      const orders = await loadAllScopedOrders(
+        api,
+        {
+          fromDate: window.previousFrom.toISOString(),
+          toDate: now.toISOString(),
+          pageSize: REPORT_PAGE_SIZE,
+        },
+        {
+          branchId,
+          allowedBranchIds,
+          maxPages: REPORT_MAX_PAGES,
           signal,
-        )
-        orders.push(...page.items)
-        if (!page.hasNextPage || page.items.length === 0) break
-      }
+        },
+      )
       const counted = ordersInWindow(orders, window.from, window.to).slice(0, REPORT_DETAIL_LIMIT)
       const details: AdminOrderDetails[] = []
       for (let index = 0; index < counted.length; index += REPORT_DETAIL_BATCH) {

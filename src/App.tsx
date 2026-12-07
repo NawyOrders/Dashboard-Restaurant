@@ -10,6 +10,7 @@ import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
 import { AuthProvider, useAuth } from './authContext'
 import { BranchScopeProvider, useBranchScope } from './branches/BranchScopeProvider'
+import { listScopedOrdersPage } from './branches/scopedOrders'
 import { createApi, isMockErrorRequested, isMockRequested } from './api'
 import type { OrdersHubConfig } from './realtime/ordersHub'
 import { useOrders } from './useOrders'
@@ -17,7 +18,7 @@ import { Login } from './components/Login'
 import { AcceptInvitation, INVITATION_PATHS } from './components/AcceptInvitation'
 import { SetPassword, SET_PASSWORD_PATH } from './components/SetPassword'
 import type { SectionKey } from './types'
-import { filterOrders, mapLiveOrder } from './orders'
+import { mapLiveOrder } from './orders'
 import { MobileDrawer, MobileHeader, Sidebar } from './components/Sidebar'
 import { MenuSectionTabs } from './components/MenuSectionTabs'
 import { Topbar } from './components/Topbar'
@@ -41,7 +42,7 @@ import { setMediaBase } from './media'
 import { BrandContext } from './brandContext'
 import { applyTheme, saveThemeCache } from './theme'
 import { applyFavicon, faviconHref } from './favicon'
-import { CheckIcon, CloseIcon, InfoIcon, SpinnerIcon } from './icons'
+import { CheckIcon, SpinnerIcon } from './icons'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
@@ -189,6 +190,18 @@ export default function App() {
       isMockRequested(typeof window === 'undefined' ? '' : window.location.search)
     : false
 
+  const ownerBranchApi = useMemo(
+    () =>
+      !mockSession && session
+        ? createApi({
+            baseUrl: API_BASE_URL,
+            getAccessToken: () => session.accessToken,
+            mock: false,
+          })
+        : null,
+    [mockSession, session],
+  )
+
   const pathname = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/+$/, '') || '/'
   const isInvitationRoute = INVITATION_PATHS.includes(pathname)
   const isSetPasswordRoute = pathname === SET_PASSWORD_PATH
@@ -213,7 +226,7 @@ export default function App() {
         />
       ) : session ? (
         <AuthProvider session={session} mock={mockSession}>
-          <BranchScopeProvider>
+          <BranchScopeProvider api={ownerBranchApi}>
             <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
           </BranchScopeProvider>
         </AuthProvider>
@@ -237,14 +250,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const roles = auth.user.roles
   const branchScope = useBranchScope()
   const selectedBranchId = branchScope.selectedBranchId
+  const allowedBranchIds = branchScope.allowedBranchIds
+  const allowedBranchKey = allowedBranchIds?.join(',') ?? '*'
   const navigate = useNavigate()
   const location = useLocation()
   const section = sectionFromPath(location.pathname)
   const [branchVersion, setBranchVersion] = useState(0)
   const [branchOverride, setBranchOverride] = useState<BranchDetails | null>(null)
   const [togglingBranch, setTogglingBranch] = useState(false)
-  const [query, setQuery] = useState('')
-  const [modeDismissed, setModeDismissed] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
 
   const search = typeof window === 'undefined' ? '' : window.location.search
@@ -291,8 +304,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     }
     const controller = new AbortController()
     const refresh = () => {
-      remoteApi
-        .listOrders({ pageNumber: 1, pageSize: 100, ...(selectedBranchId ? { branchId: selectedBranchId } : {}) }, controller.signal)
+      listScopedOrdersPage(remoteApi, { pageNumber: 1, pageSize: 100 }, selectedBranchId, allowedBranchIds, controller.signal)
         .then((page) => {
           if (controller.signal.aborted) return
           setActiveOrders(page.items.map((item) => mapLiveOrder(item, lang)).filter((order) => order.status === 'new').length)
@@ -307,7 +319,8 @@ function Dashboard({ session, lang, setLang, onLogout }: {
       controller.abort()
       window.clearInterval(interval)
     }
-  }, [remoteApi, lang, section, ordersVersion, selectedBranchId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteApi, lang, section, ordersVersion, selectedBranchId, allowedBranchKey])
   // Preview pages use the local adapter until their endpoints are confirmed
   const featureApi = useMemo(
     () =>
@@ -322,12 +335,11 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     [api, session],
   )
 
-  // Home and search read the same order list the board uses
+  // Home reads the same order list the board uses
   const ordersApi = api ?? remoteApi
-  const remote = useOrders(ordersApi, lang, selectedBranchId, ordersVersion)
+  const remote = useOrders(ordersApi, lang, selectedBranchId, ordersVersion, allowedBranchIds)
   const baseRows = ordersApi ? remote.rows : []
   const orders = useMemo(() => baseRows.map((row) => ({ ...row })), [baseRows])
-  const filteredOrders = useMemo(() => filterOrders(orders, {}, query), [orders, query])
   // Staff notifications: the bell reads the real inbox
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [muted, setMuted] = useState(() => readMuted())
@@ -349,7 +361,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const unreadCount = notifications.state.unreadCount
   const [titleFlash, setTitleFlash] = useState(false)
   const audioLocked = useAudioLocked()
-  const statusBranch = useStatusBranch(ordersApi ?? null, Boolean(ordersApi), selectedBranchId, branchVersion)
+  const statusBranch = useStatusBranch(ordersApi ?? null, Boolean(ordersApi), selectedBranchId, branchVersion, allowedBranchIds)
   useEffect(() => {
     setBranchOverride(null)
   }, [statusBranch])
@@ -357,10 +369,14 @@ function Dashboard({ session, lang, setLang, onLogout }: {
     branchOverride && statusBranch && branchOverride.id === statusBranch.id
       ? branchOverride
       : statusBranch
-  const isOpen = isBranchOpenNow(effectiveBranch, notifications.timeZoneId)
+  const scopedEffectiveBranch =
+    effectiveBranch && (!selectedBranchId || effectiveBranch.id === selectedBranchId)
+      ? effectiveBranch
+      : null
+  const isOpen = isBranchOpenNow(scopedEffectiveBranch, notifications.timeZoneId)
   const presence = usePresence({
-    branch: effectiveBranch,
-    timeZoneId: effectiveBranch ? resolveBranchTimeZone(notifications.timeZoneId) : notifications.timeZoneId,
+    branch: scopedEffectiveBranch,
+    timeZoneId: scopedEffectiveBranch ? resolveBranchTimeZone(notifications.timeZoneId) : notifications.timeZoneId,
     socket: notifications.status,
     t,
     lang,
@@ -502,17 +518,18 @@ function Dashboard({ session, lang, setLang, onLogout }: {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
-  const canToggleOpen = Boolean(ordersApi && effectiveBranch && can(permissions, PERMISSIONS.branchesManage))
+  const showOpenToggle = Boolean(selectedBranchId)
+  const canToggleOpen = Boolean(showOpenToggle && ordersApi && scopedEffectiveBranch && can(permissions, PERMISSIONS.branchesManage))
 
   const toggleOpen = async () => {
-    if (!ordersApi || !effectiveBranch || !canToggleOpen || togglingBranch) return
+    if (!ordersApi || !scopedEffectiveBranch || !canToggleOpen || togglingBranch) return
     setTogglingBranch(true)
     const closing = isOpen
     const patch = closing
       ? { status: 'TemporarilyClosed' as const }
-      : buildOpenBranchNowPatch(effectiveBranch, notifications.timeZoneId)
+      : buildOpenBranchNowPatch(scopedEffectiveBranch, notifications.timeZoneId)
     try {
-      const updated = await ordersApi.updateBranch(effectiveBranch.id, patch)
+      const updated = await ordersApi.updateBranch(scopedEffectiveBranch.id, patch)
       setBranchOverride(updated)
       setBranchVersion((v) => v + 1)
       showToast(
@@ -541,6 +558,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           t={t}
           active={section}
           isOpen={isOpen}
+          showOpenToggle={showOpenToggle}
           canToggleOpen={canToggleOpen}
           togglePending={togglingBranch}
           brandName={brandName}
@@ -557,13 +575,10 @@ function Dashboard({ session, lang, setLang, onLogout }: {
           <Topbar
             t={t}
             user={session.user}
-            active={section}
-            isOpen={isOpen}
-            query={query}
             unreadCount={unreadCount}
             selectedDate={new Date()}
-            onQueryChange={setQuery}
-            onSearchSubmit={() => navigateSection('home')}
+            menuOpen={drawerOpen}
+            onOpenMenu={() => setDrawerOpen((previous) => !previous)}
             onToggleLang={() => setLang((previous) => previous === 'ar' ? 'en' : 'ar')}
             onLogout={onLogout}
             onOpenNotifications={() => setNotificationsOpen(true)}
@@ -574,6 +589,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
               t={t}
               active={section}
               isOpen={isOpen}
+              showOpenToggle={showOpenToggle}
               canToggleOpen={canToggleOpen}
               togglePending={togglingBranch}
               brandName={brandName}
@@ -584,24 +600,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
               onToggleOpen={() => void toggleOpen()}
               onNavigate={navigateSection}
               onOpenNotifications={() => setNotificationsOpen(true)}
-              menuOpen={drawerOpen}
-              onOpenMenu={() => setDrawerOpen((previous) => !previous)}
             />
-
-            {!modeDismissed && (
-              <aside aria-label={api ? t.auth.mockTitle : t.auth.liveTitle} className="mb-5 flex items-center gap-2.5 rounded-xl border border-gold-300/50 bg-gold-50/70 px-3.5 py-2 text-ink-700">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-200/80 text-gold-800">
-                  <InfoIcon className="h-3.5 w-3.5" />
-                </span>
-                <p className="min-w-0 flex-1 truncate text-xs">
-                  <span className="font-bold text-gold-800">{api ? t.auth.mockTitle : t.auth.liveTitle}</span>
-                  <span className="text-ink-500"> — {api ? t.auth.mockHint : t.auth.liveHint}</span>
-                </p>
-                <button type="button" onClick={() => setModeDismissed(true)} aria-label={t.actions.close} title={t.actions.close} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-white hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
-                  <CloseIcon className="h-3.5 w-3.5" />
-                </button>
-              </aside>
-            )}
 
             <div>
             <Suspense
@@ -619,10 +618,10 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                     <HomePage
                       t={t}
                       lang={lang}
-                      orders={filteredOrders}
+                      orders={orders}
                       api={remoteApi}
                       state={ordersApi ? remote.state : 'ready'}
-                      query={query}
+                      query=""
                       brandName={brandName}
                       isMock={Boolean(api)}
                       refreshKey={ordersVersion}
@@ -645,10 +644,10 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                       storageKey={settingsStorageKey}
                       onToast={showToast}
                       api={ordersApi}
-                      branch={effectiveBranch}
+                      branch={scopedEffectiveBranch}
                       isOpen={isOpen}
                       timeZoneId={notifications.timeZoneId}
-                      canManageBranch={canToggleOpen}
+                      canManageBranch={Boolean(ordersApi && scopedEffectiveBranch && can(permissions, PERMISSIONS.branchesManage))}
                       authSession={{
                         accessToken: session.accessToken,
                         refreshToken: session.refreshToken,
@@ -702,6 +701,7 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         t={t}
         active={section}
         isOpen={isOpen}
+        showOpenToggle={showOpenToggle}
         canToggleOpen={canToggleOpen}
         togglePending={togglingBranch}
         brandName={brandName}

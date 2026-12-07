@@ -102,8 +102,15 @@ async function signIn(role = 'Owner') {
   fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
   fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
   fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
-  await screen.findByText(ar.auth.liveTitle)
+  await screen.findByRole('button', { name: ar.actions.notifications })
   return body.data.refreshToken as string
+}
+
+function triggerLogout() {
+  const trigger = screen.getAllByRole('button').find((el) => el.getAttribute('aria-haspopup') === 'menu')
+  if (!trigger) throw new Error('User menu trigger not found')
+  fireEvent.click(trigger)
+  fireEvent.click(screen.getByRole('menuitem', { name: ar.logout }))
 }
 
 describe('authentication lifecycle', () => {
@@ -132,9 +139,9 @@ describe('authentication lifecycle', () => {
     expect(screen.getByText('Test operator')).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ isSuccess: true })))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     expect(await screen.findByLabelText(ar.auth.password)).toHaveValue('')
-    expect(screen.queryByText(ar.auth.liveTitle)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ar.actions.notifications })).not.toBeInTheDocument()
     expect(consoleError).not.toHaveBeenCalled()
   })
 
@@ -145,7 +152,7 @@ describe('authentication lifecycle', () => {
     // A new tab starts with an empty sessionStorage but shares localStorage
     sessionStorage.clear()
     mount()
-    expect(await screen.findByText(ar.auth.liveTitle)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
   })
 
@@ -165,7 +172,7 @@ describe('authentication lifecycle', () => {
     })
     // The single-use refresh token belongs to the other tab
     expect(fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v1/auth/refresh'))).toBeUndefined()
-    expect(screen.getByText(ar.auth.liveTitle)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
   })
 
   it('signs out when expiry is checked on tab focus', async () => {
@@ -193,7 +200,7 @@ describe('authentication lifecycle', () => {
       expect(String(url)).toContain('/api/v1/auth/refresh')
       expect(JSON.parse(init!.body as string)).toEqual({ refreshToken })
     })
-    expect(screen.getByText(ar.auth.liveTitle)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
   })
 
@@ -243,7 +250,7 @@ describe('authentication lifecycle', () => {
     first.unmount()
     // A reload re-mounts the app from scratch
     mount()
-    expect(await screen.findByText(ar.auth.liveTitle)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
   })
 
@@ -251,7 +258,7 @@ describe('authentication lifecycle', () => {
     const first = mount()
     await signIn()
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ isSuccess: true, statusCode: 200, data: null })))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     await screen.findByLabelText(ar.auth.password)
     first.unmount()
     mount()
@@ -272,7 +279,7 @@ describe('authentication lifecycle', () => {
     mount()
     await signIn()
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     expect(await screen.findByText(ar.auth.revokeFailed)).toBeInTheDocument()
     expect(screen.getByLabelText(ar.auth.password)).toBeVisible()
   })
@@ -282,7 +289,7 @@ describe('authentication lifecycle', () => {
     await signIn()
     let rejectRevoke!: (reason: Error) => void
     fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRevoke = reject }))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
     expect(screen.getByText(ar.auth.emailRequired)).toBeVisible()
     await act(async () => { rejectRevoke(new TypeError('offline')) })
@@ -294,10 +301,10 @@ describe('authentication lifecycle', () => {
     await signIn()
     let rejectRevoke!: (reason: Error) => void
     fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRevoke = reject }))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     await signIn('Staff')
     await act(async () => { rejectRevoke(new TypeError('offline')) })
-    expect(screen.getByText(ar.auth.liveTitle)).toBeVisible()
+    expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeVisible()
     expect(screen.queryByText(ar.auth.revokeFailed)).not.toBeInTheDocument()
   })
 
@@ -306,17 +313,30 @@ describe('authentication lifecycle', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked') })
     mount()
     await signIn()
-    expect(screen.getByText(ar.auth.liveTitle)).toBeVisible()
+    expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeVisible()
   })
 
-  it('resetting authentication clears dashboard search state', async () => {
+  it('hides the mode banner, navbar search bar, and status badge, and moves the sidebar menu button into the navbar', async () => {
     mount()
     await signIn()
-    fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: 'previous-user-search' } })
+    expect(screen.queryByText(ar.auth.liveTitle)).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(ar.searchPlaceholder)).not.toBeInTheDocument()
+    expect(screen.queryByText(ar.nav.open)).not.toBeInTheDocument()
+    expect(screen.queryByText(ar.nav.closed)).not.toBeInTheDocument()
+    const menuButtons = screen.getAllByRole('button', { name: ar.actions.menu })
+    expect(menuButtons).toHaveLength(1)
+    expect(menuButtons[0].closest('header')).toHaveClass('bg-white/85')
+  })
+
+  it('resetting authentication resets dashboard UI state cleanly', async () => {
+    mount()
+    await signIn()
+    await userEvent.click(screen.getByRole('button', { name: ar.actions.notifications }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ isSuccess: true })))
-    fireEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     await signIn('Staff')
-    expect(screen.getAllByRole('searchbox')[0]).toHaveValue('')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -419,13 +439,13 @@ describe('development account defaults', () => {
     fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: `${role}@example.test` } })
     expect(fetchMock).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
-    await screen.findByText(ar.auth.liveTitle)
+    await screen.findByRole('button', { name: ar.actions.notifications })
     const loginCalls = fetchMock.mock.calls.filter(([target]) => String(target).includes('/auth/login'))
     expect(loginCalls).toHaveLength(1)
     expect(JSON.parse(String(loginCalls[0][1]?.body))).toEqual({ email: `${role}@example.test`, password: 'fixture-only' })
     expect(screen.getByText(ar.roles.staff)).toBeVisible()
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ isSuccess: true })))
-    await userEvent.click(screen.getByRole('button', { name: ar.logout }))
+    triggerLogout()
     expect(await screen.findByLabelText(ar.auth.password)).toHaveValue('')
     expect(screen.getByLabelText(ar.auth.email)).toHaveValue('')
   })
@@ -435,7 +455,7 @@ describe('development account defaults', () => {
     mount()
     await userEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
     expect(await screen.findByRole('alert')).toHaveTextContent(ar.auth.error)
-    expect(screen.queryByText(ar.auth.liveTitle)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ar.actions.notifications })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'custom@example.test' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByLabelText(ar.auth.password)).toHaveAttribute('type', 'password')
@@ -469,7 +489,7 @@ describe('sidebar management shortcuts', () => {
     fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
     fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
     fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
-    await screen.findByText(ar.auth.liveTitle)
+    await screen.findByRole('button', { name: ar.actions.notifications })
   }
 
   it('shows all permitted management links directly in the sidebar by priority and hides owner-only staff for managers', async () => {
@@ -571,4 +591,132 @@ describe('sidebar management shortcuts', () => {
       window.history.pushState({}, '', '/')
     },
   )
+
+  it('shows the open/closed toggle only when a single branch is selected and updates that branch', async () => {
+    const branchAId = '00000000-0000-4000-8000-0000000000b1'
+    const branchBId = '00000000-0000-4000-8000-0000000000b2'
+    const makeBranch = (id: string, nameAr: string, nameEn: string, status: 'Open' | 'TemporarilyClosed', isPrimary: boolean) => ({
+      id,
+      nameAr,
+      nameEn,
+      address: 'Address',
+      latitude: null,
+      longitude: null,
+      phone: null,
+      status,
+      isActive: true,
+      isPrimary,
+      sortOrder: isPrimary ? 0 : 1,
+      workingHours: [],
+    })
+    let branchList = [
+      makeBranch(branchAId, 'فرع أ', 'Branch A', 'Open', true),
+      makeBranch(branchBId, 'فرع ب', 'Branch B', 'Open', false),
+    ]
+    const patchedUrls: string[] = []
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/api/v1/admin/branches/') && init?.method === 'PATCH') {
+        patchedUrls.push(url)
+        const updated = makeBranch(branchBId, 'فرع ب', 'Branch B', 'TemporarilyClosed', false)
+        branchList = [branchList[0], updated]
+        return new Response(JSON.stringify({ statusCode: 200, isSuccess: true, data: updated, errors: null }), { status: 200 })
+      }
+      if (url.includes('/api/v1/admin/branches')) {
+        return new Response(JSON.stringify({
+          statusCode: 200,
+          isSuccess: true,
+          errors: null,
+          data: { items: branchList, totalCount: 2, page: 1, pageSize: 100, totalPages: 1, hasPreviousPage: false, hasNextPage: false },
+        }), { status: 200 })
+      }
+      if (url.includes('/api/v1/admin/orders')) {
+        return new Response(JSON.stringify({
+          statusCode: 200,
+          isSuccess: true,
+          errors: null,
+          data: { items: [], totalCount: 0, page: 1, pageSize: 100, totalPages: 1, hasPreviousPage: false, hasNextPage: false },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({}), { status: 404 })
+    })
+
+    const response = staffLoginResponse('BranchManager') as Record<string, unknown>
+    const data = response.data as Record<string, unknown>
+    data.permissions = [PERMISSIONS.ordersView, PERMISSIONS.branchesView, PERMISSIONS.branchesManage]
+    data.branchScope = {
+      isTenantWide: false,
+      branches: [
+        { id: branchAId, nameAr: 'فرع أ', nameEn: 'Branch A', isPrimary: true },
+        { id: branchBId, nameAr: 'فرع ب', nameEn: 'Branch B', isPrimary: false },
+      ],
+    }
+
+    mount()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(response)))
+    fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
+    fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
+    fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
+    await screen.findByRole('button', { name: ar.actions.notifications })
+
+    // Defaults to "All branches" -> open/closed switch must be hidden and both sidebar & navbar branch dropdowns sync
+    const selects = (await screen.findAllByRole('combobox', { name: 'الفرع' })) as HTMLSelectElement[]
+    expect(selects.length).toBeGreaterThanOrEqual(2)
+    expect(selects[0].value).toBe('all')
+    expect(selects[1].value).toBe('all')
+    expect(selects.some((el) => el.closest('header')?.classList.contains('bg-white/85'))).toBe(true)
+    expect(screen.queryByRole('switch', { name: ar.actions.toggleOpen })).not.toBeInTheDocument()
+
+    // Selecting Branch B in one dropdown syncs the other, shows the open/closed switch, and toggles Branch B
+    const topbarSelect = selects.find((el) => el.closest('header')?.classList.contains('bg-white/85')) ?? selects[0]
+    await userEvent.selectOptions(topbarSelect, branchBId)
+    expect(selects.every((el) => el.value === branchBId)).toBe(true)
+    const switches = await screen.findAllByRole('switch', { name: ar.actions.toggleOpen })
+    expect(switches[0]).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(switches[0]).not.toBeDisabled())
+
+    await userEvent.click(switches[0])
+    await waitFor(() => {
+      expect(patchedUrls.some((u) => u.endsWith(`/api/v1/admin/branches/${branchBId}`))).toBe(true)
+    })
+    expect(patchedUrls.some((u) => u.endsWith(`/api/v1/admin/branches/${branchAId}`))).toBe(false)
+
+    // Returning to "All branches" hides the switch again
+    await userEvent.selectOptions(topbarSelect, 'all')
+    expect(screen.queryByRole('switch', { name: ar.actions.toggleOpen })).not.toBeInTheDocument()
+  })
+
+  it('opens the logout option as a dropdown after clicking the user profile trigger', async () => {
+    mount()
+    await signIn()
+    expect(screen.queryByRole('menuitem', { name: ar.logout })).not.toBeInTheDocument()
+
+    const trigger = screen.getAllByRole('button').find((el) => el.getAttribute('aria-haspopup') === 'menu')!
+    expect(trigger).toBeDefined()
+    await userEvent.click(trigger)
+
+    const logoutItem = screen.getByRole('menuitem', { name: ar.logout })
+    expect(logoutItem).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menuitem', { name: ar.logout })).not.toBeInTheDocument()
+  })
+
+  it('places the icon-only sidebar collapse/expand button at the top of the sidebar', async () => {
+    mount()
+    await signIn()
+    const collapseBtn = screen.getByRole('button', { name: ar.actions.close })
+    const aside = collapseBtn.closest('aside')!
+    expect(aside).toHaveClass('dashboard-sidebar')
+    // Must be at the top (inside the first child block), with no text label
+    expect(aside.firstElementChild).toContainElement(collapseBtn)
+    expect(collapseBtn.textContent).toBe('')
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(collapseBtn)
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(collapseBtn).toHaveAttribute('aria-label', ar.actions.menu)
+    expect(collapseBtn.textContent).toBe('')
+  })
 })
