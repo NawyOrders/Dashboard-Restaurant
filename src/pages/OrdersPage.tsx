@@ -68,6 +68,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   const orderPlaced = useOrdersHub(ordersHub)
   const branchScope = useOptionalBranchScope()
   const branchId = branchScope?.selectedBranchId ?? null
+  const allowedBranchIds = branchScope?.allowedBranchIds ?? null
   const announceOrderPlaced = useCallback(
     (payload: OrderPlacedNotificationPayload) => {
       onToast(`${t.liveOrders.newOrder} · ${payload.orderNumber}`)
@@ -76,7 +77,15 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     },
     [onToast, onOrdersChanged, t],
   )
-  const { state, orders: remoteOrders, reload } = useLiveOrders(api, lang, orderPlaced, announceOrderPlaced, branchId, refreshKey)
+  const { state, orders: remoteOrders, reload } = useLiveOrders(
+    api,
+    lang,
+    orderPlaced,
+    announceOrderPlaced,
+    branchId,
+    refreshKey,
+    allowedBranchIds,
+  )
   const [overrides, setOverrides] = useState<Record<string, number>>({})
   const [rejected, setRejected] = useState<string[]>([])
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
@@ -369,7 +378,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
 
   return (
     <div>
-      <BranchSelector lang={lang} />
+      <BranchSelector lang={lang} className="lg:hidden" />
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">

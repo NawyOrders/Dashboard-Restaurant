@@ -3,6 +3,7 @@ import type { Api } from '../api'
 import type { BranchDetails, BranchStatus, BranchWorkingHour, DeliverySettings } from '../api/branches'
 import { BRANCH_STATUSES, DAYS_OF_WEEK } from '../api/branches'
 import { can, PERMISSIONS } from '../authz'
+import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
@@ -63,6 +64,9 @@ function draftOf(branch: BranchDetails | null): Draft {
 export default function BranchesPage({ t, lang, api, permissions, timeZoneId = null, onChanged, onToast }: BranchesPageProps) {
   const c = manageCopy[lang]
   const b = c.branches
+  const branchScope = useOptionalBranchScope()
+  const allowedBranchIds = branchScope?.allowedBranchIds ?? null
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
   const canManage = can(permissions, PERMISSIONS.branchesManage)
   const canView = canManage || can(permissions, PERMISSIONS.branchesView)
   const [branches, setBranches] = useState<BranchDetails[]>([])
@@ -75,11 +79,13 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
   useEffect(() => {
     if (!canView) return
     let cancelled = false
+    const allowedSet = allowedBranchIds && allowedBranchIds.length > 0 ? new Set(allowedBranchIds) : null
     setState('loading')
     Promise.all([api.listBranches({ pageSize: 100 }), api.getDeliverySettings()])
       .then(([page, settings]) => {
         if (cancelled) return
-        setBranches([...page.items].sort((x, y) => x.sortOrder - y.sortOrder))
+        const filtered = allowedSet ? page.items.filter((item) => allowedSet.has(item.id)) : page.items
+        setBranches([...filtered].sort((x, y) => x.sortOrder - y.sortOrder))
         setDelivery(settings)
         setState('ready')
       })
@@ -89,7 +95,8 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
     return () => {
       cancelled = true
     }
-  }, [api, canView, reloadKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, canView, reloadKey, allowedKey])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
   const toggleBranchNow = async (branch: BranchDetails) => {

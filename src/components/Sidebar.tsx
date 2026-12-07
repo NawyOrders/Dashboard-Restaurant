@@ -22,11 +22,13 @@ import {
   WalletIcon,
 } from '../icons'
 import { BrandLogo } from './BrandLogo'
+import { BranchSelector } from '../branches/BranchSelector'
 
 type Props = {
   t: T
   active: SectionKey
   isOpen: boolean
+  showOpenToggle?: boolean
   canToggleOpen?: boolean
   togglePending?: boolean
   brandName: string
@@ -124,6 +126,7 @@ function SidebarBody({
   t,
   active,
   isOpen,
+  showOpenToggle = true,
   canToggleOpen = true,
   togglePending = false,
   brandName,
@@ -163,7 +166,7 @@ function SidebarBody({
 
   return (
     <>
-      <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'} border-b border-white/10 pb-4`}>
+      <div className={`flex ${collapsed ? 'flex-col-reverse items-center gap-2.5' : 'items-center gap-2.5'} border-b border-white/10 pb-4`}>
         <BrandLogo
           size="md"
           name={brandName}
@@ -183,24 +186,39 @@ function SidebarBody({
             </div>
           </div>
         )}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? t.actions.menu : t.actions.close}
+            aria-expanded={!collapsed}
+            title={collapsed ? t.actions.menu : t.actions.close}
+            className="hidden h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:grid"
+          >
+            <CollapseArrow className="h-4 w-4 shrink-0" />
+          </button>
+        )}
       </div>
 
-      {!collapsed ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 backdrop-blur-sm">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full ${isOpen ? 'bg-mint-600 ring-4 ring-mint-600/20' : 'bg-white/40'}`}
-              aria-hidden="true"
-            />
-            <span className="truncate text-xs font-semibold text-white/90">{isOpen ? t.nav.open : t.nav.closed}</span>
+      {!collapsed && <BranchSelector lang={t.dir === 'rtl' ? 'ar' : 'en'} variant="sidebar" />}
+
+      {showOpenToggle &&
+        (!collapsed ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 backdrop-blur-sm">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${isOpen ? 'bg-mint-600 ring-4 ring-mint-600/20' : 'bg-white/40'}`}
+                aria-hidden="true"
+              />
+              <span className="truncate text-xs font-semibold text-white/90">{isOpen ? t.nav.open : t.nav.closed}</span>
+            </div>
+            <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
           </div>
-          <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
-        </div>
-      ) : (
-        <div className="flex justify-center">
-          <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
-        </div>
-      )}
+        ) : (
+          <div className="flex justify-center">
+            <OpenSwitch t={t} isOpen={isOpen} disabled={!canToggleOpen || togglePending} onToggle={onToggleOpen} />
+          </div>
+        ))}
 
       <nav className="flex flex-col gap-1" aria-label={t.nav.label}>
         {!collapsed && (
@@ -310,18 +328,6 @@ function SidebarBody({
             <span className="sr-only">{t.nav.settings}</span>
           )}
         </button>
-
-        {onToggleCollapse && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? t.actions.menu : t.actions.close}
-            className={`hidden h-9 w-full items-center ${collapsed ? 'justify-center' : 'justify-between px-3'} rounded-xl text-xs font-semibold text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:flex`}
-          >
-            {!collapsed && <span>{t.nav.label}</span>}
-            <CollapseArrow className="h-4 w-4 shrink-0" />
-          </button>
-        )}
       </div>
     </>
   )
@@ -393,25 +399,13 @@ export function MobileHeader({
   brandLogoUrl,
   brandSub,
   isOpen,
+  showOpenToggle = true,
   canToggleOpen = true,
   togglePending = false,
   onToggleOpen,
-  onOpenMenu,
-  menuOpen,
-}: Props & { onOpenMenu: () => void; menuOpen: boolean }) {
+}: Props) {
   return (
     <header className="mb-3 flex min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-2.5 shadow-card lg:hidden">
-      <button
-        type="button"
-        onClick={onOpenMenu}
-        aria-label={t.actions.menu}
-        aria-expanded={menuOpen}
-        aria-haspopup="dialog"
-        title={t.actions.menu}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-cream-50/70 text-ink-700 transition-colors hover:bg-cream-100 hover:text-brand-700 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-      >
-        <DotsIcon className="h-5 w-5" />
-      </button>
       <BrandLogo size="sm" name={brandName} logoUrl={brandLogoUrl} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold leading-tight text-ink-900" title={brandName}>
@@ -421,18 +415,20 @@ export function MobileHeader({
           {brandSub}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="hidden text-xs font-semibold text-ink-700 min-[380px]:inline">
-          {isOpen ? t.nav.open : t.nav.closed}
-        </span>
-        <OpenSwitch
-          t={t}
-          isOpen={isOpen}
-          disabled={!canToggleOpen || togglePending}
-          surface="light"
-          onToggle={onToggleOpen}
-        />
-      </div>
+      {showOpenToggle && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden text-xs font-semibold text-ink-700 min-[380px]:inline">
+            {isOpen ? t.nav.open : t.nav.closed}
+          </span>
+          <OpenSwitch
+            t={t}
+            isOpen={isOpen}
+            disabled={!canToggleOpen || togglePending}
+            surface="light"
+            onToggle={onToggleOpen}
+          />
+        </div>
+      )}
     </header>
   )
 }

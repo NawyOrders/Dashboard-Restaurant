@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Api } from '../api'
+import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { BranchDetails, MenuCategory, MenuItem } from '../api/types'
 import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
@@ -45,13 +46,21 @@ function CategoryIcon({ categoryId, className }: { categoryId: string; className
 }
 
 export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
+  const branchScope = useOptionalBranchScope()
+  const scopedBranchId = branchScope?.selectedBranchId ?? null
+  const allowedBranchIds = branchScope?.allowedBranchIds ?? null
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
   const [categories, setCategories] = useState<MenuCategory[] | null>(null)
   const [branches, setBranches] = useState<BranchDetails[]>([])
   const [state, setState] = useState<LoadState>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
-  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null)
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(scopedBranchId)
   const [pending, setPending] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    if (scopedBranchId) setSelectedBranchId(scopedBranchId)
+  }, [scopedBranchId])
 
   useEffect(() => {
     let cancelled = false
@@ -75,10 +84,12 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
   // Availability is per branch: load the branch list to know the toggle target
   useEffect(() => {
     let cancelled = false
+    const allowedSet = allowedBranchIds && allowedBranchIds.length > 0 ? new Set(allowedBranchIds) : null
     api
       .listBranches({ pageSize: 100 })
       .then((page) => {
-        if (!cancelled) setBranches(page.items)
+        if (cancelled) return
+        setBranches(allowedSet ? page.items.filter((item) => allowedSet.has(item.id)) : page.items)
       })
       .catch(() => {
         // Toggles stay disabled-free; a failed toggle rolls back with a toast.
@@ -86,7 +97,8 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
     return () => {
       cancelled = true
     }
-  }, [api])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, allowedKey])
 
   const activeBranch = branches.find((branch) => branch.id === selectedBranchId)
     ?? branches.find((branch) => branch.isPrimary && branch.isActive)

@@ -19,22 +19,27 @@ export function useStatusBranch(
   enabled: boolean,
   selectedBranchId: string | null = null,
   refreshKey = 0,
+  allowedBranchIds: readonly string[] | null = null,
 ): BranchDetails | null {
   const [branch, setBranch] = useState<BranchDetails | null>(null)
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
   useEffect(() => {
     if (!api || !enabled) {
       setBranch(null)
       return
     }
     let cancelled = false
+    const allowedSet = allowedBranchIds && allowedBranchIds.length > 0 ? new Set(allowedBranchIds) : null
     const load = () => {
       api
         .listBranches({ pageSize: 100 })
         .then((result) => {
           if (cancelled) return
-          const picked =
-            (selectedBranchId ? result.items.find((item) => item.id === selectedBranchId) : null) ??
-            pickStatusBranch(result.items)
+          const pool = allowedSet ? result.items.filter((item) => allowedSet.has(item.id)) : result.items
+          const candidates = pool.length > 0 ? pool : result.items
+          const picked = selectedBranchId
+            ? (candidates.find((item) => item.id === selectedBranchId) ?? null)
+            : pickStatusBranch(candidates)
           setBranch(picked)
         })
         .catch(() => {
@@ -47,7 +52,8 @@ export function useStatusBranch(
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [api, enabled, selectedBranchId, refreshKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, enabled, selectedBranchId, allowedKey, refreshKey])
   return branch
 }
 

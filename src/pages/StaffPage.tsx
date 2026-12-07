@@ -282,8 +282,6 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
                   <option value="all">{s.allStatuses}</option>
                   <option value="Pending">{s.invitationStatuses.Pending}</option>
                   <option value="Expired">{s.invitationStatuses.Expired}</option>
-                  <option value="Accepted">{s.invitationStatuses.Accepted}</option>
-                  <option value="Cancelled">{s.invitationStatuses.Cancelled}</option>
                 </select>
               )}
             </div>

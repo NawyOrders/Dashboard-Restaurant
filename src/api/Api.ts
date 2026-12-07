@@ -148,7 +148,7 @@ export interface Api {
   getBranding(etag?: string, signal?: AbortSignal): Promise<BrandingFetchResult>
   listMenu(signal?: AbortSignal): Promise<MenuCategory[]>
   updateMenuItemAvailability(itemId: string, branchId: string, available: boolean, signal?: AbortSignal): Promise<void>
-  getReportsSummary(range: ReportRange, signal?: AbortSignal): Promise<ReportsSummary>
+  getReportsSummary(range: ReportRange, signal?: AbortSignal, branchId?: string | null, allowedBranchIds?: readonly string[] | null): Promise<ReportsSummary>
   getRestaurantSettings(signal?: AbortSignal): Promise<RestaurantSettings>
   updateRestaurantSettings(settings: RestaurantSettings, signal?: AbortSignal): Promise<void>
   // Staff notifications (order alerts and payment proofs), newest first.

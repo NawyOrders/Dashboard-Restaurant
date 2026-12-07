@@ -460,4 +460,27 @@ describe('live orders board', () => {
     expect(await screen.findByText(t.liveOrders.loadError)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.actions.retry })).toBeInTheDocument()
   })
+
+  it('renders responsive order cards on small screens in the History tab and keeps order details clickable', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('767px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    const { user } = setup()
+    await user.click(await screen.findByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
+
+    expect(within(historySection).queryByRole('table')).not.toBeInTheDocument()
+    expect(await within(historySection).findByText('نور خالد')).toBeInTheDocument()
+
+    await user.click(within(historySection).getByRole('button', { name: '#ORD-2837' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { level: 2, name: t.liveOrders.orderDetails })).toBeInTheDocument()
+  })
 })

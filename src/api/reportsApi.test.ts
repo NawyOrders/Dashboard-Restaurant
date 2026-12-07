@@ -91,4 +91,18 @@ describe('getReportsSummary from real orders', () => {
     fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({ isSuccess: false }), { status: 200 }))
     await expect(api().getReportsSummary('month')).rejects.toBeInstanceOf(ApiError)
   })
+
+  it('computes reports only for allowed branches when All branches is selected for a multi-branch user', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/admin/orders/')) return detailBody('d')
+      if (url.includes('branchId=b1')) return page([{ ...ord('a', 20), branchId: 'b1' }, { ...ord('leak', 999), branchId: 'b3' }], 1, 1)
+      if (url.includes('branchId=b2')) return page([{ ...ord('b', 30), branchId: 'b2' }], 1, 1)
+      return page([{ ...ord('c', 500), branchId: 'b3' }], 1, 1)
+    })
+
+    const summary = await api().getReportsSummary('today', undefined, null, ['b1', 'b2'])
+    expect(summary.revenue).toBe(50)
+    expect(summary.orders).toBe(2)
+  })
 })
