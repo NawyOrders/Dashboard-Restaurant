@@ -254,6 +254,35 @@ describe('authentication lifecycle', () => {
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
   })
 
+  it('keeps the selected branch across a full page reload', async () => {
+    const branchAId = '00000000-0000-4000-8000-0000000000b1'
+    const branchBId = '00000000-0000-4000-8000-0000000000b2'
+    const response = staffLoginResponse('BranchManager') as Record<string, unknown>
+    const data = response.data as Record<string, unknown>
+    data.permissions = [PERMISSIONS.ordersView]
+    data.branchScope = {
+      isTenantWide: false,
+      branches: [
+        { id: branchAId, nameAr: 'فرع أ', nameEn: 'Branch A', isPrimary: true },
+        { id: branchBId, nameAr: 'فرع ب', nameEn: 'Branch B', isPrimary: false },
+      ],
+    }
+
+    const first = mount()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(response)))
+    fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
+    fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
+    fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
+    const selects = (await screen.findAllByRole('combobox', { name: 'الفرع' })) as HTMLSelectElement[]
+    await userEvent.selectOptions(selects[0], branchBId)
+    expect(selects[0].value).toBe(branchBId)
+
+    first.unmount()
+    mount()
+    const reloadedSelects = (await screen.findAllByRole('combobox', { name: 'الفرع' })) as HTMLSelectElement[]
+    expect(reloadedSelects.every((el) => el.value === branchBId)).toBe(true)
+  })
+
   it('drops to the login screen after logout, even across a reload', async () => {
     const first = mount()
     await signIn()
@@ -326,6 +355,9 @@ describe('authentication lifecycle', () => {
     const menuButtons = screen.getAllByRole('button', { name: ar.actions.menu })
     expect(menuButtons).toHaveLength(1)
     expect(menuButtons[0].closest('header')).toHaveClass('bg-white/85')
+    const header = menuButtons[0].closest('header')!
+    const timeEl = header.querySelector('time')
+    expect(timeEl).toHaveClass('hidden', 'lg:inline')
   })
 
   it('resetting authentication resets dashboard UI state cleanly', async () => {

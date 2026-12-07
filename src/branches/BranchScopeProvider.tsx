@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Api } from '../api/Api'
 import type { AssignedBranch } from '../auth'
 import { useAuth } from '../authContext'
@@ -19,17 +19,41 @@ export type BranchScopeValue = {
 }
 
 const BranchScopeContext = createContext<BranchScopeValue | null>(null)
+const STORAGE_PREFIX = 'nawy.selectedBranch:'
+
+function readStoredBranch(key: string): BranchSelection | null {
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw && raw.trim() ? raw : null
+  } catch {
+    return null
+  }
+}
+
+function writeStoredBranch(key: string, value: BranchSelection | null): void {
+  try {
+    if (value) window.localStorage.setItem(key, value)
+    else window.localStorage.removeItem(key)
+  } catch {
+    // Storage may be blocked in restricted browser contexts.
+  }
+}
 
 export function BranchScopeProvider({ children, api = null }: { children: ReactNode; api?: Api | null }) {
   const auth = useAuth()
   const isTenantWide = auth.isMock ? true : auth.branchScope.isTenantWide
+  const storageKey = `${STORAGE_PREFIX}${auth.user.id}:${auth.isMock ? 'mock' : 'live'}`
   const [ownerBranches, setOwnerBranches] = useState<AssignedBranch[]>([])
+  const [resolvedOwnerApi, setResolvedOwnerApi] = useState<Api | null>(null)
 
   // Owner login returns branchScope { isTenantWide: true, branches: [] }; fetch tenant branches so Owner can filter by branch.
   const needsOwnerBranches = isTenantWide && !auth.isMock && auth.branchScope.branches.length === 0 && Boolean(api)
+  const waitingForOwnerBranches = needsOwnerBranches && resolvedOwnerApi !== api
+
   useEffect(() => {
     if (!needsOwnerBranches || !api) {
       setOwnerBranches([])
+      setResolvedOwnerApi(null)
       return undefined
     }
     const controller = new AbortController()
@@ -49,9 +73,12 @@ export function BranchScopeProvider({ children, api = null }: { children: ReactN
             isPrimary: branch.isPrimary,
           })),
         )
+        setResolvedOwnerApi(api)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setOwnerBranches([])
+        if (controller.signal.aborted) return
+        setOwnerBranches([])
+        setResolvedOwnerApi(api)
       })
     return () => controller.abort()
   }, [api, needsOwnerBranches])
@@ -69,27 +96,52 @@ export function BranchScopeProvider({ children, api = null }: { children: ReactN
     return (branches.find((branch) => branch.isPrimary) ?? branches[0])?.id ?? null
   }, [branches, canSelectAll])
 
-  const [selected, setSelectedState] = useState<BranchSelection | null>(defaultSelection)
-
-  // A refreshed context may drop a branch: fall back to a still-valid selection
-  useEffect(() => {
-    setSelectedState((previous) => {
-      if (previous === 'all') return canSelectAll ? previous : defaultSelection()
-      if (previous && branches.some((branch) => branch.id === previous)) return previous
+  const resolveValidSelection = useCallback(
+    (candidate: BranchSelection | null): BranchSelection | null => {
+      if (candidate === 'all') return canSelectAll ? 'all' : defaultSelection()
+      if (candidate && branches.some((branch) => branch.id === candidate)) return candidate
       return defaultSelection()
+    },
+    [branches, canSelectAll, defaultSelection],
+  )
+
+  const [selected, setSelectedState] = useState<BranchSelection | null>(() => {
+    const stored = readStoredBranch(storageKey)
+    // Preserve stored branch while Owner's branches are still loading from the API.
+    if (waitingForOwnerBranches && stored) return stored
+    return resolveValidSelection(stored)
+  })
+
+  const prevStorageKeyRef = useRef(storageKey)
+  // A refreshed context may drop a branch: fall back to a still-valid selection once branches are loaded.
+  useEffect(() => {
+    const keyChanged = prevStorageKeyRef.current !== storageKey
+    prevStorageKeyRef.current = storageKey
+    if (waitingForOwnerBranches) return
+    const stored = readStoredBranch(storageKey)
+    setSelectedState((previous) => {
+      const next = resolveValidSelection(keyChanged ? stored : (previous ?? stored))
+      writeStoredBranch(storageKey, next)
+      return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchIds, canSelectAll])
+  }, [storageKey, branchIds, canSelectAll, waitingForOwnerBranches])
 
   const setSelected = useCallback(
     (next: BranchSelection) => {
       if (next === 'all') {
-        if (canSelectAll) setSelectedState('all')
+        if (canSelectAll) {
+          setSelectedState('all')
+          writeStoredBranch(storageKey, 'all')
+        }
         return
       }
-      if (branches.some((branch) => branch.id === next)) setSelectedState(next)
+      if (branches.some((branch) => branch.id === next)) {
+        setSelectedState(next)
+        writeStoredBranch(storageKey, next)
+      }
     },
-    [branches, canSelectAll],
+    [branches, canSelectAll, storageKey],
   )
 
   const value = useMemo<BranchScopeValue>(() => {

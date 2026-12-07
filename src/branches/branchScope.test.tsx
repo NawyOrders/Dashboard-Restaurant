@@ -36,6 +36,7 @@ function renderSelector() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   hoisted.auth = authValue()
 })
 
@@ -154,5 +155,51 @@ describe('BranchSelector', () => {
     const select = screen.getByRole('combobox', { name: 'Branch' }) as HTMLSelectElement
     expect(select.value).toBe('all')
     expect(screen.getByRole('option', { name: 'All branches' })).toBeInTheDocument()
+  })
+
+  it('persists the selected branch across remounts for assigned and async Owner scopes', async () => {
+    hoisted.auth = authValue({ branchScope: { isTenantWide: false, branches: [b1, b2] } })
+    const first = renderSelector()
+    const select = screen.getByRole('combobox', { name: 'Branch' }) as HTMLSelectElement
+    await userEvent.selectOptions(select, b2.id)
+    expect(select.value).toBe(b2.id)
+    first.unmount()
+
+    renderSelector()
+    expect((screen.getByRole('combobox', { name: 'Branch' }) as HTMLSelectElement).value).toBe(b2.id)
+
+    // Also persists when Owner branches load asynchronously after reload
+    const api = {
+      listBranches: vi.fn(async () => ({
+        items: [
+          { ...b1, isActive: true, sortOrder: 0 },
+          { ...b2, isActive: true, sortOrder: 1 },
+        ],
+        totalCount: 2,
+        page: 1,
+        pageSize: 100,
+        totalPages: 1,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      })),
+    } as unknown as Api
+    hoisted.auth = authValue({ user: { id: 'owner-1', fullName: 'Owner', email: 'o@example.test', roles: ['Owner'] }, branchScope: { isTenantWide: true, branches: [] } })
+    const ownerFirst = render(
+      <BranchScopeProvider api={api}>
+        <BranchSelector lang="en" />
+      </BranchScopeProvider>,
+    )
+    const ownerSelect = (await screen.findByRole('combobox', { name: 'Branch' })) as HTMLSelectElement
+    await userEvent.selectOptions(ownerSelect, b2.id)
+    expect(ownerSelect.value).toBe(b2.id)
+    ownerFirst.unmount()
+
+    render(
+      <BranchScopeProvider api={api}>
+        <BranchSelector lang="en" />
+      </BranchScopeProvider>,
+    )
+    const ownerReloaded = (await screen.findByRole('combobox', { name: 'Branch' })) as HTMLSelectElement
+    expect(ownerReloaded.value).toBe(b2.id)
   })
 })

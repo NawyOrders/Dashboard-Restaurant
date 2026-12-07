@@ -36,6 +36,7 @@ export type ManageCopy = {
     latitude: string
     longitude: string
     status: string
+    temporarilyClosedHint: string
     active: string
     makePrimary: string
     sortOrder: string
@@ -43,6 +44,8 @@ export type ManageCopy = {
     closed: string
     opens: string
     closes: string
+    from: string
+    to: string
     nextDay: string
     days: Record<string, string>
     invalid: string
@@ -322,6 +325,7 @@ const ar: ManageCopy = {
     latitude: 'خط العرض',
     longitude: 'خط الطول',
     status: 'الحالة',
+    temporarilyClosedHint: 'الحالة «مغلق مؤقتاً» تُبقي الفرع مغلقاً حتى أثناء أوقات العمل.',
     active: 'الفرع مفعل',
     makePrimary: 'جعله الفرع الرئيسي',
     sortOrder: 'الترتيب',
@@ -329,6 +333,8 @@ const ar: ManageCopy = {
     closed: 'مغلق',
     opens: 'يفتح',
     closes: 'يغلق',
+    from: 'من',
+    to: 'إلى',
     nextDay: 'اليوم التالي',
     days: { Sunday: 'الأحد', Monday: 'الاثنين', Tuesday: 'الثلاثاء', Wednesday: 'الأربعاء', Thursday: 'الخميس', Friday: 'الجمعة', Saturday: 'السبت' },
     invalid: 'تحقق من الحقول: الأسماء والعنوان وساعات العمل.',
@@ -608,6 +614,7 @@ const en: ManageCopy = {
     latitude: 'Latitude',
     longitude: 'Longitude',
     status: 'Status',
+    temporarilyClosedHint: 'Temporarily closed keeps the branch closed even during open working hours.',
     active: 'Branch is active',
     makePrimary: 'Make primary branch',
     sortOrder: 'Sort order',
@@ -615,6 +622,8 @@ const en: ManageCopy = {
     closed: 'Closed',
     opens: 'Opens',
     closes: 'Closes',
+    from: 'From',
+    to: 'To',
     nextDay: 'Next day',
     days: { Sunday: 'Sunday', Monday: 'Monday', Tuesday: 'Tuesday', Wednesday: 'Wednesday', Thursday: 'Thursday', Friday: 'Friday', Saturday: 'Saturday' },
     invalid: 'Check the fields: names, address and working hours.',

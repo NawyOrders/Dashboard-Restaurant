@@ -56,9 +56,9 @@ export function Topbar({
   }, [userMenuOpen])
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-white/85 px-4 py-2.5 backdrop-blur-md sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
-        <div className="flex min-w-0 items-center gap-2.5 lg:flex-1">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-white/85 px-3 py-2.5 backdrop-blur-md sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
           {onOpenMenu && (
             <button
               type="button"
@@ -72,7 +72,8 @@ export function Topbar({
               <DotsIcon className="h-5 w-5" />
             </button>
           )}
-          <time dateTime={toDateKey(selectedDate)} className="truncate text-xs font-medium text-ink-500">
+          <BranchSelector lang={t.dir === 'rtl' ? 'ar' : 'en'} variant="topbar" className="min-w-0 flex-1 sm:flex-initial lg:hidden" />
+          <time dateTime={toDateKey(selectedDate)} className="hidden truncate text-xs font-medium text-ink-500 lg:inline">
             {dateLabel}
           </time>
         </div>
@@ -81,7 +82,7 @@ export function Topbar({
           <BranchSelector lang={t.dir === 'rtl' ? 'ar' : 'en'} variant="topbar" />
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 lg:flex-1">
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:flex-1">
           <button
             type="button"
             onClick={onToggleLang}
