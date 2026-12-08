@@ -30,7 +30,6 @@ export type ChangePasswordInput = {
   currentPassword: string
   newPassword: string
   confirmPassword: string
-  currentRefreshToken?: string | null
 }
 
 export type PasswordChangeToken = {
@@ -67,6 +66,7 @@ async function postAuthed(
   accessToken: string,
   body?: object,
   signal?: AbortSignal,
+  credentials: RequestCredentials = 'omit',
 ): Promise<unknown> {
   if (!API_BASE_URL) throw new ChangePasswordError('configuration')
   if (!accessToken.trim()) throw new ChangePasswordError('unauthorized')
@@ -89,7 +89,7 @@ async function postAuthed(
         Authorization: `Bearer ${accessToken}`,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
-      credentials: 'omit',
+      credentials,
       redirect: 'error',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
@@ -147,16 +147,16 @@ export async function submitPasswordChange(
   validateChangePassword(input)
   if (!passwordChangeToken.trim()) throw new ChangePasswordError('validation')
   await postAuthed(
-    '/api/v1/auth/change-password',
+    '/api/v2/auth/change-password',
     accessToken,
     {
       passwordChangeToken: passwordChangeToken.trim(),
       currentPassword: input.currentPassword,
       newPassword: input.newPassword,
       confirmPassword: input.confirmPassword,
-      ...(input.currentRefreshToken ? { currentRefreshToken: input.currentRefreshToken } : {}),
     },
     signal,
+    'include',
   )
 }
 

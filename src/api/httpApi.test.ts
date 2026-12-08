@@ -155,6 +155,53 @@ describe('HTTP API adapter', () => {
     await expect(api().listOrders()).rejects.toMatchObject({ code, message: code })
   })
 
+  it('refreshes once and retries a 401 request with the updated access token', async () => {
+    let token = 'stale-token'
+    const onUnauthorized = vi.fn(async () => {
+      token = 'fresh-token'
+      return token
+    })
+    const authedApi = createHttpApi({
+      baseUrl: 'https://api.test/',
+      getAccessToken: () => token,
+      onUnauthorized,
+      fetchImpl: fetchMock,
+      timeoutMs: 1_000,
+    })
+
+    respond({ errors: { detail: 'expired' } }, 401)
+    respond(paged([orderItem]))
+
+    const result = await authedApi.listOrders()
+    expect(result.items).toHaveLength(1)
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(headerOf(fetchMock.mock.calls[0][1], 'Authorization')).toBe('Bearer stale-token')
+    expect(headerOf(fetchMock.mock.calls[1][1], 'Authorization')).toBe('Bearer fresh-token')
+  })
+
+  it('does not retry a second 401 after refresh or when refresh returns null', async () => {
+    const onUnauthorized = vi.fn().mockResolvedValueOnce('fresh-token').mockResolvedValueOnce(null)
+    const authedApi = createHttpApi({
+      baseUrl: 'https://api.test/',
+      getAccessToken: () => 'stale-token',
+      onUnauthorized,
+      fetchImpl: fetchMock,
+      timeoutMs: 1_000,
+    })
+
+    respond({ errors: { detail: 'expired' } }, 401)
+    respond({ errors: { detail: 'still unauthorized' } }, 401)
+    await expect(authedApi.listOrders()).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    respond({ errors: { detail: 'expired' } }, 401)
+    await expect(authedApi.listOrders()).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(onUnauthorized).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('rejects malformed envelopes and malformed order rows', async () => {
     respond({ isSuccess: true, data: null })
     await expect(api().listOrders()).rejects.toMatchObject({ code: 'invalidResponse' })

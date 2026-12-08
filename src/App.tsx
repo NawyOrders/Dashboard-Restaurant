@@ -82,6 +82,9 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(() => loadStoredSession())
   const [notice, setNotice] = useState<'sessionExpired' | 'loggedOut' | 'revokeFailed' | null>(null)
   const sessionVersion = useRef(0)
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  const getAccessToken = useCallback(() => sessionRef.current?.accessToken ?? null, [])
   const t = translations[lang]
   // The signed-out screens show the restaurant's own name and logo.
   const loginBrand = useLoginBranding(lang, !session)
@@ -113,50 +116,78 @@ export default function App() {
     if (!session) document.title = `${t.auth.welcome} — ${loginBrandName}`
   }, [lang, t, session, loginBrandName])
 
+  const attemptRefresh = useCallback(async (): Promise<string | null> => {
+    const active = sessionRef.current
+    if (!active || !API_BASE_URL || active.apiOrigin !== API_BASE_URL) return null
+    const version = sessionVersion.current
+    // Another tab may already have rotated this session via the shared HttpOnly cookie
+    const stored = loadStoredSession()
+    if (
+      stored &&
+      stored.user.id === active.user.id &&
+      stored.apiOrigin === active.apiOrigin &&
+      stored.expiresAt > active.expiresAt
+    ) {
+      if (sessionVersion.current === version) {
+        const synced: Session = {
+          ...active,
+          accessToken: stored.accessToken,
+          expiresAt: stored.expiresAt,
+          ...(stored.branchScope !== undefined ? { branchScope: stored.branchScope } : {}),
+        }
+        sessionRef.current = synced
+        setSession(synced)
+        return synced.accessToken
+      }
+      return null
+    }
+    try {
+      const next = await refreshSession(active)
+      if (sessionVersion.current !== version) return null
+      const updated: Session = {
+        ...active,
+        accessToken: next.accessToken,
+        expiresAt: next.expiresAt,
+        ...(next.branchScope !== undefined ? { branchScope: next.branchScope } : {}),
+      }
+      sessionRef.current = updated
+      saveStoredSession(updated)
+      setSession(updated)
+      return updated.accessToken
+    } catch {
+      if (sessionVersion.current === version) {
+        sessionVersion.current += 1
+        sessionRef.current = null
+        setSession(null)
+        setNotice('sessionExpired')
+      }
+      return null
+    }
+  }, [])
+
   useEffect(() => {
     if (!session) return
     let timer: ReturnType<typeof setTimeout>
     const version = sessionVersion.current
+    const canRefresh = Boolean(API_BASE_URL) && session.apiOrigin === API_BASE_URL
     // Refresh 45s before the 10-minute access token expires, unless the session itself started shorter than 90s.
     const REFRESH_LEAD_MS = 45_000
-    const leadMs = session.refreshToken && session.expiresAt - Date.now() > REFRESH_LEAD_MS * 2 ? REFRESH_LEAD_MS : 0
-    const signOutExpired = () => {
-      if (sessionVersion.current !== version) return
-      sessionVersion.current += 1
-      setSession(null)
-      setNotice('sessionExpired')
-      void revokeSession(session)
-    }
+    const leadMs = canRefresh && session.expiresAt - Date.now() > REFRESH_LEAD_MS * 2 ? REFRESH_LEAD_MS : 0
     const checkExpiry = () => {
       clearTimeout(timer)
       const remaining = session.expiresAt - Date.now()
       if (remaining <= leadMs) {
-        // Another tab may already have rotated this session
-        const stored = loadStoredSession()
-        if (
-          stored &&
-          stored.user.id === session.user.id &&
-          stored.apiOrigin === session.apiOrigin &&
-          stored.expiresAt > session.expiresAt
-        ) {
-          if (sessionVersion.current === version) setSession(stored)
+        if (!canRefresh) {
+          if (remaining <= 0 && sessionVersion.current === version) {
+            sessionVersion.current += 1
+            sessionRef.current = null
+            setSession(null)
+            setNotice('sessionExpired')
+          }
           return
         }
-        if (!session.refreshToken) {
-          if (remaining <= 0) signOutExpired()
-          return
-        }
-        // Rotate the session instead of forcing a new login
-        void refreshSession(session).then((next) => {
-          if (sessionVersion.current !== version) return
-          setSession({
-            ...session,
-            accessToken: next.accessToken,
-            refreshToken: next.refreshToken,
-            expiresAt: next.expiresAt,
-            ...(next.branchScope !== undefined ? { branchScope: next.branchScope } : {}),
-          })
-        }, signOutExpired)
+        // Rotate the session via HttpOnly cookie instead of forcing a new login
+        void attemptRefresh()
       } else {
         timer = setTimeout(checkExpiry, Math.min(remaining - leadMs, 2_147_483_647))
       }
@@ -167,11 +198,12 @@ export default function App() {
       clearTimeout(timer)
       window.removeEventListener('focus', checkExpiry)
     }
-  }, [session])
+  }, [session, attemptRefresh])
 
   const handleLogout = () => {
     if (!session) return
     const version = ++sessionVersion.current
+    sessionRef.current = null
     setSession(null)
     setNotice('loggedOut')
     void revokeSession(session).then((revoked) => {
@@ -181,6 +213,7 @@ export default function App() {
 
   const handleSuccess = (next: Session) => {
     sessionVersion.current += 1
+    sessionRef.current = next
     setNotice(null)
     setSession(next)
   }
@@ -195,11 +228,12 @@ export default function App() {
       !mockSession && session
         ? createApi({
             baseUrl: API_BASE_URL,
-            getAccessToken: () => session.accessToken,
+            getAccessToken,
+            onUnauthorized: attemptRefresh,
             mock: false,
           })
         : null,
-    [mockSession, session],
+    [mockSession, session, getAccessToken, attemptRefresh],
   )
 
   const pathname = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/+$/, '') || '/'
@@ -227,7 +261,15 @@ export default function App() {
       ) : session ? (
         <AuthProvider session={session} mock={mockSession}>
           <BranchScopeProvider api={ownerBranchApi}>
-            <Dashboard key={`${session.apiOrigin}:${session.user.id}`} session={session} lang={lang} setLang={setLang} onLogout={handleLogout} />
+            <Dashboard
+              key={`${session.apiOrigin}:${session.user.id}`}
+              session={session}
+              getAccessToken={getAccessToken}
+              onUnauthorized={attemptRefresh}
+              lang={lang}
+              setLang={setLang}
+              onLogout={handleLogout}
+            />
           </BranchScopeProvider>
         </AuthProvider>
       ) : (
@@ -238,8 +280,10 @@ export default function App() {
 }
 
 // The authenticated subtree has its own lifecycle
-function Dashboard({ session, lang, setLang, onLogout }: {
+function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onLogout }: {
   session: Session
+  getAccessToken: () => string | null
+  onUnauthorized: () => Promise<string | null>
   lang: Lang
   setLang: Dispatch<SetStateAction<Lang>>
   onLogout: () => void
@@ -281,10 +325,11 @@ function Dashboard({ session, lang, setLang, onLogout }: {
         ? null
         : createApi({
             baseUrl: API_BASE_URL,
-            getAccessToken: () => session.accessToken,
+            getAccessToken,
+            onUnauthorized,
             mock: false,
           }),
-    [mockMode, session],
+    [mockMode, getAccessToken, onUnauthorized],
   )
   // Live order push settings; the connection itself opens only while the // orders board
   const ordersHub = useMemo<OrdersHubConfig | null>(
@@ -650,7 +695,6 @@ function Dashboard({ session, lang, setLang, onLogout }: {
                       canManageBranch={Boolean(ordersApi && scopedEffectiveBranch && can(permissions, PERMISSIONS.branchesManage))}
                       authSession={{
                         accessToken: session.accessToken,
-                        refreshToken: session.refreshToken,
                         isMock: mockMode,
                       }}
                       onBranchSaved={(updated) => {

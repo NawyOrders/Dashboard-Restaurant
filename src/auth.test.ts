@@ -33,9 +33,10 @@ describe('restaurant staff API adapter', () => {
     expect(result.apiOrigin).toBe(API_BASE_URL)
     expect(result.user.name).toBe('Test operator')
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(`${API_BASE_URL}/api/v1/auth/login`)
+    expect(url).toBe(`${API_BASE_URL}/api/v2/auth/login`)
     expect(JSON.parse(init!.body as string)).toEqual({ email: 'staff@example.test', password: ' original password ' })
-    expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' })
+    expect(init).toMatchObject({ credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' })
+    expect('refreshToken' in result).toBe(false)
     expect(init!.headers).not.toHaveProperty('X-Tenant-Id')
     expect(init!.headers).not.toHaveProperty('Authorization')
   })
@@ -82,7 +83,7 @@ describe('restaurant staff API adapter', () => {
     { userId: null }, { email: '' }, { accessToken: '' }, { accessToken: 'line\r\nbreak' },
     { tokenType: 'Basic' }, { expiresAtUtc: 'not-a-date' },
     { expiresAtUtc: '2000-01-01T00:00:00Z' }, { expiresIn: 0 },
-    { roles: [null] }, { permissions: 'Admin' }, { refreshToken: 3 },
+    { roles: [null] }, { permissions: 'Admin' },
   ])('fails closed on malformed session data %j', async (patch) => {
     const body = staffLoginResponse()
     respond({ ...body, data: { ...body.data, ...patch } })
@@ -91,10 +92,10 @@ describe('restaurant staff API adapter', () => {
 
   it('allows documented nullable roles, permissions and name without invented privileges', async () => {
     const body = staffLoginResponse()
-    respond({ ...body, data: { ...body.data, roles: null, permissions: null, fullName: null, refreshToken: null } })
+    respond({ ...body, data: { ...body.data, roles: null, permissions: null, fullName: null } })
     const result = await login('staff@example.test', 'test')
     expect(result.user).toMatchObject({ name: 'staff@example.test', roles: [], permissions: [] })
-    expect(result.refreshToken).toBeNull()
+    expect('refreshToken' in result).toBe(false)
   })
 
   it('rejects HTML success responses', async () => {
@@ -142,15 +143,19 @@ describe('restaurant staff API adapter', () => {
     expect(setItem).not.toHaveBeenCalled()
   })
 
-  it('revokes the actual refresh token on the same tenant server', async () => {
+  it('revokes the HttpOnly cookie session on the same tenant server and treats 409 as already revoked', async () => {
     respond(staffLoginResponse())
     const session = await login('staff@example.test', 'test')
     respond({ isSuccess: true, statusCode: 200, data: null })
     expect(await revokeSession(session)).toBe(true)
     const [url, init] = fetchMock.mock.calls[1]
-    expect(url).toBe(`${API_BASE_URL}/api/v1/auth/revoke`)
-    expect(JSON.parse(init!.body as string).refreshToken).toBe(session.refreshToken)
+    expect(url).toBe(`${API_BASE_URL}/api/v2/auth/revoke`)
+    expect(init?.credentials).toBe('include')
+    expect(JSON.parse(init!.body as string)).toEqual({ reason: 'User signed out of restaurant dashboard' })
     expect(init!.headers).toHaveProperty('Authorization', `Bearer ${session.accessToken}`)
+
+    respond({ errors: { detail: 'RefreshToken.AlreadyRevoked' } }, 409)
+    expect(await revokeSession(session)).toBe(true)
   })
 
   it('reports failed revocation without throwing', async () => {
@@ -167,25 +172,34 @@ describe('restaurant staff API adapter', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('removes only the obsolete demo session, tolerating blocked storage', () => {
+  it('removes obsolete legacy and refreshToken keys, tolerating blocked storage', () => {
     const remove = vi.spyOn(Storage.prototype, 'removeItem')
     clearLegacySession()
     expect(remove).toHaveBeenCalledWith('nawy_session')
-    expect(remove).toHaveBeenCalledTimes(1)
+    expect(remove).toHaveBeenCalledWith('refreshToken')
     remove.mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError') })
     expect(clearLegacySession).not.toThrow()
   })
 
-  it('replays the rotated tokens when a stale caller refreshes the same token again', async () => {
+  it('replays the refreshed token when a stale caller refreshes for the same access token again', async () => {
     respond(staffLoginResponse())
     const session = await login('staff@example.test', 'test')
     respond(staffRefreshResponse())
     const first = await refreshSession(session)
-    expect(first.refreshToken).toBe('test-refresh-token-rotated')
-    // A second refresh attempt with the OLD
+    expect(first.accessToken).toBe('test-access-token-rotated')
+    // A second refresh attempt triggered by the same stale access token
     const second = await refreshSession(session)
     expect(second).toEqual(first)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('strips any legacy refreshToken field when loading or saving sessions', async () => {
+    respond(staffLoginResponse())
+    const session = await login('staff@example.test', 'test')
+    localStorage.setItem('nawy_dashboard_session', JSON.stringify({ ...session, refreshToken: 'legacy-rt' }))
+    const loaded = loadStoredSession()
+    expect(loaded).toEqual(session)
+    expect(JSON.parse(localStorage.getItem('nawy_dashboard_session')!)).not.toHaveProperty('refreshToken')
   })
 
   it('stores and restores the session for the same API origin only', async () => {
@@ -284,30 +298,31 @@ describe('tenant API origin resolution', () => {
 })
 
 describe('session refresh', () => {
-  // A finished refresh replays its rotated pair to a caller still holding the // revoked
+  // Unique access token per test fixture so module-level back-to-back dedupe stays scoped cleanly
   let tokenSeq = 0
   const session = () => ({
     apiOrigin: API_BASE_URL,
     user: { id: '1', name: 'n', email: 'e', roles: [], permissions: [] },
-    accessToken: 'old-access',
-    refreshToken: `old-refresh-${++tokenSeq}`,
+    accessToken: `old-access-${++tokenSeq}`,
     expiresAt: Date.now() - 1,
   })
 
-  it('sends the current refresh token and returns the rotated pair', async () => {
+  it('sends an empty-body credentialed request and returns the new access token', async () => {
     respond(staffRefreshResponse())
     const s = session()
     const result = await refreshSession(s)
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(`${API_BASE_URL}/api/v1/auth/refresh`)
-    expect(JSON.parse(init!.body as string)).toEqual({ refreshToken: s.refreshToken })
+    expect(url).toBe(`${API_BASE_URL}/api/v2/auth/refresh`)
+    expect(init?.credentials).toBe('include')
+    expect(init?.body).toBeUndefined()
+    expect(init?.headers).not.toHaveProperty('Content-Type')
     expect(result).toMatchObject({
       accessToken: 'test-access-token-rotated',
-      refreshToken: 'test-refresh-token-rotated',
     })
+    expect('refreshToken' in result).toBe(false)
   })
 
-  it('shares one in-flight request so the single-use token is never sent twice', async () => {
+  it('shares one in-flight request so the HttpOnly refresh cookie is never sent twice', async () => {
     respond(staffRefreshResponse())
     const s = session()
     const [first, second] = await Promise.all([refreshSession(s), refreshSession(s)])
@@ -315,7 +330,7 @@ describe('session refresh', () => {
     expect(second).toBe(first)
   })
 
-  it('replays the rotated pair to a remount still holding the revoked token', async () => {
+  it('replays the refreshed access token to a remount still holding the stale token', async () => {
     respond(staffRefreshResponse())
     const s = session()
     const first = await refreshSession(s)
@@ -324,22 +339,14 @@ describe('session refresh', () => {
     expect(second).toBe(first)
   })
 
-  it.each([[401, 'forbidden'], [403, 'forbidden'], [429, 'rateLimited'], [500, 'service'], [503, 'service']])('maps refresh HTTP %s to a safe error', async (status, code) => {
+  it.each([[401, 'unauthorized'], [403, 'forbidden'], [429, 'rateLimited'], [500, 'service'], [503, 'service']])('maps refresh HTTP %s to a safe error', async (status, code) => {
     respond({ errors: { detail: 'Sensitive server error not for display' } }, status as number)
     await expect(refreshSession(session())).rejects.toMatchObject({ code, message: code })
   })
 
-  it('does not call the server when the session has no refresh token', async () => {
-    await expect(refreshSession({ ...session(), refreshToken: null })).rejects.toMatchObject({ code: 'configuration' })
+  it('does not call the server when the session origin mismatches', async () => {
+    await expect(refreshSession({ ...session(), apiOrigin: 'https://other.example.test' })).rejects.toMatchObject({ code: 'configuration' })
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects when the server omits the rotated refresh token', async () => {
-    const body = staffRefreshResponse()
-    // @ts-expect-error verifies runtime validation of the contract
-    delete body.data.refreshToken
-    respond(body)
-    await expect(refreshSession(session())).rejects.toMatchObject({ code: 'invalidResponse' })
   })
 
   it('hydrates branchScope from login and refresh responses and allows null on customer refresh', async () => {
@@ -373,7 +380,7 @@ describe('session refresh', () => {
 
     const customerRefresh = staffRefreshResponse()
     respond({ ...customerRefresh, data: { ...customerRefresh.data, branchScope: null } })
-    const customerResult = await refreshSession({ ...loggedIn, refreshToken: 'another-refresh-token' })
+    const customerResult = await refreshSession({ ...loggedIn, accessToken: 'another-access-token' })
     expect(customerResult.branchScope).toBeUndefined()
   })
 

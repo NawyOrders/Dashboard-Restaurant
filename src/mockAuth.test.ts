@@ -9,7 +9,7 @@ describe('createMockSession', () => {
     expect(session.apiOrigin).toBe(MOCK_API_ORIGIN)
     expect(session.user.roles).toEqual([serverRole])
     expect(session.user.permissions.length).toBeGreaterThan(0)
-    expect(session.refreshToken).toBeNull()
+    expect('refreshToken' in session).toBe(false)
     expect(session.expiresAt).toBeGreaterThan(Date.now())
     expect(session.accessToken).toContain('mock.')
   })
