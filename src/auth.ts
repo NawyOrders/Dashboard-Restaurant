@@ -98,7 +98,6 @@ export interface Session {
   apiOrigin: string
   user: AuthUser
   accessToken: string
-  refreshToken: string | null
   expiresAt: number
   branchScope?: BranchScope
 }
@@ -165,9 +164,11 @@ function stringArray(value: unknown): string[] {
   return value
 }
 
+type AuthEndpoint = '/api/v2/auth/login' | '/api/v2/auth/revoke' | '/api/v2/auth/refresh'
+
 async function request(
-  path: '/api/v1/auth/login' | '/api/v1/auth/revoke' | '/api/v1/auth/refresh',
-  body: object,
+  path: AuthEndpoint,
+  body?: object,
   signal?: AbortSignal,
   accessToken?: string,
 ): Promise<{ status: number; ok: boolean; body: unknown; serverCode: string | null }> {
@@ -186,15 +187,15 @@ async function request(
       method: 'POST',
       headers: {
         Accept: 'application/json',
-        'Content-Type': 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      // Do not send browser cookies or follow redirects with credentials.
-      credentials: 'omit',
+      // Send and accept HttpOnly refresh cookies scoped to /api/v2/auth without following redirects.
+      credentials: 'include',
       redirect: 'error',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
-      body: JSON.stringify(body),
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       signal: controller.signal,
     })
     let payload: unknown = null
@@ -224,12 +225,35 @@ async function request(
   }
 }
 
+function parseAccessTokenFields(data: Record<string, unknown>): {
+  accessToken: string
+  expiresAt: number
+  branchScope?: BranchScope
+} {
+  const expiresAt = typeof data.expiresAtUtc === 'string' ? Date.parse(data.expiresAtUtc) : NaN
+  if (
+    !nonEmptyString(data.accessToken) || /[\r\n]/.test(data.accessToken) ||
+    typeof data.tokenType !== 'string' || data.tokenType.toLowerCase() !== 'bearer' ||
+    !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
+    typeof data.expiresIn !== 'number' || !Number.isFinite(data.expiresIn) || data.expiresIn <= 0
+  ) {
+    throw new AuthError('invalidResponse')
+  }
+  const branchScope = parseBranchScope(data.branchScope)
+  return {
+    accessToken: data.accessToken,
+    expiresAt: Math.min(expiresAt, Date.now() + data.expiresIn * 1000),
+    ...(branchScope ? { branchScope } : {}),
+  }
+}
+
 export async function login(email: string, password: string, signal?: AbortSignal): Promise<Session> {
   if (!API_BASE_URL) throw new AuthError('configuration')
   const normalizedEmail = email.trim()
   if (!normalizedEmail || !password) throw new AuthError('invalidCredentials')
 
-  const response = await request('/api/v1/auth/login', { email: normalizedEmail, password }, signal)
+  lastRefresh = null
+  const response = await request('/api/v2/auth/login', { email: normalizedEmail, password }, signal)
   if ([400, 401, 422].includes(response.status)) throw new AuthError('invalidCredentials', response.serverCode)
   if (response.status === 403) throw new AuthError('forbidden', response.serverCode)
   if (response.status === 429) throw new AuthError('rateLimited', response.serverCode)
@@ -241,19 +265,10 @@ export async function login(email: string, password: string, signal?: AbortSigna
     throw new AuthError('invalidResponse')
   }
   const data = envelope.data
-  const expiresAt = typeof data.expiresAtUtc === 'string' ? Date.parse(data.expiresAtUtc) : NaN
-  if (
-    !nonEmptyString(data.userId) || !nonEmptyString(data.email) ||
-    !nonEmptyString(data.accessToken) || /[\r\n]/.test(data.accessToken) ||
-    typeof data.tokenType !== 'string' || data.tokenType.toLowerCase() !== 'bearer' ||
-    !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
-    typeof data.expiresIn !== 'number' || !Number.isFinite(data.expiresIn) || data.expiresIn <= 0 ||
-    (data.refreshToken != null && !nonEmptyString(data.refreshToken))
-  ) {
+  if (!nonEmptyString(data.userId) || !nonEmptyString(data.email)) {
     throw new AuthError('invalidResponse')
   }
-
-  const branchScope = parseBranchScope(data.branchScope)
+  const token = parseAccessTokenFields(data)
 
   return {
     apiOrigin: API_BASE_URL,
@@ -264,40 +279,39 @@ export async function login(email: string, password: string, signal?: AbortSigna
       roles: stringArray(data.roles),
       permissions: stringArray(data.permissions),
     },
-    accessToken: data.accessToken,
-    refreshToken: typeof data.refreshToken === 'string' ? data.refreshToken : null,
-    expiresAt: Math.min(expiresAt, Date.now() + data.expiresIn * 1000),
-    ...(branchScope ? { branchScope } : {}),
+    ...token,
   }
 }
 
 export interface RefreshResult {
   accessToken: string
-  refreshToken: string
   expiresAt: number
   branchScope?: BranchScope
 }
 
-// The server rotates the refresh token on every refresh and revokes the whole // family
+// The server rotates the HttpOnly refresh cookie on every refresh and revokes the whole family on reuse
 let refreshFlight: Promise<RefreshResult> | null = null
-// A refresh that finishes and one that starts right after with the SAME
-let lastRefresh: { fromToken: string; at: number; result: RefreshResult } | null = null
+// Dedupe back-to-back refreshes initiated for the same access token (e.g. StrictMode / simultaneous 401s)
+let lastRefresh: { fromAccessToken: string; at: number; result: RefreshResult } | null = null
 
 export function refreshSession(session: Session, signal?: AbortSignal): Promise<RefreshResult> {
-  if (!API_BASE_URL || !session.refreshToken || session.apiOrigin !== API_BASE_URL) {
+  if (!API_BASE_URL || session.apiOrigin !== API_BASE_URL) {
     return Promise.reject(new AuthError('configuration'))
   }
-  // The replay only dedupes back-to-back refreshes
-  if (lastRefresh && lastRefresh.fromToken === session.refreshToken && Date.now() - lastRefresh.at < 60_000) {
+  if (lastRefresh && lastRefresh.fromAccessToken === session.accessToken && Date.now() - lastRefresh.at < 60_000) {
     return Promise.resolve(lastRefresh.result)
   }
   if (!refreshFlight) {
-    const fromToken = session.refreshToken
-    refreshFlight = request('/api/v1/auth/refresh', { refreshToken: fromToken }, signal)
+    const fromAccessToken = session.accessToken
+    refreshFlight = request('/api/v2/auth/refresh', undefined, signal)
       .then(parseRefresh)
       .then((result) => {
-        lastRefresh = { fromToken, at: Date.now(), result }
+        lastRefresh = { fromAccessToken, at: Date.now(), result }
         return result
+      })
+      .catch((error) => {
+        lastRefresh = null
+        throw error
       })
       .finally(() => { refreshFlight = null })
   }
@@ -305,58 +319,53 @@ export function refreshSession(session: Session, signal?: AbortSignal): Promise<
 }
 
 function parseRefresh(response: { status: number; ok: boolean; body: unknown; serverCode?: string | null }): RefreshResult {
-  if (response.status === 401 || response.status === 403) throw new AuthError('forbidden', response.serverCode ?? null)
+  if (response.status === 401) throw new AuthError('unauthorized', response.serverCode ?? null)
+  if (response.status === 403) throw new AuthError('forbidden', response.serverCode ?? null)
   if (response.status === 429) throw new AuthError('rateLimited', response.serverCode ?? null)
   if (!response.ok) throw new AuthError('service')
   const envelope = response.body
   if (!isRecord(envelope) || envelope.isSuccess !== true || !isRecord(envelope.data)) {
     throw new AuthError('invalidResponse')
   }
-  const data = envelope.data
-  const expiresAt = typeof data.expiresAtUtc === 'string' ? Date.parse(data.expiresAtUtc) : NaN
-  if (
-    !nonEmptyString(data.accessToken) || /[\r\n]/.test(data.accessToken) ||
-    typeof data.tokenType !== 'string' || data.tokenType.toLowerCase() !== 'bearer' ||
-    !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
-    typeof data.expiresIn !== 'number' || !Number.isFinite(data.expiresIn) || data.expiresIn <= 0 ||
-    !nonEmptyString(data.refreshToken) || /[\r\n]/.test(data.refreshToken)
-  ) {
-    throw new AuthError('invalidResponse')
-  }
-  const branchScope = parseBranchScope(data.branchScope)
-  return {
-    accessToken: data.accessToken,
-    refreshToken: data.refreshToken,
-    expiresAt: Math.min(expiresAt, Date.now() + data.expiresIn * 1000),
-    ...(branchScope ? { branchScope } : {}),
-  }
+  return parseAccessTokenFields(envelope.data)
 }
 
 // Sign-out always clears the local session in App, even if revocation is offline
 export async function revokeSession(session: Session): Promise<boolean> {
-  if (!session.refreshToken) return true
+  lastRefresh = null
   if (session.apiOrigin !== API_BASE_URL) return false
   try {
-    const response = await request('/api/v1/auth/revoke', {
-      refreshToken: session.refreshToken,
-      reason: 'User signed out of restaurant dashboard',
-    }, undefined, session.accessToken)
+    const response = await request(
+      '/api/v2/auth/revoke',
+      { reason: 'User signed out of restaurant dashboard' },
+      undefined,
+      session.accessToken,
+    )
+    if (response.status === 409) return true
     return response.ok && isRecord(response.body) && response.body.isSuccess === true
   } catch {
     return false
   }
 }
 
-// Delete only the obsolete demo token key
+const LEGACY_SESSION_KEYS = ['nawy_session', 'refreshToken'] as const
+
+// Delete obsolete v1 / demo storage keys
 export function clearLegacySession(): void {
-  try {
-    localStorage.removeItem('nawy_session')
-  } catch {
-    // Authentication remains functional when browser storage is disabled.
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    const store = browserStorage(name)
+    if (!store) continue
+    for (const key of LEGACY_SESSION_KEYS) {
+      try {
+        store.removeItem(key)
+      } catch {
+        // Authentication remains functional when browser storage is disabled.
+      }
+    }
   }
 }
 
-// Persisted session storage
+// Persisted session storage (user metadata + access token only; refresh token is HttpOnly cookie)
 const SESSION_STORAGE_KEY = 'nawy_dashboard_session'
 
 function browserStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
@@ -365,6 +374,16 @@ function browserStorage(name: 'localStorage' | 'sessionStorage'): Storage | null
   } catch {
     // Some browsers throw on access when storage is blocked.
     return null
+  }
+}
+
+function sanitizeSession(session: Session): Session {
+  return {
+    apiOrigin: session.apiOrigin,
+    user: session.user,
+    accessToken: session.accessToken,
+    expiresAt: session.expiresAt,
+    ...(session.branchScope !== undefined ? { branchScope: session.branchScope } : {}),
   }
 }
 
@@ -382,7 +401,6 @@ function isStoredSession(value: unknown): value is Session {
   return (
     nonEmptyString(value.apiOrigin) &&
     nonEmptyString(value.accessToken) &&
-    (value.refreshToken === null || nonEmptyString(value.refreshToken)) &&
     typeof value.expiresAt === 'number' &&
     nonEmptyString(value.user.id) &&
     nonEmptyString(value.user.email) &&
@@ -399,7 +417,16 @@ function readStored(store: Storage | null): Session | null {
     const parsed: unknown = JSON.parse(raw)
     // A session minted for another API origin (tenant host) is not ours.
     if (!isStoredSession(parsed) || parsed.apiOrigin !== API_BASE_URL) return null
-    return parsed
+    const clean = sanitizeSession(parsed)
+    // Strip any legacy refreshToken field left by v1 clients.
+    if (isRecord(parsed) && 'refreshToken' in parsed) {
+      try {
+        store.setItem(SESSION_STORAGE_KEY, JSON.stringify(clean))
+      } catch {
+        // Best-effort cleanup only.
+      }
+    }
+    return clean
   } catch {
     return null
   }
@@ -424,10 +451,11 @@ export function loadStoredSession(): Session | null {
 export function saveStoredSession(session: Session): void {
   try {
     const store = browserStorage('localStorage')
+    const clean = sanitizeSession(session)
     const existing = readStored(store)
     // Another tab may already hold a fresher copy of this session
-    if (existing && existing.user.id === session.user.id && existing.expiresAt > session.expiresAt) return
-    store?.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+    if (existing && existing.user.id === clean.user.id && existing.expiresAt > clean.expiresAt) return
+    store?.setItem(SESSION_STORAGE_KEY, JSON.stringify(clean))
   } catch {
     // Storage disabled: the tab keeps working until it reloads.
   }

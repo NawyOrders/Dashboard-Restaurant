@@ -132,7 +132,7 @@ describe('settings page', () => {
         lang="en"
         storageKey="settings-security-test"
         onToast={onToast}
-        authSession={{ accessToken: 'access-jwt', refreshToken: 'refresh-jwt', isMock: false }}
+        authSession={{ accessToken: 'access-jwt', isMock: false }}
       />,
     )
 
@@ -152,10 +152,13 @@ describe('settings page', () => {
     await user.click(screen.getByRole('button', { name: t.settingsPage.updatePassword }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toMatchObject({
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v2/auth/change-password')
+    expect(fetchMock.mock.calls[1][1]?.credentials).toBe('include')
+    const submittedBody = JSON.parse(fetchMock.mock.calls[1][1]?.body as string) as Record<string, unknown>
+    expect(submittedBody).toMatchObject({
       passwordChangeToken: 'pw-token',
-      currentRefreshToken: 'refresh-jwt',
     })
+    expect('currentRefreshToken' in submittedBody).toBe(false)
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.passwordUpdated)
   })
 })

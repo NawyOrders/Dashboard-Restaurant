@@ -15,7 +15,6 @@ function session(): Session {
       permissions: [PERMISSIONS.ordersView, PERMISSIONS.menuView],
     },
     accessToken: 'test-access-token',
-    refreshToken: 'test-refresh-token',
     expiresAt: Date.now() + 3_600_000,
   }
 }

@@ -48,7 +48,6 @@ export type SettingsPageProps = {
   onBranchSaved?: (branch: BranchDetails) => void
   authSession?: {
     accessToken: string
-    refreshToken: string | null
     isMock?: boolean
   } | null
 }
@@ -641,7 +640,6 @@ function PasswordSecurityCard({
         currentPassword,
         newPassword,
         confirmPassword,
-        currentRefreshToken: authSession?.refreshToken ?? null,
       })
       setCurrentPassword('')
       setNewPassword('')

@@ -8,6 +8,7 @@ export * from './types'
 export type CreateApiOptions = {
   baseUrl: string
   getAccessToken: () => string | null
+  onUnauthorized?: () => Promise<string | null>
   mock?: boolean
   mockError?: boolean
   fetchImpl?: typeof fetch
@@ -32,6 +33,7 @@ export function createApi(options: CreateApiOptions): Api {
   return createHttpApi({
     baseUrl: options.baseUrl,
     getAccessToken: options.getAccessToken,
+    onUnauthorized: options.onUnauthorized,
     fetchImpl: options.fetchImpl,
     timeoutMs: options.timeoutMs,
   })

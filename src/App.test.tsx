@@ -95,15 +95,15 @@ let loginCount = 0
 async function signIn(role = 'Owner') {
   loginCount += 1
   const body = staffLoginResponse(role)
-  // Unique refresh token per login: the refresh dedupe cache is module-level
-  body.data.refreshToken = `test-refresh-token-${loginCount}`
+  // Unique access token per login so tests don't collide on cached refresh results
+  body.data.accessToken = `test-access-token-${loginCount}`
   rememberLogin(body)
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body)))
   fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
   fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
   fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
   await screen.findByRole('button', { name: ar.actions.notifications })
-  return body.data.refreshToken as string
+  return body.data.accessToken
 }
 
 function triggerLogout() {
@@ -162,7 +162,7 @@ describe('authentication lifecycle', () => {
     const key = 'nawy_dashboard_session'
     const stored = JSON.parse(localStorage.getItem(key)!) as { expiresAt: number }
     // A second tab rotates the session first and writes the newer copy.
-    const fresher = { ...stored, accessToken: 'rotated-access-token', refreshToken: 'rotated-refresh-token', expiresAt: stored.expiresAt + 1_800_000 }
+    const fresher = { ...stored, accessToken: 'rotated-access-token', expiresAt: stored.expiresAt + 1_800_000 }
     localStorage.setItem(key, JSON.stringify(fresher))
     fetchMock.mockClear()
     vi.spyOn(Date, 'now').mockReturnValue(stored.expiresAt + 1_000)
@@ -170,8 +170,8 @@ describe('authentication lifecycle', () => {
     await waitFor(() => {
       expect((JSON.parse(localStorage.getItem(key)!) as { accessToken: string }).accessToken).toBe('rotated-access-token')
     })
-    // The single-use refresh token belongs to the other tab
-    expect(fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v1/auth/refresh'))).toBeUndefined()
+    // The HttpOnly refresh cookie was already rotated by the other tab
+    expect(fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v2/auth/refresh'))).toBeUndefined()
     expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
   })
 
@@ -188,17 +188,18 @@ describe('authentication lifecycle', () => {
 
   it('refreshes the session instead of signing out when the token expires', async () => {
     mount()
-    const refreshToken = await signIn()
+    await signIn()
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 4_000_000)
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(staffRefreshResponse())))
     act(() => { window.dispatchEvent(new Event('focus')) })
     await waitFor(() => {
       // The Home page also loads its orders, so find the refresh call by URL.
-      const refreshCall = fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v1/auth/refresh'))
+      const refreshCall = fetchMock.mock.calls.find(([target]) => String(target).includes('/api/v2/auth/refresh'))
       expect(refreshCall).toBeDefined()
       const [url, init] = refreshCall!
-      expect(String(url)).toContain('/api/v1/auth/refresh')
-      expect(JSON.parse(init!.body as string)).toEqual({ refreshToken })
+      expect(String(url)).toContain('/api/v2/auth/refresh')
+      expect(init?.credentials).toBe('include')
+      expect(init?.body).toBeUndefined()
     })
     expect(screen.getByRole('button', { name: ar.actions.notifications })).toBeInTheDocument()
     expect(screen.queryByLabelText(ar.auth.password)).not.toBeInTheDocument()
@@ -596,7 +597,6 @@ describe('sidebar management shortcuts', () => {
           apiOrigin: 'https://tenant.test',
           user: { id: '1', name: 'Owner', email: 'owner@test.com', roles: ['Owner'], permissions: [] },
           accessToken: 'tok',
-          refreshToken: null,
           expiresAt: Date.now() + 60_000,
         }),
       )

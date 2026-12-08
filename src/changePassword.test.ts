@@ -34,7 +34,7 @@ describe('2-step staff password change', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('requests a 5-minute token then submits password change with currentRefreshToken', async () => {
+  it('requests a 5-minute token then submits password change with credentials included and no currentRefreshToken', async () => {
     respond({
       isSuccess: true,
       statusCode: 200,
@@ -46,20 +46,19 @@ describe('2-step staff password change', () => {
       currentPassword: 'OldPassword1!',
       newPassword: 'NewStrongPassword2@',
       confirmPassword: 'NewStrongPassword2@',
-      currentRefreshToken: 'my-refresh-token',
     })
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/api/v1/auth/change-password/token`)
     expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer access-jwt' })
 
-    expect(fetchMock.mock.calls[1][0]).toBe(`${API_BASE_URL}/api/v1/auth/change-password`)
+    expect(fetchMock.mock.calls[1][0]).toBe(`${API_BASE_URL}/api/v2/auth/change-password`)
+    expect(fetchMock.mock.calls[1][1]?.credentials).toBe('include')
     expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
       passwordChangeToken: 'short-lived-token',
       currentPassword: 'OldPassword1!',
       newPassword: 'NewStrongPassword2@',
       confirmPassword: 'NewStrongPassword2@',
-      currentRefreshToken: 'my-refresh-token',
     })
   })
 

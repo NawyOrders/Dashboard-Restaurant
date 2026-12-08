@@ -85,7 +85,6 @@ export function createMockSession(role: MockRole): Session {
       permissions: [...account.permissions],
     },
     accessToken: `mock.${role.toLowerCase()}.access-token`,
-    refreshToken: null,
     expiresAt: Date.now() + 60 * 60 * 1000,
   }
 }

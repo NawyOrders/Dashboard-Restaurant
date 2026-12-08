@@ -134,6 +134,7 @@ const REPORT_DETAIL_BATCH = 5
 export type HttpApiOptions = {
   baseUrl: string
   getAccessToken: () => string | null
+  onUnauthorized?: () => Promise<string | null>
   fetchImpl?: typeof fetch
   timeoutMs?: number
 }
@@ -458,10 +459,11 @@ export function createHttpApi(options: HttpApiOptions): Api {
   const fetchImpl = options.fetchImpl ?? fetch
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
-  async function request(path: string, requestOptions: RequestOptions = {}): Promise<RawResponse> {
-    const accessToken = options.getAccessToken()
-    if (!accessToken) throw new ApiError('unauthorized')
-
+  async function performRequest(
+    path: string,
+    requestOptions: RequestOptions,
+    accessToken: string,
+  ): Promise<RawResponse> {
     const controller = new AbortController()
     const external = requestOptions.signal
     const abort = () => controller.abort()
@@ -529,6 +531,21 @@ export function createHttpApi(options: HttpApiOptions): Api {
     } finally {
       clearTimeout(timeout)
       external?.removeEventListener('abort', abort)
+    }
+  }
+
+  async function request(path: string, requestOptions: RequestOptions = {}): Promise<RawResponse> {
+    const accessToken = options.getAccessToken()
+    if (!accessToken) throw new ApiError('unauthorized')
+
+    try {
+      return await performRequest(path, requestOptions, accessToken)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'unauthorized' && options.onUnauthorized) {
+        const nextToken = await options.onUnauthorized()
+        if (nextToken) return await performRequest(path, requestOptions, nextToken)
+      }
+      throw error
     }
   }
 
