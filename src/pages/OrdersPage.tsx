@@ -350,6 +350,25 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
   }
 
+  const markRefundedFromDrawer = async (order: LiveOrder) => {
+    setDrawerError(null)
+    setPending((current) => ({ ...current, [order.id]: true }))
+    try {
+      await api.markPaymentRefunded(order.orderId ?? order.id)
+      setPaymentOverrides((current) => ({ ...current, [order.id]: 6 }))
+      onOrdersChanged?.()
+      onToast(t.liveOrders.refundedToast)
+    } catch {
+      setDrawerError(t.liveOrders.transitionError)
+    } finally {
+      setPending((current) => {
+        const updated = { ...current }
+        delete updated[order.id]
+        return updated
+      })
+    }
+  }
+
   const receipt = async (order: LiveOrder) => {
     if (!order.orderId) {
       onToast(t.liveOrders.receiptHint)
@@ -577,6 +596,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         }
         canViewReceipt={canViewReceipt}
         canRejectProof={canRejectProof}
+        canMarkRefunded={canConfirmProof}
         canRejectOrder={canReject}
         onClose={() => {
           setDrawerError(null)
@@ -603,6 +623,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         }}
         onRejectProof={() => {
           if (reviewOrder) void rejectProofFromDrawer(reviewOrder)
+        }}
+        onMarkRefunded={() => {
+          if (reviewOrder) void markRefundedFromDrawer(reviewOrder)
         }}
         onRejectOrder={() => {
           if (reviewOrder) reject(reviewOrder)

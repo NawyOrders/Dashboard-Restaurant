@@ -30,6 +30,7 @@ type Props = {
   advanceLabel?: string | null
   canViewReceipt?: boolean
   canRejectProof: boolean
+  canMarkRefunded?: boolean
   canRejectOrder: boolean
   onClose: () => void
   onRefresh?: () => void
@@ -38,6 +39,7 @@ type Props = {
   onAdvanceOrder?: () => void
   onReceipt?: () => void
   onRejectProof: () => void
+  onMarkRefunded?: () => void
   onRejectOrder: () => void
 }
 
@@ -51,6 +53,15 @@ function paymentStatusBadge(
       label: t.liveOrders.paymentConfirmed,
       className: 'bg-mint-100 text-[#176B4B]',
     }
+  }
+  if (paymentStatus === 5) {
+    return { label: t.liveOrders.paymentRefundRequired, className: 'bg-gold-50 text-gold-800' }
+  }
+  if (paymentStatus === 6) {
+    return { label: t.liveOrders.paymentRefunded, className: 'bg-mint-100 text-[#176B4B]' }
+  }
+  if (paymentStatus === 7) {
+    return { label: t.liveOrders.paymentVoided, className: 'bg-cream-100 text-ink-500' }
   }
   if (paymentStatus === 4) {
     return {
@@ -84,6 +95,7 @@ export function PaymentReviewDrawer({
   canAdvanceOrder = false,
   advanceLabel = null,
   canViewReceipt = false,
+  canMarkRefunded = false,
   canRejectProof,
   canRejectOrder,
   onClose,
@@ -92,6 +104,7 @@ export function PaymentReviewDrawer({
   onAcceptOrder,
   onAdvanceOrder,
   onReceipt,
+  onMarkRefunded,
   onRejectProof,
   onRejectOrder,
 }: Props) {
@@ -138,9 +151,10 @@ export function PaymentReviewDrawer({
   const showAcceptOrder = order.status === 'new' && !isNewDigitalUnconfirmed && canAcceptOrder && Boolean(onAcceptOrder)
   const showAdvance = (order.status === 'preparing' || order.status === 'ready') && canAdvanceOrder && Boolean(advanceLabel) && Boolean(onAdvanceOrder)
   const showReceiptBtn = !isCash && paymentConfirmed && canViewReceipt && Boolean(onReceipt)
+  const showMarkRefunded = paymentStatus === 5 && canMarkRefunded && Boolean(onMarkRefunded)
   const showRejectProof = isNewDigitalUnconfirmed && canRejectProof && paymentStatus === 2
   const showRejectOrder = order.status === 'new' && canRejectOrder
-  const hasFooter = showConfirmReceipt || showAcceptOrder || showAdvance || showReceiptBtn || showRejectProof || showRejectOrder
+  const hasFooter = showConfirmReceipt || showAcceptOrder || showAdvance || showReceiptBtn || showMarkRefunded || showRejectProof || showRejectOrder
 
   return (
     <div
@@ -469,6 +483,18 @@ export function PaymentReviewDrawer({
                 >
                   {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
                   {advanceLabel}
+                </button>
+              )}
+
+              {showMarkRefunded && (
+                <button
+                  type="button"
+                  onClick={onMarkRefunded}
+                  disabled={isPending}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                >
+                  {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
+                  {t.liveOrders.markRefunded}
                 </button>
               )}
 
