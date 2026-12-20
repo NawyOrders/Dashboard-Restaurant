@@ -11,7 +11,6 @@ import {
   CalendarIcon,
   ChartIcon,
   DownloadIcon,
-  MoreIcon,
   ReceiptIcon,
   SpinnerIcon,
 } from '../icons'
@@ -227,7 +226,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
             </section>
 
             <section className="dashboard-panel p-4 sm:p-5 xl:col-span-4">
-              <CardHeader title={t.reports.paymentMethods} subtitle={t.reports.paymentSub} onMore={() => onToast(t.reports.paymentSub)} />
+              <CardHeader title={t.reports.paymentMethods} subtitle={t.reports.paymentSub} />
               <div className="mt-4">
                 <PaymentDonut payments={summary.payments} t={t} lang={lang} />
               </div>
@@ -239,13 +238,6 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
                   <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{t.reports.bestSellers}</h2>
                   <p className="mt-0.5 text-xs font-medium text-ink-500">{t.reports.bestSub}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onToast(t.reports.bestSub)}
-                  className="shrink-0 text-xs font-bold text-brand-600 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-                >
-                  {t.reports.viewAll}
-                </button>
               </div>
               <BestSellers summary={summary} t={t} lang={lang} />
             </section>
@@ -270,21 +262,13 @@ function HeroMetric({ icon, label, value }: { icon: ReactNode; label: string; va
   )
 }
 
-function CardHeader({ title, subtitle, onMore }: { title: string; subtitle: string; onMore: () => void }) {
+function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
         <h2 className="text-[15px] font-bold text-ink-900 sm:text-base">{title}</h2>
         <p className="mt-0.5 text-xs font-medium text-ink-500">{subtitle}</p>
       </div>
-      <button
-        type="button"
-        onClick={onMore}
-        aria-label={title}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-cream-50 hover:text-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-      >
-        <MoreIcon className="h-4 w-4" />
-      </button>
     </div>
   )
 }
