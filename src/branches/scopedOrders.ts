@@ -1,14 +1,25 @@
 import type { Api } from '../api/Api'
 import type { AdminOrderListItem, ListOrdersQuery, PagedResult } from '../api/types'
 
-function dedupeOrders(items: AdminOrderListItem[], allowedBranchIds?: readonly string[] | null): AdminOrderListItem[] {
+function dedupeOrders(
+  items: AdminOrderListItem[],
+  allowedBranchIds?: readonly string[] | null,
+  onHiddenBranchOrder?: (order: AdminOrderListItem) => void,
+): AdminOrderListItem[] {
   const allowed = allowedBranchIds && allowedBranchIds.length > 0 ? new Set(allowedBranchIds) : null
   const seen = new Set<string>()
   const result: AdminOrderListItem[] = []
   for (const item of items) {
-    if (allowed && !allowed.has(item.branchId)) continue
     if (seen.has(item.orderId)) continue
     seen.add(item.orderId)
+    // An order with no branch at all is kept: there is nothing to hide behind.
+    // An order that names a branch outside the caller's list is not displayed,
+    // because that is another branch's data, but it is reported instead of
+    // disappearing (the caller surfaces it as a warning).
+    if (allowed && item.branchId && !allowed.has(item.branchId)) {
+      onHiddenBranchOrder?.(item)
+      continue
+    }
     result.push(item)
   }
   return result
@@ -24,6 +35,7 @@ export async function listScopedOrdersPage(
   branchId?: string | null,
   allowedBranchIds?: readonly string[] | null,
   signal?: AbortSignal,
+  onHiddenBranchOrder?: (order: AdminOrderListItem) => void,
 ): Promise<PagedResult<AdminOrderListItem>> {
   if (branchId) {
     return api.listOrders({ ...query, branchId }, signal)
@@ -34,7 +46,7 @@ export async function listScopedOrdersPage(
   if (allowedBranchIds.length === 1) {
     const onlyBranchId = allowedBranchIds[0]
     const page = await api.listOrders({ ...query, branchId: onlyBranchId }, signal)
-    const items = dedupeOrders(page.items, allowedBranchIds)
+    const items = dedupeOrders(page.items, allowedBranchIds, onHiddenBranchOrder)
     return { ...page, items, totalCount: items.length }
   }
 
@@ -44,6 +56,7 @@ export async function listScopedOrdersPage(
   const merged = dedupeOrders(
     pages.flatMap((page) => page.items),
     allowedBranchIds,
+    onHiddenBranchOrder,
   ).sort((a, b) => (Date.parse(b.createdAtUtc) || 0) - (Date.parse(a.createdAtUtc) || 0))
 
   const limit = query.pageSize ?? 20

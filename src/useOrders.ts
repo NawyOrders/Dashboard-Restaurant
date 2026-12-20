@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Api } from './api'
+import type { AdminOrderListItem, ListOrdersQuery } from './api/types'
 import { listScopedOrdersPage } from './branches/scopedOrders'
 import type { Lang } from './i18n'
-import { mapAdminOrders, mapLiveOrder } from './orders'
+import { BOARD_STATUS_CODES, mapAdminOrders, mapLiveOrder } from './orders'
 import type { OrderPlacedNotificationPayload, OrderPlacedSource } from './realtime/ordersHub'
 import type { LiveOrder, OrderRow } from './types'
 
@@ -58,7 +59,48 @@ export function useOrders(
 export type RemoteLiveOrders = {
   state: OrdersLoadState
   orders: LiveOrder[]
+  /** Orders the server returned for a branch outside this viewer's access. */
+  hiddenBranchCount: number
   reload: () => void
+}
+
+const BOARD_PAGE_SIZE = 100
+const BOARD_MAX_PAGES = 10
+
+/**
+ * The board asks for the statuses it shows instead of "whatever the server puts
+ * on page one", then keeps paging as a safety net: a new order is in the data
+ * whatever the restaurant's total order count is.
+ */
+async function loadBoardOrders(
+  api: Api,
+  branchId: string | null | undefined,
+  allowedBranchIds: readonly string[] | null | undefined,
+  signal: AbortSignal,
+  onHiddenBranchOrder: (order: AdminOrderListItem) => void,
+): Promise<AdminOrderListItem[]> {
+  const collect = async (withStatusFilter: boolean): Promise<AdminOrderListItem[]> => {
+    const items: AdminOrderListItem[] = []
+    for (let pageNumber = 1; pageNumber <= BOARD_MAX_PAGES; pageNumber += 1) {
+      const query: ListOrdersQuery = {
+        pageNumber,
+        pageSize: BOARD_PAGE_SIZE,
+        ...(withStatusFilter ? { statuses: BOARD_STATUS_CODES.join(',') } : {}),
+      }
+      const page = await listScopedOrdersPage(api, query, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
+      items.push(...page.items)
+      if (!page.hasNextPage || page.items.length === 0) break
+    }
+    return items
+  }
+  try {
+    return await collect(true)
+  } catch (error) {
+    if (signal.aborted) throw error
+    // A server that does not accept the statuses filter still gets a board,
+    // just an unfiltered one; paging still protects the new orders.
+    return collect(false)
+  }
 }
 
 // Fetches the restaurant-scoped order list for the live board
@@ -74,6 +116,7 @@ export function useLiveOrders(
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [orders, setOrders] = useState<LiveOrder[]>([])
   const [nonce, setNonce] = useState(0)
+  const [hiddenBranchCount, setHiddenBranchCount] = useState(0)
   const loadedScopeRef = useRef<string | null>(null)
   const allowedKey = allowedBranchIds?.join(',') ?? '*'
 
@@ -84,11 +127,15 @@ export function useLiveOrders(
     if (loadedScopeRef.current !== scope) {
       setState('loading')
     }
-    listScopedOrdersPage(api, { pageNumber: 1, pageSize: 100 }, branchId, allowedBranchIds, controller.signal)
-      .then((page) => {
+    let hidden = 0
+    loadBoardOrders(api, branchId, allowedBranchIds, controller.signal, () => {
+      hidden += 1
+    })
+      .then((items) => {
         if (controller.signal.aborted) return
         loadedScopeRef.current = scope
-        setOrders(page.items.map((item) => mapLiveOrder(item, lang)))
+        setHiddenBranchCount(hidden)
+        setOrders(items.map((item) => mapLiveOrder(item, lang)))
         setState('ready')
       })
       .catch(() => {
@@ -110,5 +157,5 @@ export function useLiveOrders(
     })
   }, [live, onOrderPlaced])
 
-  return { state, orders, reload: () => setNonce((value) => value + 1) }
+  return { state, orders, hiddenBranchCount, reload: () => setNonce((value) => value + 1) }
 }
