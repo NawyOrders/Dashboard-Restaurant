@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type { Api } from '../api'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { BranchDetails, MenuCategory, MenuItem } from '../api/types'
 import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
 import { PageHeading } from '../components/PageHeading'
+import { BrandLogo } from '../components/BrandLogo'
+import { BrandContext } from '../brandContext'
 import {
   BowlIcon,
   ChevronLeftIcon,
@@ -36,12 +38,6 @@ function itemName(item: MenuItem, lang: Lang): string {
   return lang === 'ar' ? item.nameAr : item.nameEn
 }
 
-function categoryEmoji(categoryId: string): string {
-  if (categoryId === 'grills') return '🍖'
-  if (categoryId === 'starters') return '🥗'
-  return '🥤'
-}
-
 function CategoryIcon({ categoryId, className }: { categoryId: string; className?: string }) {
   if (categoryId === 'grills') return <FlameIcon className={className} />
   if (categoryId === 'starters') return <BowlIcon className={className} />
@@ -50,6 +46,7 @@ function CategoryIcon({ categoryId, className }: { categoryId: string; className
 
 export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCategory }: MenuPageProps) {
   const branchScope = useOptionalBranchScope()
+  const brand = useContext(BrandContext)
   const scopedBranchId = branchScope?.selectedBranchId ?? null
   const allowedBranchIds = branchScope?.allowedBranchIds ?? null
   const allowedKey = allowedBranchIds?.join(',') ?? '*'
@@ -296,8 +293,11 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
                     {item.imageUrl ? (
                       <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <span className="absolute inset-0 grid place-items-center text-4xl opacity-50" aria-hidden="true">
-                        {categoryEmoji(activeCategory.id)}
+                      <span
+                        className="absolute inset-0 grid place-items-center bg-gradient-to-br from-gold-50 via-cream-50 to-cream-100"
+                        aria-hidden="true"
+                      >
+                        <BrandLogo size="lg" logoUrl={brand.logoUrl} name={brand.name} className="opacity-90" />
                       </span>
                     )}
                     {!availabilityOf(item) && (
