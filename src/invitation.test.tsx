@@ -104,4 +104,50 @@ describe('AcceptInvitation screen', () => {
     await user.click(screen.getByRole('button', { name: 'Go to sign in' }))
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
   })
+
+  it('shows password errors while typing, before submit, in the fixed error colour', async () => {
+    respond({
+      isSuccess: true,
+      statusCode: 200,
+      data: {
+        fullName: 'Karim Mostafa',
+        email: 'karim@burgerhouse.com',
+        roleName: 'BranchManager',
+        expiresAtUtc: '2026-12-08T20:00:00Z',
+      },
+    })
+    const user = userEvent.setup()
+    render(<AcceptInvitation lang="en" onToggleLang={vi.fn()} onDone={vi.fn()} />)
+    await screen.findByText('Karim Mostafa')
+
+    const passwordInput = screen.getByLabelText('New password')
+    const confirmInput = screen.getByLabelText('Confirm password')
+
+    // Nothing is flagged before the user types.
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'false')
+
+    // A weak password is flagged as soon as it is typed, with no submit.
+    await user.type(passwordInput, 'weak')
+    const weakMessage = await screen.findByText('That password is not strong enough.')
+    expect(weakMessage).toBeInTheDocument()
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true')
+    expect(passwordInput.className).toContain('--c-error-600')
+
+    // A matching confirm does not complain yet.
+    await user.type(confirmInput, 'weak')
+    expect(screen.queryByText('The passwords do not match.')).not.toBeInTheDocument()
+
+    // Fixing the password clears the error live and the mismatch surfaces.
+    await user.clear(passwordInput)
+    await user.type(passwordInput, 'StrongPass1!')
+    await waitFor(() =>
+      expect(screen.queryByText('That password is not strong enough.')).not.toBeInTheDocument(),
+    )
+    expect(await screen.findByText('The passwords do not match.')).toBeInTheDocument()
+    expect(confirmInput).toHaveAttribute('aria-invalid', 'true')
+
+    // A failed submit does not fire a request while a field is still wrong.
+    await user.click(screen.getByRole('button', { name: 'Activate account' }))
+    expect(fetchMock).toHaveBeenCalledTimes(1) // only the verify call
+  })
 })

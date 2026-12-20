@@ -4,6 +4,7 @@ import { isStrongPassword, setInitialPassword, SetPasswordError } from '../setPa
 import type { SetPasswordErrorCode } from '../setPassword'
 import type { Lang } from '../i18n'
 import { SpinnerIcon, UtensilsIcon } from '../icons'
+import { Field, emailError, firstError, requiredError, type Rule } from '../validation'
 
 // Public activation page for an invited staff member (reference section 8)
 const copy = {
@@ -18,6 +19,15 @@ const copy = {
     password: 'كلمة المرور الجديدة',
     confirm: 'تأكيد كلمة المرور',
     rule: '٨ أحرف على الأقل، مع حرف كبير وحرف صغير ورقم ورمز خاص.',
+    fieldErrors: {
+      emailRequired: 'أدخل البريد الإلكتروني.',
+      emailInvalid: 'أدخل عنوان بريد إلكتروني صحيحاً.',
+      tokenRequired: 'أدخل رمز التفعيل.',
+      passwordRequired: 'اختر كلمة مرور.',
+      passwordWeak: 'كلمة المرور غير قوية بما يكفي.',
+      confirmRequired: 'أعد كتابة كلمة المرور.',
+      confirmMismatch: 'كلمتا المرور غير متطابقتين.',
+    },
     submit: 'تفعيل الحساب',
     submitting: 'جارٍ التفعيل…',
     doneTitle: 'تم تفعيل حسابك',
@@ -47,6 +57,15 @@ const copy = {
     password: 'New password',
     confirm: 'Confirm password',
     rule: 'At least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character.',
+    fieldErrors: {
+      emailRequired: 'Enter your email.',
+      emailInvalid: 'Enter a valid email address.',
+      tokenRequired: 'Enter the activation token.',
+      passwordRequired: 'Choose a password.',
+      passwordWeak: 'That password is not strong enough.',
+      confirmRequired: 'Repeat the password.',
+      confirmMismatch: 'The passwords do not match.',
+    },
     submit: 'Activate account',
     submitting: 'Activating…',
     doneTitle: 'Your account is active',
@@ -71,8 +90,6 @@ export const SET_PASSWORD_PATH = '/set-password'
 
 type Props = { lang: Lang; onToggleLang: () => void; onDone: () => void }
 
-const INPUT =
-  'block min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-white px-4 py-3 text-left text-base text-ink-900 outline-none hover:border-ink-500/60 focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/25 disabled:bg-cream-100 aria-[invalid=true]:border-brand-600'
 
 export function SetPassword({ lang, onToggleLang, onDone }: Props) {
   const t = copy[lang]
@@ -84,12 +101,25 @@ export function SetPassword({ lang, onToggleLang, onDone }: Props) {
   const [error, setError] = useState<SetPasswordErrorCode | null>(null)
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
-  const weak = password.length > 0 && !isStrongPassword(password)
-  const mismatch = confirm.length > 0 && confirm !== password
+  type Key = keyof typeof copy.ar.fieldErrors
+  const emailRules: Rule<Key>[] = [requiredError('emailRequired'), emailError('emailInvalid')]
+  const tokenRules: Rule<Key>[] = [requiredError('tokenRequired')]
+  const passwordRules: Rule<Key>[] = [
+    requiredError('passwordRequired'),
+    (value) => (value && !isStrongPassword(value) ? 'passwordWeak' : null),
+  ]
+  const confirmRules: Rule<Key>[] = [
+    requiredError('confirmRequired'),
+    (value) => (value && value !== password ? 'confirmMismatch' : null),
+  ]
+  const [submitted, setSubmitted] = useState(false)
+  const message = (key: Key) => t.fieldErrors[key]
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending) return
+    setSubmitted(true)
+    if ([firstError(email, emailRules), firstError(token, tokenRules), firstError(password, passwordRules), firstError(confirm, confirmRules)].some(Boolean)) return
     setError(null)
     setPending(true)
     try {
@@ -133,23 +163,10 @@ export function SetPassword({ lang, onToggleLang, onDone }: Props) {
                     {t.errors[error]}
                   </p>
                 )}
-                <div>
-                  <label htmlFor="setpw-email" className="mb-2 block text-sm font-bold">{t.email}</label>
-                  <input id="setpw-email" type="email" dir="ltr" autoComplete="username" disabled={pending} value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
-                </div>
-                <div>
-                  <label htmlFor="setpw-token" className="mb-2 block text-sm font-bold">{t.token}</label>
-                  <input id="setpw-token" type="text" dir="ltr" autoComplete="off" spellCheck={false} disabled={pending} value={token} onChange={(e) => setToken(e.target.value)} className={INPUT} />
-                </div>
-                <div>
-                  <label htmlFor="setpw-password" className="mb-2 block text-sm font-bold">{t.password}</label>
-                  <input id="setpw-password" type="password" dir="ltr" autoComplete="new-password" disabled={pending} aria-invalid={weak} aria-describedby="setpw-rule" value={password} onChange={(e) => setPassword(e.target.value)} className={INPUT} />
-                  <p id="setpw-rule" className={`mt-2 text-xs leading-relaxed ${weak ? 'text-brand-600' : 'text-ink-500'}`}>{t.rule}</p>
-                </div>
-                <div>
-                  <label htmlFor="setpw-confirm" className="mb-2 block text-sm font-bold">{t.confirm}</label>
-                  <input id="setpw-confirm" type="password" dir="ltr" autoComplete="new-password" disabled={pending} aria-invalid={mismatch} value={confirm} onChange={(e) => setConfirm(e.target.value)} className={INPUT} />
-                </div>
+                <Field label={t.email} id="setpw-email" type="email" dir="ltr" autoComplete="username" disabled={pending} value={email} onChange={setEmail} rules={emailRules} message={message} forceTouched={submitted} />
+                <Field label={t.token} id="setpw-token" type="text" dir="ltr" autoComplete="off" spellCheck={false} disabled={pending} value={token} onChange={setToken} rules={tokenRules} message={message} forceTouched={submitted} />
+                <Field label={t.password} id="setpw-password" type="password" dir="ltr" autoComplete="new-password" disabled={pending} value={password} onChange={setPassword} rules={passwordRules} message={message} forceTouched={submitted} hint={t.rule} />
+                <Field label={t.confirm} id="setpw-confirm" type="password" dir="ltr" autoComplete="new-password" disabled={pending} value={confirm} onChange={setConfirm} rules={confirmRules} message={message} forceTouched={submitted} />
                 <button type="submit" disabled={pending} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-base font-bold text-white hover:bg-brand-700 disabled:opacity-70">
                   {pending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
                   {pending ? t.submitting : t.submit}
