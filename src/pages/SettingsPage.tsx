@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Api } from '../api'
-import type { BranchDetails } from '../api/branches'
+import type { BranchDetails, DeliverySettings } from '../api/branches'
 import type {
   RestaurantNotificationSettings,
   RestaurantPaymentSettings,
@@ -54,6 +54,10 @@ export type SettingsPageProps = {
 const INPUT =
   '!min-h-10 h-10 w-full rounded-xl border border-line bg-cream-50/40 px-3 text-[13.5px] text-ink-900 placeholder:text-ink-500/70 focus:border-brand-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
 
+function branchName(branch: BranchDetails, lang: string): string {
+  return (lang === 'ar' ? branch.nameAr : branch.nameEn) || branch.nameAr || branch.nameEn
+}
+
 // Time inputs accept 24h values only, so legacy or hand-entered values are
 // normalized once, wherever the settings came from (defaults or the server).
 function normalizeSettings(settings: RestaurantSettings): RestaurantSettings {
@@ -86,33 +90,45 @@ export default function SettingsPage({
   )
   const [savedSnapshot, setSavedSnapshot] = useState<RestaurantSettings>(settings)
   const [savingCard, setSavingCard] = useState<'branch' | 'hours' | 'kitchen' | 'payments' | null>(null)
-  const [loading, setLoading] = useState(Boolean(api))
+  const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
+  const [deliveryLoaded, setDeliveryLoaded] = useState(!api)
   const [syncedBranchId, setSyncedBranchId] = useState<string | null>(null)
-  const loadedFromServer = useRef(false)
 
-  // The settings live on the server: read them once when the page opens.
+  // The fee fields live on the delivery-settings endpoint; the branch card reads
+  // from the branch itself. Nothing here is stored on the device.
+  //
+  // No "already ran" guard: React's StrictMode mounts, unmounts and mounts again,
+  // and a guard set before the request resolves would leave the second mount
+  // waiting forever. Each mount runs its own request and only the live one is
+  // allowed to write state.
   useEffect(() => {
-    if (!api || loadedFromServer.current) return
-    loadedFromServer.current = true
+    if (!api) {
+      setDeliveryLoaded(true)
+      return undefined
+    }
+    let cancelled = false
     const controller = new AbortController()
-    api.getRestaurantSettings(controller.signal)
+    api.getDeliverySettings(controller.signal)
       .then((loaded) => {
-        if (controller.signal.aborted) return
-        const next = normalizeSettings(loaded)
-        setSettings(next)
-        setSavedSnapshot(next)
-        // The selected branch owns the working hours, so let that sync run again
-        // now that the server values have landed.
-        setSyncedBranchId(null)
-        setLoading(false)
+        if (cancelled) return
+        setDelivery(loaded)
+        setSettings((current) => ({ ...current, deliveryFee: loaded.baseDeliveryFee }))
+        setSavedSnapshot((current) => ({ ...current, deliveryFee: loaded.baseDeliveryFee }))
+        setDeliveryLoaded(true)
       })
       .catch(() => {
-        if (controller.signal.aborted) return
-        setLoading(false)
+        if (cancelled) return
+        // The request was aborted or failed: stop waiting so the page is usable.
+        setDeliveryLoaded(true)
         onToast(t.settingsPage.loadError, 'error')
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
   }, [api, onToast, t.settingsPage.loadError])
+
+  const loading = Boolean(api) && !deliveryLoaded
 
   const branchDirty =
     settings.restaurantName !== savedSnapshot.restaurantName ||
@@ -129,38 +145,28 @@ export default function SettingsPage({
     settings.workingHours.fridayFrom !== savedSnapshot.workingHours.fridayFrom ||
     settings.workingHours.fridayTo !== savedSnapshot.workingHours.fridayTo
 
-  const kitchenDirty =
-    settings.notifications.repeatSound !== savedSnapshot.notifications.repeatSound ||
-    settings.notifications.autoPrint !== savedSnapshot.notifications.autoPrint ||
-    settings.notifications.notifyOnDispatch !== savedSnapshot.notifications.notifyOnDispatch
-
-  const paymentsDirty =
-    settings.payments.cash !== savedSnapshot.payments.cash ||
-    settings.payments.instapay !== savedSnapshot.payments.instapay ||
-    settings.payments.instapayHandle !== savedSnapshot.payments.instapayHandle ||
-    settings.payments.wallets !== savedSnapshot.payments.wallets ||
-    settings.payments.walletProviders !== savedSnapshot.payments.walletProviders
-
   useEffect(() => {
     if (!branch) return
     if (hoursDirty && syncedBranchId === branch.id) return
     const nextHours = extractSettingsHoursFromBranch(branch, t.settingsPage.defaults.workingHours)
+    const seed = {
+      restaurantName: branchName(branch, lang),
+      branchPhone: branch.phone ?? '',
+      address: branch.address ?? '',
+      workingHours: { ...nextHours },
+    }
     setSettings((current) => ({
       ...current,
-      workingHours: {
-        ...current.workingHours,
-        ...nextHours,
-      },
+      ...seed,
+      workingHours: { ...current.workingHours, ...nextHours },
     }))
     setSavedSnapshot((current) => ({
       ...current,
-      workingHours: {
-        ...current.workingHours,
-        ...nextHours,
-      },
+      ...seed,
+      workingHours: { ...current.workingHours, ...nextHours },
     }))
     setSyncedBranchId(branch.id)
-  }, [branch, hoursDirty, syncedBranchId, t.settingsPage.defaults.workingHours])
+  }, [branch, hoursDirty, syncedBranchId, t.settingsPage.defaults.workingHours, lang])
 
   const patch = (partial: Partial<RestaurantSettings>) => setSettings((current) => ({ ...current, ...partial }))
   const patchNotifications = (partial: Partial<RestaurantNotificationSettings>) =>
@@ -170,29 +176,41 @@ export default function SettingsPage({
   const patchHours = (partial: Partial<RestaurantWorkingHours>) =>
     setSettings((current) => ({ ...current, workingHours: { ...current.workingHours, ...partial } }))
 
-  const handleSaveCard = async (card: 'branch' | 'hours' | 'kitchen' | 'payments') => {
+  const handleSaveCard = async (card: 'branch' | 'hours') => {
+    if (!api) {
+      onToast(t.settingsPage.saveError, 'error')
+      return
+    }
     setSavingCard(card)
-    const nextSaved: RestaurantSettings =
-      card === 'branch'
-        ? {
-            ...savedSnapshot,
-            restaurantName: settings.restaurantName,
-            branchPhone: settings.branchPhone,
-            address: settings.address,
-            deliveryFee: settings.deliveryFee,
-            minimumOrder: settings.minimumOrder,
-            prepTimeMinutes: settings.prepTimeMinutes,
-          }
-        : card === 'hours'
-          ? { ...savedSnapshot, workingHours: { ...settings.workingHours } }
-          : card === 'kitchen'
-            ? { ...savedSnapshot, notifications: { ...settings.notifications } }
-            : { ...savedSnapshot, payments: { ...settings.payments } }
-
     try {
-      if (!api) throw new Error('no-api')
-      await api.updateRestaurantSettings(nextSaved)
-      if (card === 'hours' && branch && canManageBranch) {
+      if (card === 'branch') {
+        if (!branch) throw new Error('no-branch')
+        const patchBranch: Parameters<typeof api.updateBranch>[1] = {}
+        if (settings.restaurantName.trim() !== branchName(branch, lang)) {
+          // One name field on this screen, two on the branch: write the language
+          // the owner is reading and leave the other one alone.
+          if (lang === 'ar') patchBranch.nameAr = settings.restaurantName.trim()
+          else patchBranch.nameEn = settings.restaurantName.trim()
+        }
+        if (settings.branchPhone.trim() !== (branch.phone ?? '')) patchBranch.phone = settings.branchPhone.trim()
+        if (settings.address.trim() !== (branch.address ?? '')) patchBranch.address = settings.address.trim()
+        const updated = Object.keys(patchBranch).length
+          ? await api.updateBranch(branch.id, patchBranch)
+          : branch
+        onBranchSaved?.(updated)
+        if (delivery && settings.deliveryFee !== delivery.baseDeliveryFee) {
+          const saved = await api.updateDeliverySettings({ ...delivery, baseDeliveryFee: settings.deliveryFee })
+          setDelivery(saved)
+        }
+        setSavedSnapshot((current) => ({
+          ...current,
+          restaurantName: settings.restaurantName,
+          branchPhone: settings.branchPhone,
+          address: settings.address,
+          deliveryFee: settings.deliveryFee,
+        }))
+      } else {
+        if (!branch || !canManageBranch) throw new Error('no-branch')
         const nextWorkingHours = buildBranchHoursFromSettings(settings.workingHours)
         const nowOpenWithNewHours = isBranchOpenNow(
           { ...branch, status: 'Open', workingHours: nextWorkingHours },
@@ -203,8 +221,8 @@ export default function SettingsPage({
           ...(nowOpenWithNewHours && branch.status === 'TemporarilyClosed' ? { status: 'Open' } : {}),
         })
         onBranchSaved?.(updated)
+        setSavedSnapshot((current) => ({ ...current, workingHours: { ...settings.workingHours } }))
       }
-      setSavedSnapshot(nextSaved)
       onToast(t.settingsPage.saved)
     } catch {
       onToast(t.settingsPage.saveError, 'error')
@@ -368,8 +386,9 @@ export default function SettingsPage({
                       min={0}
                       step={1}
                       value={settings.minimumOrder}
+                      disabled
                       onChange={(event) => patch({ minimumOrder: Number(event.target.value) || 0 })}
-                      className={`${INPUT} bg-white pe-12 tabular-nums`}
+                      className={`${INPUT} bg-cream-50 pe-12 tabular-nums text-ink-500`}
                     />
                     <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
                       {currency}
@@ -384,8 +403,9 @@ export default function SettingsPage({
                       min={0}
                       step={1}
                       value={settings.prepTimeMinutes}
+                      disabled
                       onChange={(event) => patch({ prepTimeMinutes: Number(event.target.value) || 0 })}
-                      className={`${INPUT} bg-white pe-16 tabular-nums`}
+                      className={`${INPUT} bg-cream-50 pe-16 tabular-nums text-ink-500`}
                     />
                     <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-500">
                       {s.minutes}
@@ -393,6 +413,10 @@ export default function SettingsPage({
                   </div>
                 </Field>
               </div>
+              <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-ink-500">
+                <span className="rounded-md border border-gold-200 bg-gold-50 px-2 py-0.5 text-gold-800">{s.unsupported}</span>
+                {s.minimumOrder} · {s.prepTime} — {s.unsupportedHint}
+              </p>
             </div>
           </SettingsCard>
 
@@ -474,11 +498,11 @@ export default function SettingsPage({
             title={s.kitchen}
             subtitle={s.kitchenSub}
             icon={<VolumeIcon className="h-[18px] w-[18px]" />}
-            dirty={kitchenDirty}
-            saving={savingCard === 'kitchen'}
-            saveLabel={s.save}
-            onSave={() => void handleSaveCard('kitchen')}
+            action={<UnsupportedBadge label={s.unsupported} />}
           >
+            <p className="mb-3 rounded-xl border border-gold-200 bg-gold-50 px-3 py-2 text-xs font-semibold text-gold-800">
+              {s.unsupportedHint}
+            </p>
             <div className="divide-y divide-line/70">
               <ToggleRow
                 title={s.repeatSound}
@@ -486,6 +510,7 @@ export default function SettingsPage({
                 leading={<BellIcon className="h-4 w-4" />}
                 leadingClass="bg-brand-50 text-brand-600"
                 checked={settings.notifications.repeatSound}
+                disabled
                 onChange={() => patchNotifications({ repeatSound: !settings.notifications.repeatSound })}
               />
               <ToggleRow
@@ -494,6 +519,7 @@ export default function SettingsPage({
                 leading={<ReceiptIcon className="h-4 w-4" />}
                 leadingClass="bg-gold-50 text-gold-800"
                 checked={settings.notifications.autoPrint}
+                disabled
                 onChange={() => patchNotifications({ autoPrint: !settings.notifications.autoPrint })}
               />
               <ToggleRow
@@ -502,6 +528,7 @@ export default function SettingsPage({
                 leading={<TruckIcon className="h-4 w-4" />}
                 leadingClass="bg-mint-100 text-[#176B4B]"
                 checked={settings.notifications.notifyOnDispatch}
+                disabled
                 onChange={() => patchNotifications({ notifyOnDispatch: !settings.notifications.notifyOnDispatch })}
               />
             </div>
@@ -512,17 +539,16 @@ export default function SettingsPage({
             title={s.payments}
             subtitle={s.paymentsSub}
             icon={<CreditCardIcon className="h-[18px] w-[18px]" />}
-            dirty={paymentsDirty}
-            saving={savingCard === 'payments'}
-            saveLabel={s.save}
-            onSave={() => void handleSaveCard('payments')}
             action={
               <span className="rounded-md bg-cream-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-ink-700">
                 {activePaymentCount} / 3 {s.enabled}
               </span>
             }
           >
-            <div className="flex flex-col gap-3">
+            <p className="mb-3 rounded-xl border border-gold-200 bg-gold-50 px-3 py-2 text-xs font-semibold text-gold-800">
+              {s.paymentsOnPaymentsPage}
+            </p>
+            <div className="flex flex-col gap-3 opacity-70">
               <div className="rounded-xl border border-line/80 bg-cream-50/35 px-4">
                 <ToggleRow
                   title={s.cash}
@@ -755,6 +781,14 @@ function PasswordSecurityCard({
   )
 }
 
+function UnsupportedBadge({ label }: { label: string }) {
+  return (
+    <span className="rounded-md border border-gold-200 bg-gold-50 px-2.5 py-1 text-[11px] font-semibold text-gold-800">
+      {label}
+    </span>
+  )
+}
+
 function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving = false, saveLabel, onSave, children }: {
   id?: string
   title: string
@@ -806,12 +840,13 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-function ToggleRow({ title, hint, leading, leadingClass, checked, onChange }: {
+function ToggleRow({ title, hint, leading, leadingClass, checked, disabled = false, onChange }: {
   title: string
   hint?: string
   leading?: ReactNode
   leadingClass?: string
   checked: boolean
+  disabled?: boolean
   onChange: () => void
 }) {
   return (
@@ -832,6 +867,7 @@ function ToggleRow({ title, hint, leading, leadingClass, checked, onChange }: {
         role="switch"
         aria-checked={checked}
         aria-label={title}
+        disabled={disabled}
         onClick={onChange}
         className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${checked ? 'bg-mint-600' : 'bg-stone-300'}`}
       >

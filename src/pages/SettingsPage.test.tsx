@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,17 +14,30 @@ describe('settings page', () => {
   it('hides Save until a card is modified, then saves that card to the server', async () => {
     const t = translations.ar
     const api = createMockApi({ latencyMs: 0 })
-    const update = vi.spyOn(api, 'updateRestaurantSettings')
+    const branch = (await api.listBranches({ pageSize: 100 })).items[0]
+    const updateBranch = vi.spyOn(api, 'updateBranch')
+    const updateDelivery = vi.spyOn(api, 'updateDeliverySettings')
     const onToast = vi.fn()
     const user = userEvent.setup()
 
-    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} />)
+    render(
+      <SettingsPage
+        t={t}
+        lang="ar"
+        onToast={onToast}
+        api={api}
+        branch={branch}
+        canManageBranch
+        timeZoneId="Africa/Cairo"
+      />,
+    )
 
     // No Save buttons visible initially (no top button, no card buttons).
+    await screen.findByLabelText(t.settingsPage.restaurantName)
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
 
     // Edit restaurant name inside the Branch card.
-    const nameInput = await screen.findByLabelText(t.settingsPage.restaurantName)
+    const nameInput = screen.getByLabelText(t.settingsPage.restaurantName)
     await user.clear(nameInput)
     await user.type(nameInput, 'مطعم النيل')
 
@@ -33,22 +47,40 @@ describe('settings page', () => {
     expect(within(kitchenCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
 
     await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(update.mock.calls[0][0].restaurantName).toBe('مطعم النيل')
+    await waitFor(() => expect(updateBranch).toHaveBeenCalledTimes(1))
+    expect(updateBranch.mock.calls[0][0]).toBe(branch.id)
+    expect(updateBranch.mock.calls[0][1]).toMatchObject({ nameAr: 'مطعم النيل' })
     await waitFor(() => expect(within(branchCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument())
 
-    // Toggle repeatSound inside the Kitchen card.
-    const repeatSound = screen.getByRole('switch', { name: t.settingsPage.repeatSound })
-    expect(repeatSound).toHaveAttribute('aria-checked', 'true')
-    await user.click(repeatSound)
+    // The delivery fee goes to the delivery-settings endpoint, not the branch.
+    const feeInput = screen.getByLabelText(t.settingsPage.deliveryFee)
+    await user.clear(feeInput)
+    await user.type(feeInput, '35')
+    await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
+    await waitFor(() => expect(updateDelivery).toHaveBeenCalledTimes(1))
+    expect(updateDelivery.mock.calls[0][0]).toMatchObject({ baseDeliveryFee: 35 })
 
-    expect(within(kitchenCard).getByRole('button', { name: t.settingsPage.save })).toBeInTheDocument()
-    await user.click(within(kitchenCard).getByRole('button', { name: t.settingsPage.save }))
-
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
-    expect(update.mock.calls[1][0].notifications.repeatSound).toBe(false)
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
+  })
+
+  it('leaves the loading state under StrictMode instead of waiting forever', async () => {
+    // React's StrictMode mounts, unmounts and mounts again in dev. A load that
+    // marks itself started before it resolves would never finish the second mount.
+    const t = translations.ar
+    const api = createMockApi({ latencyMs: 0 })
+    const branch = (await api.listBranches({ pageSize: 100 })).items[0]
+    const onToast = vi.fn()
+
+    render(
+      <StrictMode>
+        <SettingsPage t={t} lang="ar" onToast={onToast} api={api} branch={branch} canManageBranch timeZoneId="Africa/Cairo" />
+      </StrictMode>,
+    )
+
+    expect(await screen.findByLabelText(t.settingsPage.restaurantName)).toBeInTheDocument()
+    expect(screen.queryByText(t.settingsPage.loading)).not.toBeInTheDocument()
+    expect(onToast).not.toHaveBeenCalledWith(t.settingsPage.loadError, 'error')
   })
 
   it('uses time inputs (normalized from legacy values) and saves working hours to update the branch status', async () => {

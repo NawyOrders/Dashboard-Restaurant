@@ -145,7 +145,7 @@ describe('settings come from the server, never from the device', () => {
 
   it('falls back to the defaults and warns when the server read fails', async () => {
     const api = {
-      getRestaurantSettings: vi.fn(async () => {
+      getDeliverySettings: vi.fn(async () => {
         throw new Error('offline')
       }),
     } as unknown as Parameters<typeof SettingsPage>[0]['api']
@@ -159,10 +159,11 @@ describe('settings come from the server, never from the device', () => {
 
   it('writes nothing to the device when the owner saves', async () => {
     const api = createMockApi({ latencyMs: 0 })
-    const update = vi.spyOn(api, 'updateRestaurantSettings')
+    const branch = (await api.listBranches({ pageSize: 100 })).items[0]
+    const update = vi.spyOn(api, 'updateBranch')
     const onToast = vi.fn()
     const user = userEvent.setup()
-    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} />)
+    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} branch={branch} canManageBranch timeZoneId="Africa/Cairo" />)
 
     const nameInput = await screen.findByLabelText(t.settingsPage.restaurantName)
     await user.clear(nameInput)
@@ -171,7 +172,7 @@ describe('settings come from the server, never from the device', () => {
     await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(update.mock.calls[0][0].restaurantName).toBe('مطعم النيل')
+    expect(update.mock.calls[0][1]).toMatchObject({ nameAr: 'مطعم النيل' })
     expect(window.localStorage.length).toBe(0)
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })

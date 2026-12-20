@@ -21,7 +21,6 @@ import {
   type ReportRange,
   type ReportsSummary,
   type RestaurantBranding,
-  type RestaurantSettings,
   type PaymentMethodName,
   type UpdatePaymentMethodInput,
 } from './types'
@@ -407,39 +406,6 @@ function parsePublicMenuItem(value: unknown): MenuItem | null {
   }
 }
 
-function parseSettings(data: unknown): RestaurantSettings {
-  if (!isRecord(data)) throw new ApiError('invalidResponse')
-  const notifications = isRecord(data.notifications) ? data.notifications : {}
-  const payments = isRecord(data.payments) ? data.payments : {}
-  const workingHours = isRecord(data.workingHours) ? data.workingHours : {}
-  return {
-    restaurantName: stringOrNull(data.restaurantName) ?? '',
-    branchPhone: stringOrNull(data.branchPhone) ?? '',
-    address: stringOrNull(data.address) ?? '',
-    deliveryFee: numberOrNull(data.deliveryFee) ?? 0,
-    minimumOrder: numberOrNull(data.minimumOrder) ?? 0,
-    prepTimeMinutes: numberOrNull(data.prepTimeMinutes) ?? 0,
-    notifications: {
-      repeatSound: notifications.repeatSound === true,
-      autoPrint: notifications.autoPrint === true,
-      notifyOnDispatch: notifications.notifyOnDispatch === true,
-    },
-    payments: {
-      cash: payments.cash === true,
-      instapay: payments.instapay === true,
-      instapayHandle: stringOrNull(payments.instapayHandle) ?? '',
-      wallets: payments.wallets === true,
-      walletProviders: stringOrNull(payments.walletProviders) ?? '',
-    },
-    workingHours: {
-      autoClose: workingHours.autoClose === true,
-      weekdaysFrom: stringOrNull(workingHours.weekdaysFrom) ?? '',
-      weekdaysTo: stringOrNull(workingHours.weekdaysTo) ?? '',
-      fridayFrom: stringOrNull(workingHours.fridayFrom) ?? '',
-      fridayTo: stringOrNull(workingHours.fridayTo) ?? '',
-    },
-  }
-}
 
 function readEnvelopeData(body: unknown): unknown {
   if (!isRecord(body) || body.isSuccess !== true || !isRecord(body.data)) {
@@ -1179,21 +1145,6 @@ export function createHttpApi(options: HttpApiOptions): Api {
       await request('/api/v1/admin/notifications/read-all', { method: 'POST', signal })
     },
 
-    async getRestaurantSettings(signal?: AbortSignal): Promise<RestaurantSettings> {
-      // TODO: confirm endpoint with backend
-      const response = await request('/api/v1/admin/settings', { signal })
-      return parseSettings(readEnvelopeData(response.body))
-    },
-
-    async updateRestaurantSettings(settings: RestaurantSettings, signal?: AbortSignal): Promise<void> {
-      if (!settings.restaurantName.trim()) throw new ApiError('validation')
-      // TODO: confirm endpoint with backend
-      await request('/api/v1/admin/settings', {
-        method: 'PUT',
-        body: settings,
-        signal,
-      })
-    },
   }
   return api
 }
