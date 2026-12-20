@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -61,6 +62,25 @@ describe('settings page', () => {
 
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
+  })
+
+  it('leaves the loading state under StrictMode instead of waiting forever', async () => {
+    // React's StrictMode mounts, unmounts and mounts again in dev. A load that
+    // marks itself started before it resolves would never finish the second mount.
+    const t = translations.ar
+    const api = createMockApi({ latencyMs: 0 })
+    const branch = (await api.listBranches({ pageSize: 100 })).items[0]
+    const onToast = vi.fn()
+
+    render(
+      <StrictMode>
+        <SettingsPage t={t} lang="ar" onToast={onToast} api={api} branch={branch} canManageBranch timeZoneId="Africa/Cairo" />
+      </StrictMode>,
+    )
+
+    expect(await screen.findByLabelText(t.settingsPage.restaurantName)).toBeInTheDocument()
+    expect(screen.queryByText(t.settingsPage.loading)).not.toBeInTheDocument()
+    expect(onToast).not.toHaveBeenCalledWith(t.settingsPage.loadError, 'error')
   })
 
   it('uses time inputs (normalized from legacy values) and saves working hours to update the branch status', async () => {

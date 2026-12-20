@@ -96,24 +96,37 @@ export default function SettingsPage({
 
   // The fee fields live on the delivery-settings endpoint; the branch card reads
   // from the branch itself. Nothing here is stored on the device.
+  //
+  // No "already ran" guard: React's StrictMode mounts, unmounts and mounts again,
+  // and a guard set before the request resolves would leave the second mount
+  // waiting forever. Each mount runs its own request and only the live one is
+  // allowed to write state.
   useEffect(() => {
-    if (!api || deliveryLoaded) return
+    if (!api) {
+      setDeliveryLoaded(true)
+      return undefined
+    }
+    let cancelled = false
     const controller = new AbortController()
     api.getDeliverySettings(controller.signal)
       .then((loaded) => {
-        if (controller.signal.aborted) return
+        if (cancelled) return
         setDelivery(loaded)
         setSettings((current) => ({ ...current, deliveryFee: loaded.baseDeliveryFee }))
         setSavedSnapshot((current) => ({ ...current, deliveryFee: loaded.baseDeliveryFee }))
         setDeliveryLoaded(true)
       })
       .catch(() => {
-        if (controller.signal.aborted) return
+        if (cancelled) return
+        // The request was aborted or failed: stop waiting so the page is usable.
         setDeliveryLoaded(true)
         onToast(t.settingsPage.loadError, 'error')
       })
-    return () => controller.abort()
-  }, [api, deliveryLoaded, onToast, t.settingsPage.loadError])
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [api, onToast, t.settingsPage.loadError])
 
   const loading = Boolean(api) && !deliveryLoaded
 
