@@ -63,7 +63,7 @@ describe('live orders board', () => {
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.history.exported)
   })
 
-  it('marks a handed-over order as received by the customer (5 -> 6) and moves it to the received column', async () => {
+  it('marks a handed-over order as received by the customer (5 -> 8, Closed) and moves it to the received column', async () => {
     const { api, onToast, user } = setup()
     const transition = vi.spyOn(api, 'transitionOrderStatus')
 
@@ -73,7 +73,8 @@ describe('live orders board', () => {
     if (!card) return
 
     await user.click(within(card).getByRole('button', { name: t.liveOrders.customerReceived }))
-    await waitFor(() => expect(transition).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000105', 6))
+    // A delivery order is Closed once the customer has it; Completed (6) is pickup.
+    await waitFor(() => expect(transition).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000105', 8))
 
     const receivedColumn = screen.getByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
     await waitFor(() => expect(within(receivedColumn).getByRole('heading', { name: 'نور خالد' })).toBeInTheDocument())
