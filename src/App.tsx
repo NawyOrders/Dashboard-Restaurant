@@ -394,6 +394,8 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
     api: ordersApi ?? null,
     hub: ordersHub,
     muted,
+    // Branch-scoped staff never see another branch's live alert
+    allowedBranchIds,
     onAlert: (item) => {
       setAlerts((current) => enqueueAlert(current, item))
       setOrdersVersion((current) => current + 1)

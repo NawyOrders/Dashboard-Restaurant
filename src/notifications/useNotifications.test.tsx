@@ -71,6 +71,20 @@ function makeApi(first: NotificationFeed) {
 
 const hubConfig = { baseUrl: 'https://api.test', getAccessToken: () => 'token' }
 
+// Shape of the server-to-client OrderPlaced payload
+const liveEvent = {
+  eventId: 'evt-live',
+  orderId: 'ord-live',
+  orderNumber: 'ORD-9001',
+  branchId: 'br-1',
+  customerName: 'Mona',
+  fulfilmentType: 1,
+  itemCount: 2,
+  total: 120,
+  placedAtUtc: '2026-12-01T10:00:00Z',
+  status: 'New',
+}
+
 beforeEach(() => {
   vi.mocked(playChime).mockClear()
   start.mockClear()
@@ -212,6 +226,77 @@ describe('useNotifications', () => {
     const { result } = renderHook(() => useNotifications({ api, hub: null, muted: true }))
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.state.items).toEqual([])
+  })
+
+  it('never polls the inbox on a timer', async () => {
+    const setInterval = vi.spyOn(window, 'setInterval')
+    const { api, listNotifications } = makeApi(feed([row()]))
+    const { result } = renderHook(() => useNotifications({ api, hub: hubConfig, muted: true }))
+    await waitFor(() => expect(result.current.status).toBe('live'))
+    // One hydrate, and no repeating fetch: new orders arrive over the hub
+    expect(listNotifications).toHaveBeenCalledTimes(1)
+    // Neither of the old polling cadences (5s offline, 15s live) is scheduled
+    const pollTimers = setInterval.mock.calls.filter(([, delay]) => delay === 5_000 || delay === 15_000)
+    expect(pollTimers).toHaveLength(0)
+    setInterval.mockRestore()
+  })
+
+  it('drops a live alert for a branch outside the signed-in scope', async () => {
+    const { api } = makeApi(feed([]))
+    const onAlert = vi.fn()
+    const { result } = renderHook(() =>
+      useNotifications({ api, hub: hubConfig, muted: true, onAlert, allowedBranchIds: ['br-1'] }),
+    )
+    await waitFor(() => expect(result.current.status).toBe('live'))
+
+    act(() => {
+      captured.onOrderPlaced({ ...liveEvent, eventId: 'evt-other', orderId: 'ord-other', branchId: 'br-2' })
+    })
+    expect(result.current.state.items).toHaveLength(0)
+    expect(onAlert).not.toHaveBeenCalled()
+    expect(playChime).not.toHaveBeenCalled()
+  })
+
+  it('keeps a live alert for a branch inside the signed-in scope', async () => {
+    const { api } = makeApi(feed([]))
+    const onAlert = vi.fn()
+    const { result } = renderHook(() =>
+      useNotifications({ api, hub: hubConfig, muted: true, onAlert, allowedBranchIds: ['br-1'] }),
+    )
+    await waitFor(() => expect(result.current.status).toBe('live'))
+
+    act(() => {
+      captured.onOrderPlaced({ ...liveEvent, eventId: 'evt-mine', orderId: 'ord-mine', branchId: 'br-1' })
+    })
+    await waitFor(() => expect(result.current.state.items).toHaveLength(1))
+    expect(result.current.state.items[0].orderId).toBe('ord-mine')
+    expect(onAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails closed on a live alert that carries no branch while a scope is active', async () => {
+    const { api } = makeApi(feed([]))
+    const { result } = renderHook(() =>
+      useNotifications({ api, hub: hubConfig, muted: true, allowedBranchIds: ['br-1'] }),
+    )
+    await waitFor(() => expect(result.current.status).toBe('live'))
+
+    act(() => {
+      captured.onOrderPlaced({ ...liveEvent, eventId: 'evt-nobranch', orderId: 'ord-nobranch', branchId: '' })
+    })
+    expect(result.current.state.items).toHaveLength(0)
+  })
+
+  it('drops a payment proof for a branch outside the signed-in scope', async () => {
+    const { api } = makeApi(feed([]))
+    const { result } = renderHook(() =>
+      useNotifications({ api, hub: hubConfig, muted: true, allowedBranchIds: ['br-1'] }),
+    )
+    await waitFor(() => expect(result.current.status).toBe('live'))
+
+    act(() => {
+      captured.handlers.onPaymentProof({ ...liveEvent, eventId: 'proof-other', orderId: 'ord-other', branchId: 'br-2' })
+    })
+    expect(result.current.state.items).toHaveLength(0)
   })
 
   it('catches up on window focus when the hub is offline', async () => {
