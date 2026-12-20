@@ -17,7 +17,7 @@ export type CountForms = {
   other: string
 }
 
-export type CountNoun = 'items' | 'orders' | 'staff' | 'permissions'
+export type CountNoun = 'items' | 'orders' | 'staff' | 'permissions' | 'minutes' | 'hours' | 'days'
 
 const FORMS: Record<CountNoun, Record<Lang, CountForms>> = {
   items: {
@@ -31,6 +31,18 @@ const FORMS: Record<CountNoun, Record<Lang, CountForms>> = {
   staff: {
     ar: { zero: 'لا موظفين', one: 'موظف واحد', two: 'موظفان', few: 'موظفون', many: 'موظفاً', other: 'موظف' },
     en: { zero: 'staff', one: 'staff member', two: 'staff members', few: 'staff members', many: 'staff members', other: 'staff members' },
+  },
+  minutes: {
+    ar: { zero: 'لا دقائق', one: 'دقيقة واحدة', two: 'دقيقتان', few: 'دقائق', many: 'دقيقة', other: 'دقيقة' },
+    en: { zero: 'minutes', one: 'minute', two: 'minutes', few: 'minutes', many: 'minutes', other: 'minutes' },
+  },
+  hours: {
+    ar: { zero: 'لا ساعات', one: 'ساعة واحدة', two: 'ساعتان', few: 'ساعات', many: 'ساعة', other: 'ساعة' },
+    en: { zero: 'hours', one: 'hour', two: 'hours', few: 'hours', many: 'hours', other: 'hours' },
+  },
+  days: {
+    ar: { zero: 'لا أيام', one: 'يوم واحد', two: 'يومان', few: 'أيام', many: 'يوماً', other: 'يوم' },
+    en: { zero: 'days', one: 'day', two: 'days', few: 'days', many: 'days', other: 'days' },
   },
   permissions: {
     ar: { zero: 'لا صلاحيات', one: 'صلاحية واحدة', two: 'صلاحيتان', few: 'صلاحيات', many: 'صلاحية', other: 'صلاحية' },

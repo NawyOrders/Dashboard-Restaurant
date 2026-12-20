@@ -12,7 +12,8 @@ import {
   SpinnerIcon,
   WalletIcon,
 } from '../icons'
-import { formatOrderTotal } from '../orders'
+import { formatOrderAge, formatOrderTotal } from '../orders'
+import { countNoun } from '../plural'
 import type { LiveOrder } from '../types'
 
 type Props = {
@@ -192,7 +193,7 @@ export function PaymentReviewDrawer({
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
                 <ClockIcon className="h-3.5 w-3.5" />
-                {t.liveOrders.since} {order.minutes} {t.liveOrders.minute}
+                {t.liveOrders.since} {formatOrderAge(order.minutes, lang)}
               </span>
             </p>
           </div>
@@ -367,7 +368,7 @@ export function PaymentReviewDrawer({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-ink-500">{t.orders.cols.items}</h3>
               <span className="text-xs font-bold tabular-nums text-ink-500">
-                {order.itemCount} {t.liveOrders.items}
+                {countNoun(lang, 'items', order.itemCount)}
               </span>
             </div>
 

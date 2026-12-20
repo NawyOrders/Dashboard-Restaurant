@@ -8,7 +8,7 @@ import { ReasonDialog } from '../components/ReasonDialog'
 import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
-import { formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
+import { formatOrderAge, formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
 import { useLiveOrders } from '../useOrders'
@@ -499,6 +499,13 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </button>
       </div>
 
+      {state === 'loading' && (
+        <div role="status" aria-live="polite" className="mb-4 flex items-center gap-2.5 rounded-xl border border-line bg-cream-50/60 px-4 py-3 text-sm font-semibold text-ink-500">
+          <SpinnerIcon className="h-4 w-4 animate-spin text-brand-600" />
+          {t.dashboard.loadingPage}
+        </div>
+      )}
+
       {state === 'error' && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
           <span>{t.liveOrders.loadError}</span>
@@ -736,7 +743,7 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
         <span className="inline-flex items-center gap-1 text-[11px] text-stone-500">
           <ClockIcon className="h-3.5 w-3.5" />
-          {t.liveOrders.since} {order.minutes} {t.liveOrders.minute}
+          {t.liveOrders.since} {formatOrderAge(order.minutes, lang)}
         </span>
         <span className="text-base font-extrabold tabular-nums text-brand-600">{formatOrderTotal(order.total, lang)}</span>
       </div>
@@ -817,13 +824,13 @@ function CompactOrderCard({ order, t, lang, isPending, canAdvance, onOpenDetails
       </button>
       <h3 className="mt-1.5 text-[15px] font-bold leading-snug text-ink-900">{order.customer}</h3>
       <p className="mt-0.5 text-xs text-stone-500">
-        {order.itemCount} {t.liveOrders.items} · {t.liveOrders[order.fulfilment]}
+        {countNoun(lang, 'items', order.itemCount)} · {t.liveOrders[order.fulfilment]}
       </p>
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 text-[11px] text-stone-500">
           <ClockIcon className="h-3.5 w-3.5" />
-          {t.liveOrders.since} {order.minutes} {t.liveOrders.minute}
+          {t.liveOrders.since} {formatOrderAge(order.minutes, lang)}
         </span>
         <span className="text-base font-extrabold tabular-nums text-brand-600">{formatOrderTotal(order.total, lang)}</span>
       </div>
