@@ -3,6 +3,7 @@ import { getApiErrorMessage } from '../errorMessages'
 import type { Lang } from '../i18n'
 import { SpinnerIcon, UtensilsIcon } from '../icons'
 import { PasswordInput } from './PasswordInput'
+import { FIELD_MESSAGE, firstError, isFieldInvalid, liveError, requiredError, type Rule } from '../validation'
 import {
   acceptInvitation,
   InvitationError,
@@ -32,6 +33,12 @@ const copy = {
     hide: 'إخفاء',
     rule: '٨ أحرف على الأقل، مع حرف كبير وحرف صغير ورقم ورمز خاص.',
     mismatch: 'كلمتا المرور غير متطابقتين.',
+    fieldErrors: {
+      passwordRequired: 'اختر كلمة مرور.',
+      passwordWeak: 'كلمة المرور غير قوية بما يكفي.',
+      confirmRequired: 'أعد كتابة كلمة المرور.',
+      confirmMismatch: 'كلمتا المرور غير متطابقتين.',
+    },
     submit: 'تفعيل الحساب',
     submitting: 'جارٍ التفعيل…',
     doneTitle: 'تم تفعيل حسابك',
@@ -64,6 +71,12 @@ const copy = {
     hide: 'Hide',
     rule: 'At least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character.',
     mismatch: 'Passwords do not match.',
+    fieldErrors: {
+      passwordRequired: 'Choose a password.',
+      passwordWeak: 'That password is not strong enough.',
+      confirmRequired: 'Repeat the password.',
+      confirmMismatch: 'The passwords do not match.',
+    },
     submit: 'Activate account',
     submitting: 'Activating…',
     doneTitle: 'Your account is active',
@@ -90,7 +103,7 @@ type Props = {
 }
 
 const INPUT =
-  'block min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-white px-4 py-3 text-left text-base text-ink-900 outline-none hover:border-ink-500/60 focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/25 disabled:bg-cream-100 aria-[invalid=true]:border-brand-600'
+  'block min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-white px-4 py-3 text-left text-base text-ink-900 outline-none hover:border-ink-500/60 focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/25 disabled:bg-cream-100 aria-[invalid=true]:border-[color:var(--c-error-600,#DC2626)] aria-[invalid=true]:bg-[color:var(--c-error-50,#FEF2F2)] aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-[color:var(--c-error-200,#FECACA)]'
 
 export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
   const t = copy[lang]
@@ -103,6 +116,7 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [submitError, setSubmitError] = useState<{ code: InvitationErrorCode; serverCode: string | null } | null>(null)
+  const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
 
@@ -133,15 +147,30 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
     return () => controller.abort()
   }, [token])
 
-  const weak = password.length > 0 && !isStrongPassword(password)
-  const mismatch = confirm.length > 0 && confirm !== password
 
   const resolveErrorText = (err: { code: InvitationErrorCode; serverCode: string | null }): string =>
     getApiErrorMessage(err.serverCode, lang) ?? t.errors[err.code]
 
+  type Key = 'passwordRequired' | 'passwordWeak' | 'confirmRequired' | 'confirmMismatch'
+  const passwordRules: Rule<Key>[] = [
+    requiredError('passwordRequired'),
+    (value) => (value && !isStrongPassword(value) ? 'passwordWeak' : null),
+  ]
+  const confirmRules: Rule<Key>[] = [
+    requiredError('confirmRequired'),
+    (value) => (value && value !== password ? 'confirmMismatch' : null),
+  ]
+  const fieldMessage = (key: Key) => t.fieldErrors[key]
+  const liveMessage = (value: string, rules: Rule<Key>[]): string | null => {
+    const key = liveError(value, rules, submitted)
+    return key ? fieldMessage(key) : null
+  }
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending || !invitation) return
+    setSubmitted(true)
+    if (firstError(password, passwordRules) || firstError(confirm, confirmRules)) return
     setSubmitError(null)
     setPending(true)
     try {
@@ -218,14 +247,18 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
                   onChange={setPassword}
                   autoComplete="new-password"
                   disabled={pending}
-                  ariaInvalid={weak}
+                  ariaInvalid={isFieldInvalid(password, passwordRules, submitted)}
                   dir={t.dir}
                   showLabel={t.show}
                   hideLabel={t.hide}
                   className={INPUT}
                   buttonClassName="h-11 w-11"
                 />
-                <span className={`mt-1 block text-xs ${weak ? 'font-bold text-brand-600' : 'text-ink-500'}`}>{t.rule}</span>
+                {liveMessage(password, passwordRules) ? (
+                  <span role="alert" className={FIELD_MESSAGE}>{liveMessage(password, passwordRules)}</span>
+                ) : (
+                  <span className="mt-1 block text-xs text-ink-500">{t.rule}</span>
+                )}
               </div>
               <div>
                 <label htmlFor="invite-confirm-password" className="mb-1.5 block text-sm font-bold">{t.confirm}</label>
@@ -235,14 +268,16 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
                   onChange={setConfirm}
                   autoComplete="new-password"
                   disabled={pending}
-                  ariaInvalid={mismatch}
+                  ariaInvalid={isFieldInvalid(confirm, confirmRules, submitted)}
                   dir={t.dir}
                   showLabel={t.show}
                   hideLabel={t.hide}
                   className={INPUT}
                   buttonClassName="h-11 w-11"
                 />
-                {mismatch && <span className="mt-1 block text-xs font-bold text-brand-600">{t.mismatch}</span>}
+                {liveMessage(confirm, confirmRules) && (
+                  <span role="alert" className={FIELD_MESSAGE}>{liveMessage(confirm, confirmRules)}</span>
+                )}
               </div>
               <button type="submit" disabled={pending} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">
                 {pending && <SpinnerIcon className="h-4 w-4" />}
