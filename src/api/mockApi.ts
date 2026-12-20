@@ -22,7 +22,6 @@ import {
   type ReportRange,
   type ReportsSummary,
   type RestaurantBranding,
-  type RestaurantSettings,
   type PaymentMethodName,
   type RestaurantPaymentMethodConfig,
   type UpdatePaymentMethodInput,
@@ -389,29 +388,6 @@ const MOCK_REPORTS: Record<ReportRange, ReportsSummary> = {
   },
 }
 
-const MOCK_SETTINGS: RestaurantSettings = {
-  restaurantName: 'كرم الشام — فرع المهندسين',
-  branchPhone: '01098765432',
-  address: 'شارع جامعة الدول العربية، المهندسين، الجيزة (تغطية دائرة 10 كم)',
-  deliveryFee: 25,
-  minimumOrder: 70,
-  prepTimeMinutes: 20,
-  notifications: { repeatSound: true, autoPrint: true, notifyOnDispatch: true },
-  payments: {
-    cash: true,
-    instapay: true,
-    instapayHandle: 'instapay@01098765432',
-    wallets: true,
-    walletProviders: 'فودافون كاش / وي باي',
-  },
-  workingHours: {
-    autoClose: true,
-    weekdaysFrom: '11:00 ص',
-    weekdaysTo: '03:00 ص',
-    fridayFrom: '01:00 م',
-    fridayTo: '04:00 ص',
-  },
-}
 
 function cloneReport(summary: ReportsSummary): ReportsSummary {
   return {
@@ -422,14 +398,6 @@ function cloneReport(summary: ReportsSummary): ReportsSummary {
   }
 }
 
-function cloneSettings(settings: RestaurantSettings): RestaurantSettings {
-  return {
-    ...settings,
-    notifications: { ...settings.notifications },
-    payments: { ...settings.payments },
-    workingHours: { ...settings.workingHours },
-  }
-}
 
 export type MockApiOptions = {
   latencyMs?: number
@@ -476,7 +444,6 @@ export function createMockApi(options: MockApiOptions = {}): Api {
     week: cloneReport(MOCK_REPORTS.week),
     month: cloneReport(MOCK_REPORTS.month),
   }
-  let settings = cloneSettings(MOCK_SETTINGS)
   let branches: BranchDetails[] = [
     {
       id: '00000000-0000-7000-8000-0000000000b1',
@@ -1887,15 +1854,5 @@ export function createMockApi(options: MockApiOptions = {}): Api {
 
     async markAllNotificationsRead(): Promise<void> {},
 
-    async getRestaurantSettings(signal?: AbortSignal): Promise<RestaurantSettings> {
-      await guard(signal)
-      return cloneSettings(settings)
-    },
-
-    async updateRestaurantSettings(next: RestaurantSettings, signal?: AbortSignal): Promise<void> {
-      await guard(signal)
-      if (!next.restaurantName.trim()) throw new ApiError('validation')
-      settings = cloneSettings(next)
-    },
   }
 }

@@ -61,7 +61,6 @@ import type {
   PagedResult,
   ReportRange,
   ReportsSummary,
-  RestaurantSettings,
 } from './types'
 
 // Single interface describing the dashboard operations
@@ -152,8 +151,6 @@ export interface Api {
   listMenu(signal?: AbortSignal, branchId?: string | null): Promise<MenuCategory[]>
   updateMenuItemAvailability(itemId: string, branchId: string, available: boolean, signal?: AbortSignal): Promise<void>
   getReportsSummary(range: ReportRange, signal?: AbortSignal, branchId?: string | null, allowedBranchIds?: readonly string[] | null): Promise<ReportsSummary>
-  getRestaurantSettings(signal?: AbortSignal): Promise<RestaurantSettings>
-  updateRestaurantSettings(settings: RestaurantSettings, signal?: AbortSignal): Promise<void>
   // Staff notifications (order alerts and payment proofs), newest first.
   listNotifications(query?: NotificationListQuery, signal?: AbortSignal): Promise<NotificationFeed>
   markNotificationRead(notificationId: string, signal?: AbortSignal): Promise<void>
