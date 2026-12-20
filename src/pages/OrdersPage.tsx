@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, type AdminOrderDetails, type Api } from '../api'
 import { can, PERMISSIONS } from '../authz'
-import { BranchSelector } from '../branches/BranchSelector'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { OrdersHistoryTable } from '../components/OrdersHistoryTable'
 import { PaymentReviewDrawer } from '../components/PaymentReviewDrawer'
@@ -10,6 +9,7 @@ import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 import { formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
+import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
 import { useLiveOrders } from '../useOrders'
 import {
@@ -422,7 +422,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
 
   return (
     <div>
-      <BranchSelector lang={lang} className="lg:hidden" />
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -449,7 +448,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
         <span className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink-700 shadow-card">
           <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
-          {t.liveOrders.ordersCount(orders.length)}
+          {countNoun(lang, 'orders', orders.length)}
         </span>
       </div>
 
@@ -568,7 +567,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
                         canAdvance={canUpdateStatus}
                         onOpenDetails={() => openReviewDrawer(order)}
                         onAdvance={() => void advance(order)}
-                        onPreparing={() => onToast(t.liveOrders.preparing)}
                       />
                     ),
                   )}
@@ -717,7 +715,7 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
         </p>
       )}
       <p className="mt-1 text-xs text-stone-500">
-        {order.itemCount} {t.liveOrders.items} · {t.liveOrders[order.fulfilment]}
+        {countNoun(lang, 'items', order.itemCount)} · {t.liveOrders[order.fulfilment]}
       </p>
 
       <ul className="mt-3 flex flex-col gap-2">
@@ -806,7 +804,6 @@ function CompactOrderCard({ order, t, lang, isPending, canAdvance, onOpenDetails
   canAdvance: boolean
   onOpenDetails: () => void
   onAdvance: () => void
-  onPreparing: () => void
 }) {
   return (
     <article className="rounded-2xl border border-line bg-white p-3.5 shadow-card">

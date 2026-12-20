@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Lang, T } from '../i18n'
 import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
+import { countNoun } from '../plural'
 import type { LiveOrder, LiveOrderPayment } from '../types'
 
 type Props = {
@@ -48,9 +49,9 @@ function formatHistoryTimestamp(iso: string | undefined, lang: Lang): string {
   }).format(date)
 }
 
-function formatItemsCell(order: LiveOrder, t: T): string {
+function formatItemsCell(order: LiveOrder, lang: Lang): string {
   const count = order.itemCount > 0 ? order.itemCount : order.lines.length
-  if (count > 0) return `${count} ${t.liveOrders.items}`
+  if (count > 0) return countNoun(lang, 'items', count)
   return '—'
 }
 
@@ -150,7 +151,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
       order.id,
       order.customer,
       t.liveOrders[order.fulfilment],
-      formatItemsCell(order, t),
+      formatItemsCell(order, lang),
       formatOrderTotal(order.total, lang),
       t.liveOrders[order.payment],
       orderStatusLabel(order, t),
@@ -227,7 +228,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
 
         <div className="flex items-center justify-between gap-2 sm:ms-auto sm:justify-end">
           <span className="px-1 text-xs font-semibold tabular-nums text-ink-500">
-            {h.countLabel(filtered.length)}
+            {countNoun(lang, 'orders', filtered.length)}
           </span>
 
           <button
@@ -305,7 +306,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                         {t.liveOrders[order.fulfilment]}
                       </span>
                       <span className="inline-flex items-center rounded-lg bg-cream-50 px-2 py-1 tabular-nums text-ink-700 ring-1 ring-line">
-                        {formatItemsCell(order, t)}
+                        {formatItemsCell(order, lang)}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-lg bg-cream-50 px-2 py-1 text-ink-700 ring-1 ring-line">
                         <PaymentIcon method={order.payment} className="h-3.5 w-3.5 text-brand-600" />
@@ -383,7 +384,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 font-semibold tabular-nums text-ink-700">
-                          {formatItemsCell(order, t)}
+                          {formatItemsCell(order, lang)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 font-extrabold tabular-nums text-brand-700">
                           {formatOrderTotal(order.total, lang)}
