@@ -18,7 +18,7 @@ const baseProps = {
 function order(id: string, total: number, customerName: string, hour = 10) {
   return {
     orderId: id, orderNumber: id, status: 6, fulfilmentType: 1, branchId: 'b', customerName, total, vatAmount: 0,
-    createdAtUtc: new Date(2026, 10, 27, hour).toISOString(), paymentMethod: 0, paymentStatus: 3,
+    createdAtUtc: new Date(2026, 10, 27, hour).toISOString(), paymentMethod: 0, paymentStatus: 3, itemCount: 2,
   }
 }
 

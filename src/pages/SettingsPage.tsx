@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Api } from '../api'
 import type { BranchDetails } from '../api/branches'
 import type {
@@ -37,7 +37,6 @@ import {
 export type SettingsPageProps = {
   t: T
   lang: string
-  storageKey: string
   onToast: (message: string, kind?: 'success' | 'error') => void
   // Optional live branch binding so working-hour changes update branch status in real time.
   api?: Api | null
@@ -55,46 +54,24 @@ export type SettingsPageProps = {
 const INPUT =
   '!min-h-10 h-10 w-full rounded-xl border border-line bg-cream-50/40 px-3 text-[13.5px] text-ink-900 placeholder:text-ink-500/70 focus:border-brand-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function readSettings(storageKey: string, fallback: RestaurantSettings): RestaurantSettings {
-  try {
-    const raw = window.localStorage.getItem(storageKey)
-    const normalizeHours = (hours: RestaurantWorkingHours): RestaurantWorkingHours => ({
-      ...hours,
-      weekdaysFrom: normalizeTimeInput(hours.weekdaysFrom, '11:00'),
-      weekdaysTo: normalizeTimeInput(hours.weekdaysTo, '03:00'),
-      fridayFrom: normalizeTimeInput(hours.fridayFrom, '13:00'),
-      fridayTo: normalizeTimeInput(hours.fridayTo, '04:00'),
-    })
-    if (!raw) return { ...fallback, workingHours: normalizeHours(fallback.workingHours) }
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return { ...fallback, workingHours: normalizeHours(fallback.workingHours) }
-    const mergedHours = isRecord(parsed.workingHours)
-      ? { ...fallback.workingHours, ...parsed.workingHours }
-      : fallback.workingHours
-    return {
-      ...fallback,
-      ...parsed,
-      notifications: isRecord(parsed.notifications)
-        ? { ...fallback.notifications, ...parsed.notifications }
-        : fallback.notifications,
-      payments: isRecord(parsed.payments)
-        ? { ...fallback.payments, ...parsed.payments }
-        : fallback.payments,
-      workingHours: normalizeHours(mergedHours as RestaurantWorkingHours),
-    } as RestaurantSettings
-  } catch {
-    return fallback
+// Time inputs accept 24h values only, so legacy or hand-entered values are
+// normalized once, wherever the settings came from (defaults or the server).
+function normalizeSettings(settings: RestaurantSettings): RestaurantSettings {
+  return {
+    ...settings,
+    workingHours: {
+      ...settings.workingHours,
+      weekdaysFrom: normalizeTimeInput(settings.workingHours.weekdaysFrom, '11:00'),
+      weekdaysTo: normalizeTimeInput(settings.workingHours.weekdaysTo, '03:00'),
+      fridayFrom: normalizeTimeInput(settings.workingHours.fridayFrom, '13:00'),
+      fridayTo: normalizeTimeInput(settings.workingHours.fridayTo, '04:00'),
+    },
   }
 }
 
 export default function SettingsPage({
   t,
   lang,
-  storageKey,
   onToast,
   api = null,
   branch = null,
@@ -105,11 +82,37 @@ export default function SettingsPage({
   authSession = null,
 }: SettingsPageProps) {
   const [settings, setSettings] = useState<RestaurantSettings>(() =>
-    readSettings(storageKey, t.settingsPage.defaults),
+    normalizeSettings(t.settingsPage.defaults),
   )
   const [savedSnapshot, setSavedSnapshot] = useState<RestaurantSettings>(settings)
   const [savingCard, setSavingCard] = useState<'branch' | 'hours' | 'kitchen' | 'payments' | null>(null)
+  const [loading, setLoading] = useState(Boolean(api))
   const [syncedBranchId, setSyncedBranchId] = useState<string | null>(null)
+  const loadedFromServer = useRef(false)
+
+  // The settings live on the server: read them once when the page opens.
+  useEffect(() => {
+    if (!api || loadedFromServer.current) return
+    loadedFromServer.current = true
+    const controller = new AbortController()
+    api.getRestaurantSettings(controller.signal)
+      .then((loaded) => {
+        if (controller.signal.aborted) return
+        const next = normalizeSettings(loaded)
+        setSettings(next)
+        setSavedSnapshot(next)
+        // The selected branch owns the working hours, so let that sync run again
+        // now that the server values have landed.
+        setSyncedBranchId(null)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setLoading(false)
+        onToast(t.settingsPage.loadError, 'error')
+      })
+    return () => controller.abort()
+  }, [api, onToast, t.settingsPage.loadError])
 
   const branchDirty =
     settings.restaurantName !== savedSnapshot.restaurantName ||
@@ -187,8 +190,9 @@ export default function SettingsPage({
             : { ...savedSnapshot, payments: { ...settings.payments } }
 
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(nextSaved))
-      if (card === 'hours' && api && branch && canManageBranch) {
+      if (!api) throw new Error('no-api')
+      await api.updateRestaurantSettings(nextSaved)
+      if (card === 'hours' && branch && canManageBranch) {
         const nextWorkingHours = buildBranchHoursFromSettings(settings.workingHours)
         const nowOpenWithNewHours = isBranchOpenNow(
           { ...branch, status: 'Open', workingHours: nextWorkingHours },
@@ -221,6 +225,17 @@ export default function SettingsPage({
     { id: 'settings-sec-payments', label: s.payments, icon: CreditCardIcon },
     { id: 'settings-sec-security', label: s.security, icon: LockIcon },
   ]
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-6xl">
+        <PageHeading title={s.title} subtitle={s.subtitle} />
+        <div role="status" aria-live="polite" className="dashboard-panel p-6 text-sm font-semibold text-ink-500">
+          {s.loading}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -574,8 +589,6 @@ export default function SettingsPage({
             authSession={authSession}
             onToast={onToast}
           />
-
-          <p className="px-1 text-xs font-medium text-ink-500">{s.saveHint}</p>
         </div>
       </div>
     </div>

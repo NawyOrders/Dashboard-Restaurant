@@ -252,6 +252,7 @@ function order(
     createdAtUtc,
     paymentMethod: 1,
     paymentStatus,
+    itemCount: 2,
   }
 }
 

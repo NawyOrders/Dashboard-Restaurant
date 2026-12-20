@@ -5,6 +5,7 @@ import { BranchSelector } from '../branches/BranchSelector'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { OrdersHistoryTable } from '../components/OrdersHistoryTable'
 import { PaymentReviewDrawer } from '../components/PaymentReviewDrawer'
+import { ReasonDialog } from '../components/ReasonDialog'
 import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
@@ -200,6 +201,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     [grouped],
   )
 
+  // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
+  const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
+
   const run = async (order: LiveOrder, action: () => Promise<void>, apply: () => void, toast: string): Promise<boolean> => {
     setError(null)
     setPending((current) => ({ ...current, [order.id]: true }))
@@ -229,19 +233,26 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       t.liveOrders.moved,
     )
 
-  const reject = (order: LiveOrder) => {
-    // The API requires a non-empty rejection reason.
-    const reason = window.prompt(t.liveOrders.rejectReasonPrompt)?.trim()
-    if (!reason) return
-    void run(
-      order,
-      () => api.rejectOrder(order.orderId ?? order.id, reason),
-      () => {
-        setRejected((current) => [...current, order.id])
-        setReviewOrderId((current) => (current === order.id ? null : current))
-      },
-      t.liveOrders.rejected,
-    )
+  // The API requires a non-empty rejection reason, collected by the dialog.
+  const reject = (order: LiveOrder) => setReasonRequest({ kind: 'order', order })
+
+  const submitRejection = (reason: string) => {
+    const request = reasonRequest
+    setReasonRequest(null)
+    if (!request) return
+    if (request.kind === 'order') {
+      void run(
+        request.order,
+        () => api.rejectOrder(request.order.orderId ?? request.order.id, reason),
+        () => {
+          setRejected((current) => [...current, request.order.id])
+          setReviewOrderId((current) => (current === request.order.id ? null : current))
+        },
+        t.liveOrders.rejected,
+      )
+      return
+    }
+    void rejectProof(request.order, reason)
   }
 
   const reviewOrder = useMemo(
@@ -342,10 +353,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
   }
 
-  const rejectProofFromDrawer = async (order: LiveOrder) => {
-    // The API requires a non-empty reason (max 1000 characters).
-    const reason = window.prompt(t.liveOrders.proofReasonPrompt)?.trim()
-    if (!reason) return
+  const rejectProofFromDrawer = (order: LiveOrder) => setReasonRequest({ kind: 'proof', order })
+
+  const rejectProof = async (order: LiveOrder, reason: string) => {
     setDrawerError(null)
     setPending((current) => ({ ...current, [order.id]: true }))
     try {
@@ -581,6 +591,21 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
           onSelectOrder={openReviewDrawer}
         />
       )}
+
+      <ReasonDialog
+        open={reasonRequest !== null}
+        title={reasonRequest?.kind === 'proof' ? t.liveOrders.proofReasonPrompt : t.liveOrders.rejectReasonPrompt}
+        label={reasonRequest?.kind === 'proof' ? t.liveOrders.proofReasonPrompt : t.liveOrders.rejectReasonPrompt}
+        confirmLabel={reasonRequest?.kind === 'proof' ? t.liveOrders.rejectProof : t.liveOrders.reject}
+        cancelLabel={t.actions.cancel}
+        closeLabel={t.actions.close}
+        requiredMessage={t.liveOrders.reasonRequired}
+        tooLongMessage={t.liveOrders.reasonTooLong}
+        maxLength={1000}
+        busy={reasonRequest ? Boolean(pending[reasonRequest.order.id]) : false}
+        onCancel={() => setReasonRequest(null)}
+        onConfirm={submitRejection}
+      />
 
       <PaymentReviewDrawer
         key={reviewOrder?.id ?? 'closed'}

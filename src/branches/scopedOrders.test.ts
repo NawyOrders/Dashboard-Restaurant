@@ -16,6 +16,7 @@ function makeOrder(orderId: string, branchId: string, createdAtUtc = '2026-12-06
     createdAtUtc,
     paymentMethod: 0,
     paymentStatus: 3,
+    itemCount: 1,
   }
 }
 

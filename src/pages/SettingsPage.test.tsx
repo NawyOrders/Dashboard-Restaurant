@@ -10,19 +10,20 @@ describe('settings page', () => {
     window.localStorage.clear()
   })
 
-  it('hides Save until a card is modified and shows it only inside the edited card', async () => {
+  it('hides Save until a card is modified, then saves that card to the server', async () => {
     const t = translations.ar
+    const api = createMockApi({ latencyMs: 0 })
+    const update = vi.spyOn(api, 'updateRestaurantSettings')
     const onToast = vi.fn()
     const user = userEvent.setup()
-    const storageKey = 'settings-test'
 
-    render(<SettingsPage t={t} lang="ar" storageKey={storageKey} onToast={onToast} />)
+    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} />)
 
     // No Save buttons visible initially (no top button, no card buttons).
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
 
     // Edit restaurant name inside the Branch card.
-    const nameInput = screen.getByLabelText(t.settingsPage.restaurantName)
+    const nameInput = await screen.findByLabelText(t.settingsPage.restaurantName)
     await user.clear(nameInput)
     await user.type(nameInput, 'مطعم النيل')
 
@@ -32,6 +33,8 @@ describe('settings page', () => {
     expect(within(kitchenCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
 
     await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][0].restaurantName).toBe('مطعم النيل')
     await waitFor(() => expect(within(branchCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument())
 
     // Toggle repeatSound inside the Kitchen card.
@@ -42,14 +45,8 @@ describe('settings page', () => {
     expect(within(kitchenCard).getByRole('button', { name: t.settingsPage.save })).toBeInTheDocument()
     await user.click(within(kitchenCard).getByRole('button', { name: t.settingsPage.save }))
 
-    await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}') as {
-        restaurantName?: string
-        notifications?: { repeatSound?: boolean }
-      }
-      expect(saved.restaurantName).toBe('مطعم النيل')
-      expect(saved.notifications?.repeatSound).toBe(false)
-    })
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update.mock.calls[1][0].notifications.repeatSound).toBe(false)
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })
@@ -63,18 +60,10 @@ describe('settings page', () => {
     const onToast = vi.fn()
     const user = userEvent.setup()
 
-    window.localStorage.setItem(
-      'settings-hours-test',
-      JSON.stringify({
-        workingHours: { autoClose: true, weekdaysFrom: '11:00 ص', weekdaysTo: '03:00 ص', fridayFrom: '01:00 م', fridayTo: '04:00 ص' },
-      }),
-    )
-
     render(
       <SettingsPage
         t={t}
         lang="ar"
-        storageKey="settings-hours-test"
         onToast={onToast}
         api={api}
         branch={branch}
@@ -86,6 +75,7 @@ describe('settings page', () => {
 
     expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
 
+    await screen.findByLabelText(t.settingsPage.restaurantName)
     const fromInputs = screen.getAllByLabelText(t.settingsPage.from) as HTMLInputElement[]
     const toInputs = screen.getAllByLabelText(t.settingsPage.to) as HTMLInputElement[]
     expect(fromInputs[0]).toHaveAttribute('type', 'time')
@@ -130,7 +120,6 @@ describe('settings page', () => {
       <SettingsPage
         t={t}
         lang="en"
-        storageKey="settings-security-test"
         onToast={onToast}
         authSession={{ accessToken: 'access-jwt', isMock: false }}
       />,

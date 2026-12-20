@@ -93,6 +93,7 @@ describe('OrdersPage RBAC gating', () => {
       createdAtUtc: '2026-11-25T09:00:00Z',
       paymentMethod: 0,
       paymentStatus: 0,
+      itemCount: 2,
     }
     const base = createMockApi({ latencyMs: 0 })
     base.listOrders = (): Promise<PagedResult<AdminOrderListItem>> =>
@@ -140,6 +141,7 @@ function confirmedPaymentApi(): Api {
     createdAtUtc: '2026-11-25T09:00:00Z',
     paymentMethod: 1,
     paymentStatus: 3,
+    itemCount: 2,
   }
   const base = createMockApi({ latencyMs: 0 })
   base.listOrders = (): Promise<PagedResult<AdminOrderListItem>> =>

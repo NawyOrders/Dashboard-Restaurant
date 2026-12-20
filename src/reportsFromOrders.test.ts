@@ -33,6 +33,7 @@ function order(over: Partial<AdminOrderListItem> = {}): AdminOrderListItem {
     vatAmount: 14,
     createdAtUtc: at(0, 10),
     paymentMethod: 0,
+    itemCount: 2,
     paymentStatus: 3,
     ...over,
   }
