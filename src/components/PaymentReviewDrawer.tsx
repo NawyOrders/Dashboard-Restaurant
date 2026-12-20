@@ -130,11 +130,11 @@ export function PaymentReviewDrawer({
   const isNewDigitalUnconfirmed = order.status === 'new' && !isCash && !paymentConfirmed
   const statusBadge = paymentStatusBadge(paymentConfirmed, paymentStatus ?? undefined, t)
   const orderStageLabel =
-    order.status === 'delivered'
-      ? order.statusCode === 5
-        ? t.liveOrders.outForDelivery
-        : t.liveOrders.deliveredDone
-      : t.liveOrders.columns[order.status]
+    order.status === 'outForDelivery'
+      ? t.liveOrders.outForDelivery
+      : order.status === 'deliveredToCustomer'
+        ? t.liveOrders.receivedDone
+        : t.liveOrders.columns[order.status]
   const safeProofUrl = safeHttpsUrl(detail?.payment?.proofUrl ?? null)
   const imgFailed = safeProofUrl !== null && failedProofUrl === safeProofUrl
   const accountIdentifier = detail?.payment?.accountIdentifier?.trim() || null

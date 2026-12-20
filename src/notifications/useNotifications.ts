@@ -35,6 +35,12 @@ export type UseNotificationsOptions = {
   onAlert?: (item: NotificationItem) => void
   /** Another terminal accepted or rejected the order: silence its alert. */
   onResolved?: (orderId: string) => void
+  /**
+   * Branches the signed-in user may see. A live event for any other branch is
+   * dropped before it reaches the inbox, so a branch-scoped user never sees
+   * another branch's order. Null or empty means the whole tenant.
+   */
+  allowedBranchIds?: readonly string[] | null
 }
 
 export type UseNotificationsResult = {
@@ -50,11 +56,9 @@ export type UseNotificationsResult = {
 
 const PAGE_SIZE = 20
 const CATCH_UP_SIZE = 50
-const OFFLINE_POLL_MS = 5_000
-const LIVE_SYNC_MS = 15_000
 
 // The six steps of the reference lifecycle: hydrate from REST, connect the hub
-export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNotificationsOptions): UseNotificationsResult {
+export function useNotifications({ api, hub, muted, onAlert, onResolved, allowedBranchIds = null }: UseNotificationsOptions): UseNotificationsResult {
   const [state, setState] = useState<NotificationState>(emptyNotifications)
   const [status, setStatus] = useState<NotificationsStatus>('offline')
   const [loading, setLoading] = useState(false)
@@ -63,12 +67,23 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
   const mutedRef = useRef(muted)
   const alertRef = useRef(onAlert)
   const resolvedRef = useRef(onResolved)
+  const allowedBranchesRef = useRef(allowedBranchIds)
   const syncingRef = useRef(false)
 
   stateRef.current = state
   mutedRef.current = muted
   alertRef.current = onAlert
   resolvedRef.current = onResolved
+  allowedBranchesRef.current = allowedBranchIds
+
+  // The hub is not filtered by the server per branch, so the client enforces the
+  // same branch scope the REST feed already has. Fail closed: an event without a
+  // branchId is dropped while a scope is active.
+  const inBranchScope = useCallback((branchId: string | null | undefined) => {
+    const allowed = allowedBranchesRef.current
+    if (!allowed || allowed.length === 0) return true
+    return typeof branchId === 'string' && allowed.includes(branchId)
+  }, [])
 
   const announce = useCallback((added: NotificationItem[]) => {
     if (!added.length) return
@@ -146,11 +161,13 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
       hub.baseUrl,
       hub.getAccessToken,
       (payload: OrderPlacedNotificationPayload) => {
+        if (!inBranchScope(payload?.branchId)) return
         const item = itemFromLiveEvent(payload, 'OrderPlaced')
         if (item) apply([item])
       },
       {
         onPaymentProof: (payload: OrderPaymentProofPayload) => {
+          if (!inBranchScope(payload?.branchId)) return
           const item = itemFromLiveEvent(payload, 'PaymentProofSubmitted')
           if (item) apply([item])
         },
@@ -205,23 +222,26 @@ export function useNotifications({ api, hub, muted, onAlert, onResolved }: UseNo
       cancelled = true
       void connection.stop()
     }
-  }, [api, hub, apply])
+  }, [api, hub, apply, inBranchScope])
 
-  // Fallback REST polling + tab-focus catch-up so new orders & notifications
-  // appear immediately even when SignalR is offline, blocked by CORS, or delayed.
+  // No timer polling: the hub delivers a new order with the order itself. The
+  // inbox is re-read only on events that can hide a missed push (the tab coming
+  // back into view, the network coming back) and only while the socket is not
+  // live, so a live connection never pays for a background refresh.
   useEffect(() => {
     if (!api) return
-    const pollMs = status === 'live' ? LIVE_SYNC_MS : OFFLINE_POLL_MS
-    const interval = window.setInterval(syncFeed, pollMs)
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') syncFeed()
+    const catchUp = () => {
+      if (status === 'live') return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      syncFeed()
     }
-    window.addEventListener('focus', syncFeed)
-    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', catchUp)
+    window.addEventListener('online', catchUp)
+    document.addEventListener('visibilitychange', catchUp)
     return () => {
-      window.clearInterval(interval)
-      window.removeEventListener('focus', syncFeed)
-      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', catchUp)
+      window.removeEventListener('online', catchUp)
+      document.removeEventListener('visibilitychange', catchUp)
     }
   }, [api, status, syncFeed])
 

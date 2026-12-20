@@ -57,8 +57,8 @@ const arLiveOrders: LiveOrder[] = [
   { id: '#1041', customer: 'ريم الصادق', itemCount: 2, fulfilment: 'delivery', minutes: 7, total: 250, status: 'preparing', payment: 'cash', lines: [] },
   { id: '#1036', customer: 'يوسف النجار', itemCount: 4, fulfilment: 'pickup', minutes: 18, total: 300, status: 'ready', payment: 'cash', lines: [] },
   { id: '#1037', customer: 'هدى محمد', itemCount: 4, fulfilment: 'delivery', minutes: 15, total: 480, status: 'ready', payment: 'instapay', paymentConfirmed: true, lines: [] },
-  { id: '#1033', customer: 'طارق مصطفي', itemCount: 2, fulfilment: 'delivery', minutes: 42, total: 260, status: 'delivered', payment: 'cash', lines: [] },
-  { id: '#1034', customer: 'نور الدين', itemCount: 5, fulfilment: 'pickup', minutes: 35, total: 620, status: 'delivered', payment: 'wallet', paymentConfirmed: true, lines: [] },
+  { id: '#1033', customer: 'طارق مصطفي', itemCount: 2, fulfilment: 'delivery', minutes: 42, total: 260, status: 'deliveredToCustomer', payment: 'cash', lines: [] },
+  { id: '#1034', customer: 'نور الدين', itemCount: 5, fulfilment: 'pickup', minutes: 35, total: 620, status: 'deliveredToCustomer', payment: 'wallet', paymentConfirmed: true, lines: [] },
 ]
 
 const enLiveOrders: LiveOrder[] = [
@@ -115,8 +115,8 @@ const enLiveOrders: LiveOrder[] = [
   { id: '#1041', customer: 'Reem El-Sadek', itemCount: 2, fulfilment: 'delivery', minutes: 7, total: 250, status: 'preparing', payment: 'cash', lines: [] },
   { id: '#1036', customer: 'Youssef El-Naggar', itemCount: 4, fulfilment: 'pickup', minutes: 18, total: 300, status: 'ready', payment: 'cash', lines: [] },
   { id: '#1037', customer: 'Hoda Mohamed', itemCount: 4, fulfilment: 'delivery', minutes: 15, total: 480, status: 'ready', payment: 'instapay', paymentConfirmed: true, lines: [] },
-  { id: '#1033', customer: 'Tarek Mostafa', itemCount: 2, fulfilment: 'delivery', minutes: 42, total: 260, status: 'delivered', payment: 'cash', lines: [] },
-  { id: '#1034', customer: 'Nour El-Din', itemCount: 5, fulfilment: 'pickup', minutes: 35, total: 620, status: 'delivered', payment: 'wallet', paymentConfirmed: true, lines: [] },
+  { id: '#1033', customer: 'Tarek Mostafa', itemCount: 2, fulfilment: 'delivery', minutes: 42, total: 260, status: 'deliveredToCustomer', payment: 'cash', lines: [] },
+  { id: '#1034', customer: 'Nour El-Din', itemCount: 5, fulfilment: 'pickup', minutes: 35, total: 620, status: 'deliveredToCustomer', payment: 'wallet', paymentConfirmed: true, lines: [] },
 ]
 
 const arSettingsDefaults: RestaurantSettings = {
@@ -335,7 +335,9 @@ export const translations = {
       subtitle: (count: number) => count === 0 ? 'لا توجد طلبات نشطة اليوم' : count === 1 ? 'طلب واحد نشط اليوم' : `${count} طلبات نشطة اليوم`,
       ordersCount: (count: number) => count === 1 ? 'طلب واحد' : `${count} طلب`,
       connected: 'متصل الآن',
-      columns: { new: 'جديد', preparing: 'قيد التجهيز', ready: 'جاهز', delivered: 'تم التسليم' },
+      columns: { new: 'جديد', preparing: 'قيد التجهيز', ready: 'جاهز', outForDelivery: 'تم التسليم للمندوب', deliveredToCustomer: 'العميل استلم' },
+      customerReceived: 'العميل استلم',
+      receivedDone: 'تم استلام العميل',
       delivery: 'توصيل',
       pickup: 'استلام',
       items: 'أصناف',
@@ -823,7 +825,9 @@ export const translations = {
       subtitle: (count: number) => count === 0 ? 'No active orders today' : count === 1 ? '1 active order today' : `${count} active orders today`,
       ordersCount: (count: number) => count === 1 ? '1 order' : `${count} orders`,
       connected: 'Connected now',
-      columns: { new: 'New', preparing: 'Preparing', ready: 'Ready', delivered: 'Delivered' },
+      columns: { new: 'New', preparing: 'Preparing', ready: 'Ready', outForDelivery: 'Delivered to driver', deliveredToCustomer: 'Customer received' },
+      customerReceived: 'Customer received',
+      receivedDone: 'Customer received',
       delivery: 'Delivery',
       pickup: 'Pickup',
       items: 'items',

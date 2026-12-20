@@ -1074,7 +1074,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
     },
 
     // Dashboard menu reads use the public endpoints: categories for the list
-    async listMenu(signal?: AbortSignal): Promise<MenuCategory[]> {
+    async listMenu(signal?: AbortSignal, branchId?: string | null): Promise<MenuCategory[]> {
       const categoriesResponse = await request('/api/v1/menu/categories', { signal })
       const rawCategories = readEnvelopeList(categoriesResponse.body)
       const categories = rawCategories.flatMap((value) => {
@@ -1085,8 +1085,11 @@ export function createHttpApi(options: HttpApiOptions): Api {
       // The public items read is paged ({ items, totalCount,
       return Promise.all(
         categories.map(async ({ id, value }) => {
+          // branchId makes the server resolve isAvailable for that branch instead
+          // of the customer's default one, so an item that is off in the selected
+          // branch comes back as unavailable instead of looking available.
           const itemsResponse = await request('/api/v1/menu/items', {
-            query: { categoryId: id, pageSize: 100 },
+            query: { categoryId: id, pageSize: 100, ...(branchId ? { branchId } : {}) },
             signal,
           })
           const data = readEnvelopeData(itemsResponse.body) as Record<string, unknown>

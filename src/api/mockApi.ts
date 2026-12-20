@@ -468,6 +468,8 @@ export function createMockApi(options: MockApiOptions = {}): Api {
     ...category,
     items: category.items.map((entry) => ({ ...entry })),
   }))
+  // Per-branch availability overrides set through the availability endpoint
+  const branchAvailability = new Map<string, Map<string, boolean>>()
   const reports: Record<ReportRange, ReportsSummary> = {
     today: cloneReport(MOCK_REPORTS.today),
     week: cloneReport(MOCK_REPORTS.week),
@@ -1827,11 +1829,16 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       }
     },
 
-    async listMenu(signal?: AbortSignal): Promise<MenuCategory[]> {
+    async listMenu(signal?: AbortSignal, branchId?: string | null): Promise<MenuCategory[]> {
       await guard(signal)
+      const availabilityFor = (itemId: string, fallback: boolean) =>
+        (branchId ? branchAvailability.get(itemId)?.get(branchId) : undefined) ?? fallback
       const base = menu.map((category) => ({
         ...category,
-        items: category.items.map((entry) => ({ ...entry })),
+        items: category.items.map((entry) => ({
+          ...entry,
+          available: availabilityFor(entry.id, entry.available),
+        })),
       }))
       // Items created through the admin endpoints show up under their category
       const added = categories
@@ -1844,7 +1851,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
               nameAr: item.nameAr,
               nameEn: item.nameEn,
               price: item.basePrice,
-              available: item.isVisibleToCustomers,
+              available: availabilityFor(item.id, item.isVisibleToCustomers),
               imageUrl: item.imageUrl,
               categoryId: item.categoryId,
             }))
@@ -1856,14 +1863,12 @@ export function createMockApi(options: MockApiOptions = {}): Api {
     async updateMenuItemAvailability(itemId: string, branchId: string, available: boolean, signal?: AbortSignal): Promise<void> {
       await guard(signal)
       if (!itemId.trim() || !branchId.trim()) throw new ApiError('validation')
-      for (const category of menu) {
-        const target = category.items.find((entry) => entry.id === itemId)
-        if (target) {
-          target.available = available
-          return
-        }
-      }
-      throw new ApiError('notFound')
+      const known = menu.some((category) => category.items.some((entry) => entry.id === itemId))
+        || managedItems.some((item) => item.id === itemId)
+      if (!known) throw new ApiError('notFound')
+      const perBranch = branchAvailability.get(itemId) ?? new Map<string, boolean>()
+      perBranch.set(branchId, available)
+      branchAvailability.set(itemId, perBranch)
     },
 
     async getReportsSummary(range: ReportRange, signal?: AbortSignal): Promise<ReportsSummary> {

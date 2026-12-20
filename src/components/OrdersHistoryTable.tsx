@@ -55,7 +55,7 @@ function formatItemsCell(order: LiveOrder, t: T): string {
 }
 
 function orderStatusLabel(order: LiveOrder, t: T): string {
-  return order.statusCode === 5 ? t.liveOrders.outForDelivery : t.liveOrders.deliveredDone
+  return order.statusCode === 5 ? t.liveOrders.outForDelivery : t.liveOrders.receivedDone
 }
 
 function csvCell(value: string): string {
@@ -191,7 +191,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
             className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
           >
             <option value="all">{h.allStatuses}</option>
-            <option value="completed">{t.liveOrders.deliveredDone}</option>
+            <option value="completed">{t.liveOrders.receivedDone}</option>
             <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
           </select>
 

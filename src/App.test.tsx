@@ -529,9 +529,10 @@ describe('sidebar management shortcuts', () => {
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.offersView, PERMISSIONS.staffView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    expect(nav.querySelectorAll('button')).toHaveLength(4)
-    expect(nav.textContent).toContain(manageCopy.ar.categories.title)
-    expect(nav.textContent).toContain(manageCopy.ar.addons.title)
+    // One menu entry (items, categories and add-ons merged) plus offers
+    expect(nav.querySelectorAll('button')).toHaveLength(2)
+    expect(nav.textContent).toContain(manageCopy.ar.menu.title)
+    expect(nav.textContent).toContain(manageCopy.ar.offers.title)
     expect(nav.textContent).not.toContain(manageCopy.ar.staff.title)
   })
 
@@ -567,14 +568,19 @@ describe('sidebar management shortcuts', () => {
     window.history.pushState({}, '', '/')
   })
 
-  it('highlights the active category page directly in the sidebar', async () => {
+  it('lists one menu entry in the sidebar and opens the categories section from its old path', async () => {
     window.history.pushState({}, '', '/manage/categories')
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.branchesView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    const current = nav.querySelector('button[aria-current="page"]')
-    expect(current).not.toBeNull()
-    expect(current?.textContent).toContain(manageCopy.ar.categories.title)
+    // The old category path lands on the merged page with its section selected
+    await waitFor(() => expect(window.location.pathname).toBe('/manage/menu'))
+    expect(window.location.search).toBe('?section=categories')
+    await waitFor(() => {
+      const current = nav.querySelector('button[aria-current="page"]')
+      expect(current).not.toBeNull()
+      expect(current?.textContent).toContain(manageCopy.ar.menu.title)
+    })
     window.history.pushState({}, '', '/')
   })
 
