@@ -264,6 +264,7 @@ function parseOrder(value: unknown): AdminOrderListItem {
     createdAtUtc,
     paymentMethod: parseEnumCode(value.paymentMethod, PAYMENT_METHOD_MAP),
     paymentStatus: parseEnumCode(value.paymentStatus, PAYMENT_STATUS_MAP),
+    itemCount: numberOrNull(value.itemCount),
   }
 }
 

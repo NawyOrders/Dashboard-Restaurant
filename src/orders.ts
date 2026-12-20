@@ -99,7 +99,8 @@ export function mapAdminOrders(items: AdminOrderListItem[], lang: Lang): OrderRo
   return items.map((item) => mapAdminOrder(item, lang))
 }
 
-// The admin list endpoint does not return line items or the customer phone
+// The admin list endpoint returns the item count but not the line items, so the
+// board shows the real count and the details drawer still fetches the lines.
 export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
   const created = Date.parse(item.createdAtUtc)
   const minutes = Number.isFinite(created) ? Math.max(0, Math.round((Date.now() - created) / 60_000)) : 0
@@ -108,7 +109,7 @@ export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
     orderId: item.orderId,
     statusCode: item.status,
     customer: item.customerName?.trim() || (lang === 'ar' ? 'عميل' : 'Customer'),
-    itemCount: 0,
+    itemCount: item.itemCount ?? 0,
     fulfilment: item.fulfilmentType === 1 ? 'pickup' : 'delivery',
     minutes,
     createdAtUtc: item.createdAtUtc,

@@ -21,6 +21,9 @@ export type MenuPageProps = {
   lang: Lang
   api: Api
   onToast: (message: string, kind?: 'success' | 'error') => void
+  // The real editors live on the management screens; these buttons open them.
+  onAddItem?: () => void
+  onAddCategory?: () => void
 }
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -45,7 +48,7 @@ function CategoryIcon({ categoryId, className }: { categoryId: string; className
   return <CupIcon className={className} />
 }
 
-export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
+export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCategory }: MenuPageProps) {
   const branchScope = useOptionalBranchScope()
   const scopedBranchId = branchScope?.selectedBranchId ?? null
   const allowedBranchIds = branchScope?.allowedBranchIds ?? null
@@ -175,9 +178,9 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
             : t.dashboard.loadingPage
         }
         action={
-          <button
+          onAddItem && <button
             type="button"
-            onClick={() => onToast(t.menuPage.addComingSoon)}
+            onClick={onAddItem}
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
           >
             <PlusIcon className="h-4 w-4" />
@@ -212,15 +215,15 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
         <aside className="dashboard-panel h-fit p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-stone-800">{t.menuPage.categories}</h2>
-            <button
+            {onAddCategory && <button
               type="button"
-              onClick={() => onToast(t.menuPage.addComingSoon)}
+              onClick={onAddCategory}
               aria-label={t.menuPage.addCategory}
               title={t.menuPage.addCategory}
               className="grid h-8 w-8 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-cream-50 hover:text-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
             >
               <UtensilsIcon className="h-4 w-4" />
-            </button>
+            </button>}
           </div>
 
           <ul className="flex flex-col gap-2">
@@ -254,14 +257,14 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
             })}
           </ul>
 
-          <button
+          {onAddCategory && <button
             type="button"
-            onClick={() => onToast(t.menuPage.addComingSoon)}
+            onClick={onAddCategory}
             className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-300 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
           >
             <PlusIcon className="h-3.5 w-3.5" />
             {t.menuPage.addCategory}
-          </button>
+          </button>}
         </aside>
 
         <section className="min-w-0">

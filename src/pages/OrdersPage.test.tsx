@@ -104,6 +104,7 @@ describe('live orders board', () => {
       createdAtUtc: '2026-12-03T10:00:00Z',
       paymentMethod: 0,
       paymentStatus: 3,
+      itemCount: 2,
     }))
     api.listOrders = async (): Promise<PagedResult<AdminOrderListItem>> => ({
       items,
@@ -230,6 +231,7 @@ describe('live orders board', () => {
       createdAtUtc: '2026-11-25T09:00:00Z',
       paymentMethod: 2,
       paymentStatus: 2,
+      itemCount: 2,
     }
     api.listOrders = async (): Promise<PagedResult<AdminOrderListItem>> => ({
       items: [walletOrder],
@@ -317,6 +319,7 @@ describe('live orders board', () => {
       createdAtUtc: '2026-11-25T09:00:00Z',
       paymentMethod: 0,
       paymentStatus: 0,
+      itemCount: 2,
     }
     api.listOrders = async (): Promise<PagedResult<AdminOrderListItem>> => ({
       items: [cashOrder],
@@ -354,6 +357,7 @@ describe('live orders board', () => {
       createdAtUtc: '2026-12-04T00:08:00Z',
       paymentMethod: 1,
       paymentStatus: 1,
+      itemCount: 2,
     }
     api.listOrders = async (): Promise<PagedResult<AdminOrderListItem>> => ({
       items: [awaitingOrder],
@@ -437,7 +441,6 @@ describe('live orders board', () => {
   it('rejects a new order with a reason through the reject endpoint', async () => {
     const { api, onToast, user } = setup()
     const rejectOrder = vi.spyOn(api, 'rejectOrder')
-    vi.stubGlobal('prompt', vi.fn(() => ' خارج نطاق التوصيل '))
 
     const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
     const card = (await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).closest('article')
@@ -445,6 +448,11 @@ describe('live orders board', () => {
     if (!card) return
 
     await user.click(within(card).getByRole('button', { name: t.liveOrders.reject }))
+
+    // The reason is asked for in a dialog, not a browser prompt.
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), '  خارج نطاق التوصيل  ')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.reject }))
 
     await waitFor(() => expect(rejectOrder).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000101', 'خارج نطاق التوصيل'))
     await waitFor(() => expect(within(newColumn).queryByRole('heading', { name: 'منى عبد الله' })).not.toBeInTheDocument())
@@ -454,7 +462,6 @@ describe('live orders board', () => {
   it('does not reject when the reason is left empty', async () => {
     const { api, user } = setup()
     const rejectOrder = vi.spyOn(api, 'rejectOrder')
-    vi.stubGlobal('prompt', vi.fn(() => '   '))
 
     const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
     const card = (await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).closest('article')
@@ -462,7 +469,14 @@ describe('live orders board', () => {
     if (!card) return
 
     await user.click(within(card).getByRole('button', { name: t.liveOrders.reject }))
+    const dialog = await screen.findByRole('dialog')
+    // An empty reason is refused with a visible message, not silently ignored.
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.reject }))
+    expect(await within(dialog).findByText(t.liveOrders.reasonRequired)).toBeInTheDocument()
     expect(rejectOrder).not.toHaveBeenCalled()
+    // Dismissing the dialog cancels the rejection.
+    await user.click(within(dialog).getByRole('button', { name: t.actions.cancel }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(within(newColumn).getByRole('heading', { name: 'منى عبد الله' })).toBeInTheDocument()
   })
 

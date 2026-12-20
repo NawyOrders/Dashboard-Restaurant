@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHttpApi } from './api/httpApi'
+import { createMockApi } from './api/mockApi'
 import type { Api } from './api'
 import type { MenuCategory } from './api/types'
 import { translations } from './i18n'
@@ -136,41 +138,42 @@ describe('HTTP transport hardening', () => {
   })
 })
 
-describe('settings storage hardening', () => {
+describe('settings come from the server, never from the device', () => {
   const t = translations.ar
-  const storageKey = 'security-settings-test'
 
   beforeEach(() => window.localStorage.clear())
 
-  it('falls back to defaults when stored settings are corrupted', () => {
-    window.localStorage.setItem(storageKey, '{not json')
-    render(<SettingsPage t={t} lang="ar" storageKey={storageKey} onToast={vi.fn()} />)
-    expect(screen.getByLabelText(t.settingsPage.restaurantName)).toHaveValue(
+  it('falls back to the defaults and warns when the server read fails', async () => {
+    const api = {
+      getRestaurantSettings: vi.fn(async () => {
+        throw new Error('offline')
+      }),
+    } as unknown as Parameters<typeof SettingsPage>[0]['api']
+    const onToast = vi.fn()
+    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} />)
+    expect(await screen.findByLabelText(t.settingsPage.restaurantName)).toHaveValue(
       t.settingsPage.defaults.restaurantName,
     )
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith(t.settingsPage.loadError, 'error'))
   })
 
-  it('keeps nested defaults when a stored section has the wrong type', () => {
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({ restaurantName: 'مطعم التجربة', notifications: 'yes' }),
-    )
-    render(<SettingsPage t={t} lang="ar" storageKey={storageKey} onToast={vi.fn()} />)
-    expect(screen.getByLabelText(t.settingsPage.restaurantName)).toHaveValue('مطعم التجربة')
-    expect(screen.getByRole('switch', { name: t.settingsPage.repeatSound })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    )
-  })
+  it('writes nothing to the device when the owner saves', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    const update = vi.spyOn(api, 'updateRestaurantSettings')
+    const onToast = vi.fn()
+    const user = userEvent.setup()
+    render(<SettingsPage t={t} lang="ar" onToast={onToast} api={api} />)
 
-  it('does not let stored settings pollute Object.prototype', () => {
-    window.localStorage.setItem(
-      storageKey,
-      '{"__proto__": {"polluted": true}, "restaurantName": "x"}',
-    )
-    render(<SettingsPage t={t} lang="ar" storageKey={storageKey} onToast={vi.fn()} />)
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
-    expect(Object.prototype).not.toHaveProperty('polluted')
+    const nameInput = await screen.findByLabelText(t.settingsPage.restaurantName)
+    await user.clear(nameInput)
+    await user.type(nameInput, 'مطعم النيل')
+    const branchCard = document.getElementById('settings-sec-branch')!
+    await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][0].restaurantName).toBe('مطعم النيل')
+    expect(window.localStorage.length).toBe(0)
+    expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })
 })
 

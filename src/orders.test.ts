@@ -23,6 +23,7 @@ const item: AdminOrderListItem = {
   createdAtUtc: '2026-11-11T09:12:00Z',
   paymentMethod: 1,
   paymentStatus: 1,
+  itemCount: 3,
 }
 
 describe('mapOrderStatus', () => {

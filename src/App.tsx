@@ -459,7 +459,6 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
   const brandName = branding.name ?? t.brandName
   const brandLogoUrl = branding.logoUrl
   const brandInfo = useMemo(() => ({ logoUrl: brandLogoUrl, name: brandName }), [brandLogoUrl, brandName])
-  const settingsStorageKey = `nawy-preview-settings:${session.apiOrigin}:${session.user.id}`
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -681,7 +680,19 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                   }
                 />
                 <Route path="/orders" element={<OrdersPage t={t} lang={lang} presence={presence} api={remoteApi ?? featureApi} ordersHub={ordersHub} permissions={permissions} refreshKey={ordersVersion} onToast={showToast} onOrdersChanged={() => setOrdersVersion((current) => current + 1)} />} />
-                <Route path="/menu" element={<MenuPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
+                <Route
+                  path="/menu"
+                  element={
+                    <MenuPage
+                      t={t}
+                      lang={lang}
+                      api={remoteApi ?? featureApi}
+                      onToast={showToast}
+                      onAddItem={() => openMenuSection('items')}
+                      onAddCategory={() => openMenuSection('categories')}
+                    />
+                  }
+                />
                 <Route path="/reports" element={<ReportsPage t={t} lang={lang} api={remoteApi ?? featureApi} onToast={showToast} />} />
                 <Route
                   path="/settings"
@@ -689,7 +700,6 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                     <SettingsPage
                       t={t}
                       lang={lang}
-                      storageKey={settingsStorageKey}
                       onToast={showToast}
                       api={ordersApi}
                       branch={scopedEffectiveBranch}

@@ -79,6 +79,8 @@ export type AdminOrderListItem = {
   createdAtUtc: string
   paymentMethod: number | null
   paymentStatus: number | null
+  // The list endpoint does return how many items the order holds.
+  itemCount: number | null
 }
 
 export type ListOrdersQuery = {
