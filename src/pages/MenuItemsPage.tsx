@@ -21,6 +21,8 @@ export type MenuItemsPageProps = {
   permissions: readonly string[]
   uploadsEnabled: boolean
   onToast: (message: string) => void
+  // Availability is per branch: the page reads and writes this branch's flags
+  branchId?: string | null
 }
 
 type CategoryChoice = { id: string; label: string }
@@ -28,11 +30,14 @@ type SizeDraft = { nameAr: string; nameEn: string; price: string; isDefault: boo
 type AddOnDraft = { id: string | null; nameAr: string; nameEn: string; price: string; isActive: boolean }
 
 // Menu items
-export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnabled, onToast }: MenuItemsPageProps) {
+export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnabled, onToast, branchId = null }: MenuItemsPageProps) {
   const c = manageCopy[lang]
   const m = c.items
+  const mm = c.menu
   const canView = can(permissions, PERMISSIONS.menuView) || can(permissions, PERMISSIONS.menuEdit)
   const canEdit = can(permissions, PERMISSIONS.menuEdit)
+  const canToggleAvailability = can(permissions, PERMISSIONS.menuAvailability) || canEdit
+  const [pendingAvailability, setPendingAvailability] = useState<Record<string, boolean>>({})
   const [items, setItems] = useState<MenuItem[]>([])
   const [choices, setChoices] = useState<CategoryChoice[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -47,7 +52,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
     setState('loading')
     const name = (category: CategorySummary) => (lang === 'ar' ? category.nameAr : category.nameEn)
     Promise.all([
-      api.listMenu(),
+      api.listMenu(undefined, branchId),
       api.listRootCategories().then(async (roots) => {
         const out: CategoryChoice[] = []
         for (const root of roots) {
@@ -71,9 +76,33 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
     return () => {
       cancelled = true
     }
-  }, [api, canView, lang, reloadKey])
+  }, [api, canView, lang, reloadKey, branchId])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
+
+  // Toggling availability writes one branch's flag through the existing endpoint;
+  // the list keeps every item and shows it as unavailable instead of dropping it.
+  const setAvailability = async (item: MenuItem, next: boolean) => {
+    if (!branchId || pendingAvailability[item.id]) return
+    const name = lang === 'ar' ? item.nameAr : item.nameEn
+    const apply = (value: boolean) =>
+      setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, available: value } : entry)))
+    setPendingAvailability((current) => ({ ...current, [item.id]: true }))
+    apply(next)
+    try {
+      await api.updateMenuItemAvailability(item.id, branchId, next)
+      onToast(`${name} — ${next ? mm.available : mm.unavailable}`)
+    } catch {
+      apply(!next)
+      onToast(mm.availabilityError)
+    } finally {
+      setPendingAvailability((current) => {
+        const updated = { ...current }
+        delete updated[item.id]
+        return updated
+      })
+    }
+  }
   if (!canView) return <EmptyPanel text={c.noAccess} />
 
   const all = [...items, ...created.filter((entry) => !items.some((item) => item.id === entry.id))]
@@ -111,7 +140,21 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
                     <p className="mt-1 text-sm font-extrabold tabular-nums text-brand-600">{formatOrderTotal(item.price, lang)}</p>
                   </div>
                 </div>
-                {!item.available && <div><Pill tone="muted">{m.hidden}</Pill></div>}
+                {branchId && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-line px-2.5 py-1.5">
+                    <span className={`text-[11px] font-bold ${item.available ? 'text-mint-600' : 'text-stone-500'}`}>
+                      {item.available ? mm.available : mm.unavailableInBranch}
+                    </span>
+                    {canToggleAvailability && (
+                      <Switch
+                        checked={item.available}
+                        onChange={() => void setAvailability(item, !item.available)}
+                        label={`${mm.availability} — ${lang === 'ar' ? item.nameAr : item.nameEn}`}
+                      />
+                    )}
+                  </div>
+                )}
+                {!branchId && !item.available && <div><Pill tone="muted">{m.hidden}</Pill></div>}
                 {editable(item) && (
                   <div>
                     <button type="button" onClick={() => setEditing({ item })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>

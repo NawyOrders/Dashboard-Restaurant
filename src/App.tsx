@@ -20,7 +20,7 @@ import { SetPassword, SET_PASSWORD_PATH } from './components/SetPassword'
 import type { SectionKey } from './types'
 import { mapLiveOrder } from './orders'
 import { MobileDrawer, MobileHeader, Sidebar } from './components/Sidebar'
-import { MenuSectionTabs } from './components/MenuSectionTabs'
+import { isMenuSection, type MenuSection } from './pages/MenuManagePage'
 import { Topbar } from './components/Topbar'
 import { usePresence, useStatusBranch } from './notifications/usePresence'
 import { buildOpenBranchNowPatch, isBranchOpenNow, resolveBranchTimeZone } from './notifications/branchHours'
@@ -57,9 +57,7 @@ const BranchesPage = lazy(() => import('./pages/BranchesPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
 const StaffPage = lazy(() => import('./pages/StaffPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
-const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
-const MenuItemsPage = lazy(() => import('./pages/MenuItemsPage'))
-const AddOnsPage = lazy(() => import('./pages/AddOnsPage'))
+const MenuManagePage = lazy(() => import('./pages/MenuManagePage'))
 
 const PATH_BY_SECTION: Record<SectionKey, string> = {
   home: '/',
@@ -542,7 +540,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
   }, [navigate])
 
   const quickLinks = MANAGE_MODULES.flatMap((module) =>
-    canOpenModule(module, permissions, roles)
+    !module.hidden && canOpenModule(module, permissions, roles)
       ? [{ path: module.path, label: module.title(lang) }]
       : [],
   )
@@ -553,15 +551,14 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
     onNavigatePath: (path: string) => { navigate(path); window.scrollTo({ top: 0, behavior: 'smooth' }) },
   }
 
-  const menuTabs = (
-    <MenuSectionTabs
-      lang={lang}
-      permissions={permissions}
-      currentPath={location.pathname}
-      onNavigate={quickNav.onNavigatePath}
-      label={manageCopy[lang].items.title}
-    />
-  )
+  // The menu page owns its section tabs; the branch picked at the top of it
+  // drives per-branch item availability.
+  const menuSectionParam = new URLSearchParams(location.search).get('section')
+  const menuSection: MenuSection = isMenuSection(menuSectionParam) ? menuSectionParam : 'items'
+  const openMenuSection = (next: MenuSection) => {
+    navigate(`/manage/menu?section=${next}`, { replace: true })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
@@ -730,9 +727,24 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} currentUserId={session.user.id} onToast={showToast} />} />
                 <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
-                <Route path="/manage/categories" element={<>{menuTabs}<CategoriesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} /></>} />
-                <Route path="/manage/menu-items" element={<>{menuTabs}<MenuItemsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} /></>} />
-                <Route path="/manage/addons" element={<>{menuTabs}<AddOnsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} /></>} />
+                <Route
+                  path="/manage/menu"
+                  element={
+                    <MenuManagePage
+                      t={t}
+                      lang={lang}
+                      api={remoteApi ?? featureApi}
+                      permissions={permissions}
+                      uploadsEnabled={Boolean(remoteApi)}
+                      onToast={showToast}
+                      section={menuSection}
+                      onSectionChange={openMenuSection}
+                    />
+                  }
+                />
+                <Route path="/manage/menu-items" element={<Navigate to="/manage/menu?section=items" replace />} />
+                <Route path="/manage/categories" element={<Navigate to="/manage/menu?section=categories" replace />} />
+                <Route path="/manage/addons" element={<Navigate to="/manage/menu?section=addons" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>

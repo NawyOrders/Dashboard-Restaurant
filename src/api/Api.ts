@@ -148,7 +148,8 @@ export interface Api {
   getDeliverySettings(signal?: AbortSignal): Promise<DeliverySettings>
   updateDeliverySettings(input: DeliverySettings, signal?: AbortSignal): Promise<DeliverySettings>
   getBranding(etag?: string, signal?: AbortSignal): Promise<BrandingFetchResult>
-  listMenu(signal?: AbortSignal): Promise<MenuCategory[]>
+  // branchId scopes per-branch availability; omit it for the restaurant-wide read
+  listMenu(signal?: AbortSignal, branchId?: string | null): Promise<MenuCategory[]>
   updateMenuItemAvailability(itemId: string, branchId: string, available: boolean, signal?: AbortSignal): Promise<void>
   getReportsSummary(range: ReportRange, signal?: AbortSignal, branchId?: string | null, allowedBranchIds?: readonly string[] | null): Promise<ReportsSummary>
   getRestaurantSettings(signal?: AbortSignal): Promise<RestaurantSettings>

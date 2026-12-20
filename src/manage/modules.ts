@@ -12,6 +12,8 @@ export type ManageModule = {
   permissions: PermissionKey[]
   // Visible to the restaurant owner only
   ownerOnly?: boolean
+  // Reached from inside another module, so it is not listed on its own
+  hidden?: boolean
 }
 
 export function canOpenModule(module: ManageModule, permissions: readonly string[], roles: readonly string[] = []): boolean {
@@ -20,23 +22,33 @@ export function canOpenModule(module: ManageModule, permissions: readonly string
 
 // Ordered by operational priority for the sidebar management navigation.
 export const MANAGE_MODULES: ManageModule[] = [
+  // One menu entry: items, categories and add-ons are sections of this page
+  {
+    path: '/manage/menu',
+    title: (lang) => manageCopy[lang].menu.title,
+    subtitle: (lang) => manageCopy[lang].menu.subtitle,
+    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+  },
   {
     path: '/manage/menu-items',
     title: (lang) => manageCopy[lang].items.title,
     subtitle: (lang) => manageCopy[lang].items.subtitle,
     permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+    hidden: true,
   },
   {
     path: '/manage/categories',
     title: (lang) => manageCopy[lang].categories.title,
     subtitle: (lang) => manageCopy[lang].categories.subtitle,
     permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+    hidden: true,
   },
   {
     path: '/manage/addons',
     title: (lang) => manageCopy[lang].addons.title,
     subtitle: (lang) => manageCopy[lang].addons.subtitle,
     permissions: [PERMISSIONS.menuEdit],
+    hidden: true,
   },
   {
     path: '/manage/offers',

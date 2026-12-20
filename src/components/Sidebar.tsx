@@ -48,6 +48,7 @@ type Props = {
 export type QuickLink = { path: string; label: string; alsoActiveOn?: readonly string[] }
 
 const QUICK_LINK_ICONS: Record<string, typeof HomeIcon> = {
+  '/manage/menu': BowlIcon,
   '/manage/menu-items': BowlIcon,
   '/manage/categories': ClipboardIcon,
   '/manage/addons': CupIcon,

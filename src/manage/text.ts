@@ -115,6 +115,19 @@ export type ManageCopy = {
     atLeastOneBranch: string
     expiresAt: string
   }
+  menu: {
+    title: string
+    subtitle: string
+    sections: string
+    branchHint: string
+    branchRequired: string
+    unavailableInBranch: string
+    availability: string
+    available: string
+    unavailable: string
+    availabilitySaved: string
+    availabilityError: string
+  }
   categories: {
     title: string
     subtitle: string
@@ -404,6 +417,19 @@ const ar: ManageCopy = {
     atLeastOneBranch: 'اختر فرعاً واحداً على الأقل',
     expiresAt: 'تنتهي في',
   },
+  menu: {
+    title: 'إدارة القائمة',
+    subtitle: 'الأصناف والأقسام والإضافات في مكان واحد',
+    sections: 'أقسام إدارة القائمة',
+    branchHint: 'توفّر الأصناف يتبع الفرع المحدد',
+    branchRequired: 'اختر فرعاً لعرض توفّر الأصناف وتعديله',
+    unavailableInBranch: 'غير متوفر في هذا الفرع',
+    availability: 'توفّر الصنف في الفرع',
+    available: 'متوفر',
+    unavailable: 'غير متوفر',
+    availabilitySaved: 'تم تحديث توفّر الصنف',
+    availabilityError: 'تعذّر تحديث توفّر الصنف. حاول مرة أخرى.',
+  },
   categories: {
     title: 'أقسام القائمة',
     subtitle: 'أنشئ أقسام القائمة وأقسامها الفرعية ورتّبها',
@@ -692,6 +718,19 @@ const en: ManageCopy = {
     branchesUpdated: 'Branches updated',
     atLeastOneBranch: 'Select at least one branch',
     expiresAt: 'Expires',
+  },
+  menu: {
+    title: 'Menu management',
+    subtitle: 'Items, categories and add-ons in one place',
+    sections: 'Menu management sections',
+    branchHint: 'Item availability follows the selected branch',
+    branchRequired: 'Choose a branch to see and change item availability',
+    unavailableInBranch: 'Unavailable in this branch',
+    availability: 'Available in this branch',
+    available: 'Available',
+    unavailable: 'Unavailable',
+    availabilitySaved: 'Item availability updated',
+    availabilityError: 'Could not update item availability. Try again.',
   },
   categories: {
     title: 'Menu categories',
