@@ -38,13 +38,14 @@ export type OrdersPageProps = {
   refreshKey?: number
 }
 
-const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready']
+const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery', 'deliveredToCustomer']
 
 const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
   new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
   preparing: { dot: 'bg-gold-500', surface: 'bg-white/90', badge: 'bg-gold-50 text-gold-800' },
   ready: { dot: 'bg-mint-600', surface: 'bg-white/90', badge: 'bg-mint-100 text-[#176B4B]' },
-  delivered: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
+  outForDelivery: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
+  deliveredToCustomer: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
 }
 
 const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
@@ -126,8 +127,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     const missing = remoteOrders
       .filter((order) => {
         const statusCode = overrides[order.id] ?? order.statusCode ?? 0
+        const status = mapLiveOrderStatus(statusCode)
         return (
-          mapLiveOrderStatus(statusCode) === 'delivered' &&
+          (status === 'outForDelivery' || status === 'deliveredToCustomer') &&
           Boolean(order.orderId) &&
           !detailsRef.current[order.id]
         )
@@ -177,13 +179,26 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   )
 
   // Count from the merged board (optimistic overrides included) so the // subtitle drops
-  const activeCount = orders.filter((order) => order.status !== 'delivered').length
+  const activeCount = orders.filter((order) => order.status !== 'outForDelivery' && order.status !== 'deliveredToCustomer').length
 
   const grouped = useMemo(() => {
-    const groups: Record<LiveOrderStatus, LiveOrder[]> = { new: [], preparing: [], ready: [], delivered: [] }
+    const groups: Record<LiveOrderStatus, LiveOrder[]> = {
+      new: [],
+      preparing: [],
+      ready: [],
+      outForDelivery: [],
+      deliveredToCustomer: [],
+    }
     for (const order of orders) groups[order.status].push(order)
     return groups
   }, [orders])
+
+  // The history tab lists everything that left the active board: orders handed
+  // to the driver and orders the customer received.
+  const historyOrders = useMemo(
+    () => [...grouped.outForDelivery, ...grouped.deliveredToCustomer],
+    [grouped],
+  )
 
   const run = async (order: LiveOrder, action: () => Promise<void>, apply: () => void, toast: string): Promise<boolean> => {
     setError(null)
@@ -470,7 +485,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
               tab === 'history' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
             }`}
           >
-            {grouped.delivered.length}
+            {historyOrders.length}
           </span>
         </button>
       </div>
@@ -494,7 +509,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       )}
 
       {tab === 'live' ? (
-        <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-3 lg:overflow-visible">
+        <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-5 lg:overflow-visible">
           {COLUMNS.map((status) => {
             const style = COLUMN_STYLE[status]
             const items = grouped[status]
@@ -559,7 +574,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       ) : (
         <OrdersHistoryTable
-          orders={grouped.delivered}
+          orders={historyOrders}
           t={t}
           lang={lang}
           onToast={onToast}
@@ -592,7 +607,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
               : t.liveOrders.markReady
             : reviewOrder?.status === 'ready'
               ? t.liveOrders.deliver
-              : null
+              : reviewOrder?.status === 'outForDelivery'
+                ? t.liveOrders.customerReceived
+                : null
         }
         canViewReceipt={canViewReceipt}
         canRejectProof={canRejectProof}
@@ -807,11 +824,17 @@ function CompactOrderCard({ order, t, lang, isPending, canAdvance, onOpenDetails
             {t.liveOrders.deliver}
           </button>
         )}
-        {order.status === 'delivered' && (
+        {order.status === 'outForDelivery' && canAdvance && (
+          <button type="button" onClick={onAdvance} disabled={isPending} className={MINT_BUTTON}>
+            {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
+            {t.liveOrders.customerReceived}
+          </button>
+        )}
+        {order.status === 'deliveredToCustomer' && (
           <div className="flex justify-center pt-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-cream-100 px-4 py-1.5 text-xs font-bold text-stone-500">
               <CheckCircleIcon className="h-4 w-4 text-stone-400" />
-              {t.liveOrders.completed}
+              {t.liveOrders.receivedDone}
             </span>
           </div>
         )}

@@ -10,8 +10,8 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   1: 'preparing',
   3: 'preparing',
   4: 'ready',
-  5: 'delivered',
-  6: 'delivered',
+  5: 'outForDelivery',
+  6: 'deliveredToCustomer',
 }
 
 // Rejected (2), cancelled (7) and closed (8) orders leave the board.
@@ -19,11 +19,14 @@ export function mapLiveOrderStatus(code: number): LiveOrderStatus | null {
   return LIVE_STATUS_BY_CODE[code] ?? null
 }
 
-// Next transition-status target: Accepted -> Preparing -> Ready -> // OutForDelivery
+// Next transition-status target: Accepted -> Preparing -> Ready ->
+// OutForDelivery (delivery) or Completed (pickup) -> Completed, which is the
+// customer receiving the order. Anything else is invalid.
 export function transitionCodeFor(currentCode: number, fulfilment: 'delivery' | 'pickup'): number | null {
   if (currentCode === 1) return 3
   if (currentCode === 3) return 4
   if (currentCode === 4) return fulfilment === 'pickup' ? 6 : 5
+  if (currentCode === 5) return 6
   return null
 }
 
@@ -110,7 +113,7 @@ export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
     minutes,
     createdAtUtc: item.createdAtUtc,
     total: item.total,
-    status: mapLiveOrderStatus(item.status) ?? 'delivered',
+    status: mapLiveOrderStatus(item.status) ?? 'deliveredToCustomer',
     payment: item.paymentMethod === 0 ? 'cash' : item.paymentMethod === 2 ? 'wallet' : 'instapay',
     paymentConfirmed: item.paymentStatus === 3,
     paymentStatus: item.paymentStatus ?? undefined,

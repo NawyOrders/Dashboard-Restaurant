@@ -1,6 +1,6 @@
 export type OrderStatus = 'new' | 'preparing' | 'done'
 
-export type LiveOrderStatus = 'new' | 'preparing' | 'ready' | 'delivered'
+export type LiveOrderStatus = 'new' | 'preparing' | 'ready' | 'outForDelivery' | 'deliveredToCustomer'
 
 export type LiveOrderPayment = 'cash' | 'instapay' | 'wallet'
 

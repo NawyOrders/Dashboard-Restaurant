@@ -24,14 +24,19 @@ describe('live orders board', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders only new, preparing and ready columns on the Live Orders tab, and shows delivered orders in the History tab table', async () => {
+  it('renders the live columns up to customer received, and lists handed-over and received orders in the History tab table', async () => {
     const { onToast, user } = setup()
     const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
     expect(await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).toBeInTheDocument()
     const preparingColumn = screen.getByRole('region', { name: t.liveOrders.columns.preparing })
     expect(within(preparingColumn).getByRole('heading', { name: 'Ahmed Hassan' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: t.liveOrders.columns.ready })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: t.liveOrders.columns.delivered })).not.toBeInTheDocument()
+    // Delivered to the driver (5) and received by the customer (6) are separate columns
+    const outForDeliveryColumn = screen.getByRole('region', { name: t.liveOrders.columns.outForDelivery })
+    expect(within(outForDeliveryColumn).getByRole('heading', { name: 'نور خالد' })).toBeInTheDocument()
+    const receivedColumn = screen.getByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
+    expect(within(receivedColumn).getByRole('heading', { name: 'عمر فتحي' })).toBeInTheDocument()
+    expect(within(receivedColumn).queryByRole('button', { name: t.liveOrders.customerReceived })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
 
@@ -55,6 +60,34 @@ describe('live orders board', () => {
     await user.click(within(historySection).getByRole('button', { name: t.liveOrders.history.exportCsv }))
     expect(createObjectUrl).toHaveBeenCalledTimes(1)
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.history.exported)
+  })
+
+  it('marks a handed-over order as received by the customer (5 -> 6) and moves it to the received column', async () => {
+    const { api, onToast, user } = setup()
+    const transition = vi.spyOn(api, 'transitionOrderStatus')
+
+    const outForDeliveryColumn = screen.getByRole('region', { name: t.liveOrders.columns.outForDelivery })
+    const card = (await within(outForDeliveryColumn).findByRole('heading', { name: 'نور خالد' })).closest('article')
+    expect(card).not.toBeNull()
+    if (!card) return
+
+    await user.click(within(card).getByRole('button', { name: t.liveOrders.customerReceived }))
+    await waitFor(() => expect(transition).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000105', 6))
+
+    const receivedColumn = screen.getByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
+    await waitFor(() => expect(within(receivedColumn).getByRole('heading', { name: 'نور خالد' })).toBeInTheDocument())
+    expect(onToast).toHaveBeenCalledWith(t.liveOrders.moved)
+  })
+
+  it('does not show the customer-received action to staff without the status-update permission', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    render(<OrdersPage t={t} lang="ar" api={api} permissions={[]} onToast={vi.fn()} />)
+
+    const outForDeliveryColumn = screen.getByRole('region', { name: t.liveOrders.columns.outForDelivery })
+    const card = (await within(outForDeliveryColumn).findByRole('heading', { name: 'نور خالد' })).closest('article')
+    expect(card).not.toBeNull()
+    if (!card) return
+    expect(within(card).queryByRole('button', { name: t.liveOrders.customerReceived })).not.toBeInTheDocument()
   })
 
   it('paginates delivered history orders at 10 rows per page', async () => {

@@ -96,8 +96,8 @@ describe('mapLiveOrderStatus', () => {
     expect(mapLiveOrderStatus(1)).toBe('preparing')
     expect(mapLiveOrderStatus(3)).toBe('preparing')
     expect(mapLiveOrderStatus(4)).toBe('ready')
-    expect(mapLiveOrderStatus(5)).toBe('delivered')
-    expect(mapLiveOrderStatus(6)).toBe('delivered')
+    expect(mapLiveOrderStatus(5)).toBe('outForDelivery')
+    expect(mapLiveOrderStatus(6)).toBe('deliveredToCustomer')
     expect(mapLiveOrderStatus(2)).toBeNull()
     expect(mapLiveOrderStatus(7)).toBeNull()
     expect(mapLiveOrderStatus(8)).toBeNull()
@@ -105,14 +105,19 @@ describe('mapLiveOrderStatus', () => {
 })
 
 describe('transitionCodeFor', () => {
-  it('follows the state machine: Accepted -> Preparing -> Ready -> OutForDelivery/Completed', () => {
+  it('follows the state machine: Accepted -> Preparing -> Ready -> OutForDelivery/Completed -> customer received', () => {
     expect(transitionCodeFor(1, 'delivery')).toBe(3)
     expect(transitionCodeFor(3, 'delivery')).toBe(4)
     expect(transitionCodeFor(4, 'delivery')).toBe(5)
     expect(transitionCodeFor(4, 'pickup')).toBe(6)
     expect(transitionCodeFor(0, 'delivery')).toBeNull()
     expect(transitionCodeFor(2, 'pickup')).toBeNull()
-    expect(transitionCodeFor(5, 'delivery')).toBeNull()
+    // The handover to the driver is not the end: the customer receiving it is
+    expect(transitionCodeFor(5, 'delivery')).toBe(6)
+    expect(transitionCodeFor(5, 'pickup')).toBe(6)
+    // Nothing follows the customer receiving the order on the board
+    expect(transitionCodeFor(6, 'delivery')).toBeNull()
+    expect(transitionCodeFor(8, 'delivery')).toBeNull()
   })
 })
 
