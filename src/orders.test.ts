@@ -5,6 +5,7 @@ import {
   formatOrderTotal,
   mapAdminOrder,
   mapAdminOrders,
+  formatOrderAge,
   mapLiveOrder,
   mapLiveOrderStatus,
   mapOrderStatus,
@@ -145,5 +146,17 @@ describe('mapLiveOrder', () => {
     expect(order.fulfilment).toBe('delivery')
     expect(order.payment).toBe('cash')
     expect(order.paymentConfirmed).toBe(true)
+  })
+})
+
+describe('formatOrderAge', () => {
+  it('rolls minutes into hours and days instead of printing thousands of minutes', () => {
+    expect(formatOrderAge(45, 'en')).toBe('45 minutes')
+    expect(formatOrderAge(60, 'en')).toBe('1 hour')
+    expect(formatOrderAge(150, 'en')).toBe('3 hours')
+    expect(formatOrderAge(57019, 'en')).toBe('40 days')
+    expect(formatOrderAge(45, 'ar')).toBe('45 دقيقة')
+    expect(formatOrderAge(120, 'ar')).toBe('ساعتان')
+    expect(formatOrderAge(-5, 'en')).toBe('0 minutes')
   })
 })

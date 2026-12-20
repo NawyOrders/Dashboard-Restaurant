@@ -1,5 +1,6 @@
 import type { AdminOrderListItem } from './api/types'
 import type { Lang } from './i18n'
+import { countNoun } from './plural'
 import type { LiveOrder, LiveOrderStatus, OrderRow, OrderStatus } from './types'
 
 export const ORDER_STATUSES: OrderStatus[] = ['new', 'preparing', 'done']
@@ -66,6 +67,18 @@ export function orderTotalValue(row: OrderRow): number {
   const normalized = row.total.replace(/[^\d.,-]/g, '').replace(/,/g, '')
   const value = Number.parseFloat(normalized)
   return Number.isFinite(value) ? value : 0
+}
+
+/**
+ * How long an order has been waiting, in the unit a person would say out loud:
+ * minutes under an hour, hours under a day, days after that.
+ */
+export function formatOrderAge(minutes: number, lang: Lang): string {
+  const safe = Math.max(0, Math.round(minutes))
+  if (safe < 60) return countNoun(lang, 'minutes', safe)
+  const hours = Math.round(safe / 60)
+  if (hours < 24) return countNoun(lang, 'hours', hours)
+  return countNoun(lang, 'days', Math.round(hours / 24))
 }
 
 export function formatOrderTime(iso: string, lang: Lang): string {
