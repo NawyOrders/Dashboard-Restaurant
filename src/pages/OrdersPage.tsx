@@ -39,6 +39,15 @@ export type OrdersPageProps = {
   refreshKey?: number
 }
 
+function transitionErrorText(caught: unknown, t: T, _lang: Lang): string {
+  if (caught instanceof ApiError) {
+    if (caught.code === 'conflict') return t.liveOrders.transitionConflict
+    if (caught.code === 'forbidden' || caught.code === 'unauthorized') return t.liveOrders.transitionForbidden
+    if (caught.code === 'notFound') return t.liveOrders.transitionMissing
+  }
+  return t.liveOrders.transitionError
+}
+
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery', 'deliveredToCustomer']
 
 const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
@@ -213,8 +222,10 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       onOrdersChanged?.()
       onToast(toast)
       return true
-    } catch {
-      setError(t.liveOrders.transitionError)
+    } catch (caught) {
+      // Say what the server said. A rejected transition and a permission problem
+      // are not the same thing, and the generic line hides both.
+      setError(transitionErrorText(caught, t, lang))
       return false
     } finally {
       setPending((current) => {

@@ -102,7 +102,8 @@ describe('mapLiveOrderStatus', () => {
     expect(mapLiveOrderStatus(6)).toBe('deliveredToCustomer')
     expect(mapLiveOrderStatus(2)).toBeNull()
     expect(mapLiveOrderStatus(7)).toBeNull()
-    expect(mapLiveOrderStatus(8)).toBeNull()
+    // Closed (8) is where a delivery order lands once the customer has it.
+    expect(mapLiveOrderStatus(8)).toBe('deliveredToCustomer')
   })
 })
 
@@ -115,8 +116,9 @@ describe('transitionCodeFor', () => {
     expect(transitionCodeFor(0, 'delivery')).toBeNull()
     expect(transitionCodeFor(2, 'pickup')).toBeNull()
     // The handover to the driver is not the end: the customer receiving it is
-    expect(transitionCodeFor(5, 'delivery')).toBe(6)
-    expect(transitionCodeFor(5, 'pickup')).toBe(6)
+    // Delivery: the customer receiving it is Closed, not Completed.
+    expect(transitionCodeFor(5, 'delivery')).toBe(8)
+    expect(transitionCodeFor(8, 'delivery')).toBeNull()
     // Nothing follows the customer receiving the order on the board
     expect(transitionCodeFor(6, 'delivery')).toBeNull()
     expect(transitionCodeFor(8, 'delivery')).toBeNull()

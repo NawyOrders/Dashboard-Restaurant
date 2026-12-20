@@ -12,22 +12,28 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   3: 'preparing',
   4: 'ready',
   5: 'outForDelivery',
+  // Completed (6) is the pickup end state; Closed (8) is where a delivery order
+  // lands once the customer has it. Both mean "the customer received it".
   6: 'deliveredToCustomer',
+  8: 'deliveredToCustomer',
 }
 
-// Rejected (2), cancelled (7) and closed (8) orders leave the board.
+// Rejected (2) and cancelled (7) orders leave the board.
 export function mapLiveOrderStatus(code: number): LiveOrderStatus | null {
   return LIVE_STATUS_BY_CODE[code] ?? null
 }
 
-// Next transition-status target: Accepted -> Preparing -> Ready ->
-// OutForDelivery (delivery) or Completed (pickup) -> Completed, which is the
-// customer receiving the order. Anything else is invalid.
+// Next transition-status target, following the backend's documented state
+// machine: Accepted -> Preparing -> Ready -> OutForDelivery for delivery orders
+// (-> Closed once the customer has it) and Completed for pickup orders.
+// Anything else is invalid.
 export function transitionCodeFor(currentCode: number, fulfilment: 'delivery' | 'pickup'): number | null {
   if (currentCode === 1) return 3
   if (currentCode === 3) return 4
   if (currentCode === 4) return fulfilment === 'pickup' ? 6 : 5
-  if (currentCode === 5) return 6
+  // A delivery order that left with the driver is Closed when the customer
+  // receives it. Sending Completed (6) here is what the backend rejects.
+  if (currentCode === 5) return 8
   return null
 }
 
