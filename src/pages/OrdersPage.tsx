@@ -26,7 +26,7 @@ export type OrdersPageProps = {
   t: T
   lang: Lang
   api: Api
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   // SignalR hub settings for live "OrderPlaced" events; null in mock mode.
   ordersHub?: OrdersHubConfig | null
   // Hours-aware status badge; falls back to a plain connected badge when absent
@@ -49,7 +49,7 @@ const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badg
 }
 
 const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
-const OUTLINE_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200'
+const OUTLINE_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50 px-3.5 text-xs font-bold text-error-700 transition-colors hover:border-error-300 hover:bg-error-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-200'
 const GOLD_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-gold-400 px-3.5 text-xs font-bold text-on-gold transition-colors hover:bg-gold-500 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-200'
 const MINT_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-mint-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#178257] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100'
 
@@ -491,7 +491,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       </div>
 
       {state === 'error' && (
-        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
           <span>{t.liveOrders.loadError}</span>
           <button type="button" onClick={reload} className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
             {t.actions.retry}
@@ -500,9 +500,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       )}
 
       {error && (
-        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label={t.actions.close} className="grid h-9 w-9 place-items-center rounded-lg bg-brand-100/80 text-brand-700 transition-colors hover:bg-brand-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+          <button type="button" onClick={() => setError(null)} aria-label={t.actions.close} className="grid h-9 w-9 place-items-center rounded-lg bg-error-100 text-error-700 transition-colors hover:bg-brand-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>

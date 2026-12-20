@@ -20,7 +20,7 @@ export type MenuPageProps = {
   t: T
   lang: Lang
   api: Api
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -151,7 +151,7 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
       onToast(`${name} — ${next ? t.menuPage.available : t.menuPage.unavailable}`)
     } catch {
       applyAvailability(previous)
-      onToast(t.menuPage.toggleError)
+      onToast(t.menuPage.toggleError, 'error')
     } finally {
       setPending((current) => {
         const updated = { ...current }
@@ -273,7 +273,7 @@ export default function MenuPage({ t, lang, api, onToast }: MenuPageProps) {
           )}
 
           {state === 'error' && (
-            <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-brand-700">
+            <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-error-700">
               <span>{t.menuPage.loadError}</span>
               <button
                 type="button"

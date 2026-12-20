@@ -8,7 +8,7 @@ type Props = {
   orders: LiveOrder[]
   t: T
   lang: Lang
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   onSelectOrder?: (order: LiveOrder) => void
 }
 

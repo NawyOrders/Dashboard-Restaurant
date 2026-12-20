@@ -31,7 +31,7 @@ export type LoyaltyPageProps = {
   api: Api
   roles: readonly string[]
   uploadsEnabled: boolean
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 type Tab = 'program' | 'rewards'
@@ -100,7 +100,7 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
       } else if (cause instanceof ApiError && cause.code === 'validation') {
         onToast(config.version === 0 ? l.notConfigured : l.issues.noRule)
       } else {
-        onToast(c.saveError)
+        onToast(c.saveError, 'error')
       }
     } finally {
       setSwitching(false)
@@ -297,7 +297,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {(error || issues.length > 0) && (
-          <ul role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">
+          <ul role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
             {error && <li>{error}</li>}
             {issues.map((key) => <li key={key}>{l.issues[key]}</li>)}
           </ul>
@@ -486,7 +486,7 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
   lang: Lang
   api: Api
   uploadsEnabled: boolean
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const c = manageCopy[lang]
   const l = loyaltyCopy[lang]
@@ -525,7 +525,7 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
       onToast(l.rewardToggled)
       reload()
     } catch {
-      onToast(c.saveError)
+      onToast(c.saveError, 'error')
     } finally {
       setBusyId(null)
     }
@@ -733,7 +733,7 @@ function RewardForm({ t, lang, api, reward, uploadsEnabled, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="rw-type" label={l.rewardType}>
           <select id="rw-type" value={type} onChange={(e) => patch({ rewardType: e.target.value as LoyaltyRewardType })} className={INPUT}>
             {LOYALTY_REWARD_TYPES.map((value) => <option key={value} value={value}>{l.rewardTypes[value]}</option>)}

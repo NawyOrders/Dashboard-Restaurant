@@ -20,7 +20,7 @@ export type ReportsPageProps = {
   t: T
   lang: Lang
   api: Api
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const RANGES: ReportRange[] = ['today', 'week', 'month']
@@ -155,7 +155,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
       )}
 
       {state === 'error' && !summary && (
-        <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-brand-700">
+        <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-error-700">
           <span>{t.reports.loadError}</span>
           <button
             type="button"
@@ -170,7 +170,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
       {summary && (
         <div className={`transition-opacity ${state === 'loading' ? 'opacity-60' : ''}`}>
           {state === 'error' && (
-            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
+            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
               <span>{t.reports.loadError}</span>
               <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="text-xs font-bold underline underline-offset-2">
                 {t.reports.retry}

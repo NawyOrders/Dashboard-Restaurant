@@ -34,7 +34,7 @@ export type MenuManagePageProps = {
   api: Api
   permissions: readonly string[]
   uploadsEnabled: boolean
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   section: MenuSection
   onSectionChange: (section: MenuSection) => void
 }

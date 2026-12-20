@@ -121,7 +121,7 @@ describe('merged menu page', () => {
     if (!card) return
 
     await user.click(within(card).getByRole('switch', { name: new RegExp(copy.menu.availability) }))
-    await waitFor(() => expect(onToast).toHaveBeenCalledWith(copy.menu.availabilityError))
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith(copy.menu.availabilityError, 'error'))
     expect(within(card).getByRole('switch', { name: new RegExp(copy.menu.availability) })).toHaveAttribute('aria-checked', 'false')
   })
 

@@ -185,7 +185,7 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
               </button>
             </div>
           ) : verifyError || !invitation ? (
-            <div role="alert" className="rounded-2xl border border-brand-600/30 bg-white p-6 shadow-card">
+            <div role="alert" className="rounded-2xl border border-error-200 bg-white p-6 shadow-card">
               <h1 id="invite-heading" className="text-xl font-extrabold text-ink-900">{t.title}</h1>
               <p className="mt-3 rounded-xl bg-brand-600/5 px-4 py-3 text-sm font-medium text-brand-600">
                 {verifyError ? resolveErrorText(verifyError) : t.errors.validation}
@@ -206,7 +206,7 @@ export function AcceptInvitation({ lang, onToggleLang, onDone }: Props) {
                 <p className="mt-1 text-xs font-semibold text-brand-700">{t.invitedAs}: {invitation.roleName}</p>
               </div>
               {submitError && (
-                <p role="alert" className="rounded-xl border border-brand-600/30 bg-brand-600/5 px-4 py-3 text-sm font-medium text-brand-600">
+                <p role="alert" className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-medium text-error-700">
                   {resolveErrorText(submitError)}
                 </p>
               )}

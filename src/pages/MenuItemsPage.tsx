@@ -20,7 +20,7 @@ export type MenuItemsPageProps = {
   api: Api
   permissions: readonly string[]
   uploadsEnabled: boolean
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   // Availability is per branch: the page reads and writes this branch's flags
   branchId?: string | null
 }
@@ -94,7 +94,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
       onToast(`${name} — ${next ? mm.available : mm.unavailable}`)
     } catch {
       apply(!next)
-      onToast(mm.availabilityError)
+      onToast(mm.availabilityError, 'error')
     } finally {
       setPendingAvailability((current) => {
         const updated = { ...current }
@@ -365,7 +365,7 @@ function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone
       }
     >
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         {choices.length === 0 && <p className="rounded-xl bg-cream-50 px-3 py-2 text-xs text-stone-600">{m.noCategories}</p>}
         <Field id="item-category" label={m.category}>
           <select id="item-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={INPUT}>

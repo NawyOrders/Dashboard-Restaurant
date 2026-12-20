@@ -13,7 +13,7 @@ export type PaymentsPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const ICONS: Record<PaymentMethodName, typeof BanknoteIcon> = { Cash: BanknoteIcon, InstaPay: CreditCardIcon, MobileWallet: WalletIcon }
@@ -66,7 +66,7 @@ export default function PaymentsPage({ lang, api, permissions, onToast }: Paymen
                 setMethods((list) => list.map((item) => (item.paymentMethod === saved.paymentMethod ? saved : item)))
                 onToast(c.saved)
               }}
-              onError={() => onToast(c.saveError)}
+              onError={() => onToast(c.saveError, 'error')}
             />
           ))}
         </div>
@@ -132,7 +132,7 @@ function MethodCard({ lang, method, canManage, onSave, onError }: {
         </div>
       </div>
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {invalid && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">{p.invalid}</p>}
+        {invalid && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-xs font-bold text-error-700">{p.invalid}</p>}
         <Switch checked={isCash ? true : draft.isEnabled} label={`${p.methods[method.paymentMethod]}: ${p.enabled}`} disabled={isCash || !canManage} onChange={() => patch({ isEnabled: !draft.isEnabled })} />
         <Field id={`${id}-name-ar`} label={p.nameAr}>
           <input id={`${id}-name-ar`} type="text" maxLength={200} value={draft.nameAr} disabled={!canManage} onChange={(event) => patch({ nameAr: event.target.value })} className={INPUT} />

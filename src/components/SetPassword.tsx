@@ -129,7 +129,7 @@ export function SetPassword({ lang, onToggleLang, onDone }: Props) {
               <p className="mb-7 mt-2 text-base leading-relaxed text-ink-500">{t.subtitle}</p>
               <form onSubmit={submit} noValidate aria-busy={pending} className="flex flex-col gap-5">
                 {error && (
-                  <p role="alert" className="rounded-xl border border-brand-600/30 bg-brand-600/5 px-4 py-3 text-sm font-medium leading-relaxed text-brand-600">
+                  <p role="alert" className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-medium leading-relaxed text-error-700">
                     {t.errors[error]}
                   </p>
                 )}

@@ -20,7 +20,7 @@ export type BranchesPageProps = {
   permissions: readonly string[]
   timeZoneId?: string | null
   onChanged?: () => void
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const BRANCH_INPUT = `${INPUT} !h-11 !text-[15px]`
@@ -118,7 +118,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
             : t.actions.branchOpened,
       )
     } catch {
-      onToast(t.actions.branchStatusError)
+      onToast(t.actions.branchStatusError, 'error')
     } finally {
       setTogglingId(null)
     }
@@ -463,7 +463,7 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 text-[15px] sm:grid-cols-2 [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="branch-name-ar" label={b.nameAr}>
           <input id="branch-name-ar" type="text" maxLength={200} value={draft.nameAr} onChange={(event) => patch({ nameAr: event.target.value })} className={BRANCH_INPUT} />
         </Field>
