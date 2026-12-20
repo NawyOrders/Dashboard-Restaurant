@@ -42,7 +42,7 @@ import { setMediaBase } from './media'
 import { BrandContext } from './brandContext'
 import { applyTheme, saveThemeCache } from './theme'
 import { applyFavicon, faviconHref } from './favicon'
-import { CheckIcon, SpinnerIcon } from './icons'
+import { CheckIcon, InfoIcon, SpinnerIcon } from './icons'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const OrdersPage = lazy(() => import('./pages/OrdersPage'))
@@ -300,7 +300,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
   const [branchVersion, setBranchVersion] = useState(0)
   const [branchOverride, setBranchOverride] = useState<BranchDetails | null>(null)
   const [togglingBranch, setTogglingBranch] = useState(false)
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const [toast, setToast] = useState<{ id: number; message: string; kind: 'success' | 'error' } | null>(null)
 
   const search = typeof window === 'undefined' ? '' : window.location.search
   const mockMode = isMockRequested(search) || session.apiOrigin.startsWith('mock:')
@@ -500,7 +500,11 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  const showToast = useCallback((message: string) => setToast({ id: Date.now(), message }), [])
+  // A failed action gets the error colour, so a failure never looks like a success
+  const showToast = useCallback(
+    (message: string, kind: 'success' | 'error' = 'success') => setToast({ id: Date.now(), message, kind }),
+    [],
+  )
   const announced = useRef<string | null>(null)
   useEffect(() => {
     const newest = alerts[alerts.length - 1]
@@ -813,8 +817,13 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
 
       {toast && (
         <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
-          <div key={toast.id} className="flex animate-toast-in items-center gap-2 rounded-full bg-stone-800 px-4 py-2.5 text-sm font-bold text-white shadow-soft">
-            <CheckIcon className="h-4 w-4 text-mint-100" />
+          <div
+            key={toast.id}
+            className={`flex animate-toast-in items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-soft ${
+              toast.kind === 'error' ? 'bg-error-700' : 'bg-stone-800'
+            }`}
+          >
+            {toast.kind === 'error' ? <InfoIcon className="h-4 w-4 text-error-100" /> : <CheckIcon className="h-4 w-4 text-mint-100" />}
             {toast.message}
           </div>
         </div>

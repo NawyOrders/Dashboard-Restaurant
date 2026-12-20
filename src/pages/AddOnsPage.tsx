@@ -15,7 +15,7 @@ export type AddOnsPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 type ItemChoice = { id: string; label: string }
@@ -209,7 +209,7 @@ function AddOnForm({ t, lang, api, addOn, choices, onClose, onDone }: {
       }
     >
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         {choices.length === 0 && <p className="rounded-xl bg-cream-50 px-3 py-2 text-xs text-stone-600">{a.noItems}</p>}
         <Field id="addon-item" label={a.item}>
           <select id="addon-item" value={itemId} disabled={Boolean(addOn)} onChange={(event) => setItemId(event.target.value)} className={INPUT}>

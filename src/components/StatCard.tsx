@@ -87,7 +87,7 @@ export function StatCard({
               ? 'bg-white/15 text-white'
               : up
                 ? 'bg-mint-100 text-[#176B4B]'
-                : 'bg-brand-50 text-brand-700'
+                : 'bg-error-50 text-error-700'
           }`}
         >
           {up ? <ArrowUpIcon className="h-3 w-3" /> : <ArrowDownIcon className="h-3 w-3" />}

@@ -15,7 +15,7 @@ export type CategoriesPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 type Editing = { category: CategorySummary | null; parentId: string | null }
@@ -71,7 +71,7 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
       return
     }
     setOpen(id)
-    void loadSubs(id).catch(() => onToast(c.loadError))
+    void loadSubs(id).catch(() => onToast(c.loadError, 'error'))
   }
 
   const move = async (list: CategorySummary[], index: number, delta: -1 | 1, parentId: string | null) => {
@@ -85,7 +85,7 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
       onToast(c.saved)
       reload()
     } catch {
-      onToast(c.saveError)
+      onToast(c.saveError, 'error')
     } finally {
       setBusy(false)
     }
@@ -260,7 +260,7 @@ function CategoryForm({ t, lang, api, editing, siblings, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         <Field id="cat-name-ar" label={k.nameAr}>
           <input id="cat-name-ar" type="text" maxLength={200} value={nameAr} onChange={(event) => setNameAr(event.target.value)} className={CATEGORY_INPUT} />
         </Field>

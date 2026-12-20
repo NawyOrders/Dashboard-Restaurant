@@ -66,7 +66,7 @@ function paymentStatusBadge(
   if (paymentStatus === 4) {
     return {
       label: t.liveOrders.paymentProofRejected,
-      className: 'bg-brand-50 text-brand-700',
+      className: 'bg-error-50 text-error-700',
     }
   }
   if (paymentStatus === 2) {
@@ -213,7 +213,7 @@ export function PaymentReviewDrawer({
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-700"
+              className="rounded-xl border border-error-200 bg-error-50 px-3.5 py-2.5 text-xs font-semibold text-brand-700"
             >
               {error}
             </div>
@@ -517,7 +517,7 @@ export function PaymentReviewDrawer({
                       type="button"
                       onClick={onRejectProof}
                       disabled={isPending}
-                      className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
+                      className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50 px-3.5 text-xs font-bold text-error-700 transition-colors hover:border-error-300 hover:bg-error-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-200"
                     >
                       {t.liveOrders.rejectProof}
                     </button>
@@ -527,7 +527,7 @@ export function PaymentReviewDrawer({
                       type="button"
                       onClick={onRejectOrder}
                       disabled={isPending}
-                      className={`inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-xs font-bold text-red-700 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
+                      className={`inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50 px-3.5 text-xs font-bold text-error-700 transition-colors hover:border-error-300 hover:bg-error-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-200 ${
                         !showRejectProof ? 'sm:col-span-2' : ''
                       }`}
                     >

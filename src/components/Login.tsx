@@ -222,7 +222,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
             )}
 
             {configurationError && (
-              <p role="alert" className="mb-5 rounded-xl border border-brand-600/30 bg-brand-600/5 px-4 py-3 text-sm font-medium leading-relaxed text-brand-600">
+              <p role="alert" className="mb-5 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-medium leading-relaxed text-error-700">
                 {t.auth.configuration}
               </p>
             )}
@@ -240,7 +240,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   ref={errorRef}
                   role="alert"
                   tabIndex={-1}
-                  className="rounded-xl border border-brand-600/30 bg-brand-600/5 px-4 py-3 text-sm font-medium leading-relaxed text-brand-600 outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:ring-offset-cream-50"
+                  className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-medium leading-relaxed text-error-700 outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:ring-offset-cream-50"
                 >
                   {getApiErrorMessage(serverErrorCode, t.dir === 'rtl' ? 'ar' : 'en') ?? errorMessages[errorCode]}
                 </p>
@@ -274,7 +274,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   className={inputClass}
                 />
                 {fieldErrors.email && (
-                  <p id="login-email-error" role="alert" className="mt-2 text-sm leading-relaxed text-brand-600">
+                  <p id="login-email-error" role="alert" className="mt-2 text-sm leading-relaxed text-error-600">
                     {t.auth[fieldErrors.email]}
                   </p>
                 )}
@@ -322,7 +322,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   </button>
                 </div>
                 {fieldErrors.password && (
-                  <p id="login-password-error" role="alert" className="mt-2 text-sm leading-relaxed text-brand-600">
+                  <p id="login-password-error" role="alert" className="mt-2 text-sm leading-relaxed text-error-600">
                     {t.auth[fieldErrors.password]}
                   </p>
                 )}

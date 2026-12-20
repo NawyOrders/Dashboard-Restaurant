@@ -12,7 +12,7 @@ export const BTN_GHOST =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-100 px-4 text-[13px] font-semibold text-ink-700 transition-colors hover:border-stone-400 hover:bg-stone-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
 
 export const BTN_EDIT =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50/80 px-4 text-[13px] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50/80 px-4 text-[13px] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
 
 export const BTN_POSITIVE =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-mint-600/30 bg-mint-100 px-4 text-[13px] font-bold text-[#176B4B] transition-colors hover:border-mint-600 hover:bg-mint-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100 disabled:opacity-60'
@@ -32,10 +32,10 @@ export function btnWarning(confirming = false): string {
 }
 
 export function btnDanger(confirming = false): string {
-  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:opacity-60 ${
+  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-4 text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-error-200 disabled:opacity-60 ${
     confirming
-      ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
-      : 'border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100'
+      ? 'border-error-600 bg-error-600 text-white hover:bg-error-700'
+      : 'border-error-200 bg-error-50 text-error-700 hover:border-error-300 hover:bg-error-100'
   }`
 }
 
@@ -69,7 +69,7 @@ const PILL: Record<string, string> = {
   good: 'bg-mint-100 text-[#176B4B]',
   gold: 'bg-gold-50 text-gold-800',
   muted: 'bg-stone-100 text-ink-500',
-  bad: 'bg-brand-50 text-brand-700',
+  bad: 'bg-error-50 text-error-700',
 }
 
 export function Pill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
@@ -87,7 +87,7 @@ export function LoadingPanel({ text }: { text: string }) {
 
 export function ErrorPanel({ text, retry, onRetry }: { text: string; retry: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-[13px] font-semibold text-brand-700">
+    <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-[13px] font-semibold text-error-700">
       <span>{text}</span>
       <button type="button" onClick={onRetry} className="inline-flex min-h-9 items-center rounded-xl bg-brand-600 px-4 text-xs font-bold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
         {retry}

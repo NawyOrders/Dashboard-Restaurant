@@ -30,6 +30,14 @@
   --c-gold-600: 168 135 28;
   --c-gold-800: 128 97 22;
   --c-on-gold: 255 255 255;
+  /* Fixed error palette: the tenant theme never rewrites these, so a
+     validation or failure message is the same red for every restaurant. */
+  --c-error-50: 254 242 242;
+  --c-error-100: 254 226 226;
+  --c-error-200: 254 202 202;
+  --c-error-300: 252 165 165;
+  --c-error-600: 220 38 38;
+  --c-error-700: 185 28 28;
   --c-shadow: 160 31 19;
 }
 

@@ -27,7 +27,7 @@ export type HomePageProps = {
   onRetry: () => void
   onViewAll: () => void
   onNavigateSection?: (key: SectionKey) => void
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   // When given, the cards, chart and top items come from the real orders.
   api?: Api | null
   refreshKey?: number

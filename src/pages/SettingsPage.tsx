@@ -38,7 +38,7 @@ export type SettingsPageProps = {
   t: T
   lang: string
   storageKey: string
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
   // Optional live branch binding so working-hour changes update branch status in real time.
   api?: Api | null
   branch?: BranchDetails | null
@@ -203,7 +203,7 @@ export default function SettingsPage({
       setSavedSnapshot(nextSaved)
       onToast(t.settingsPage.saved)
     } catch {
-      onToast(t.settingsPage.saveError)
+      onToast(t.settingsPage.saveError, 'error')
     } finally {
       setSavingCard(null)
     }
@@ -593,7 +593,7 @@ function PasswordSecurityCard({
   s: T['settingsPage']
   lang: Lang
   authSession: SettingsPageProps['authSession']
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -676,7 +676,7 @@ function PasswordSecurityCard({
     >
       <form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => void handleSubmit(event)} noValidate>
         {error && (
-          <p role="alert" className="rounded-xl border border-brand-600/30 bg-brand-50 px-3.5 py-2.5 text-sm font-bold text-brand-700 md:col-span-2">
+          <p role="alert" className="rounded-xl border border-error-200 bg-error-50 px-3.5 py-2.5 text-sm font-bold text-error-700 md:col-span-2">
             {error}
           </p>
         )}

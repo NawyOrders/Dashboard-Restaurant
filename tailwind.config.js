@@ -21,6 +21,14 @@ export default {
           500: 'rgb(var(--c-gold-500) / <alpha-value>)', 600: 'rgb(var(--c-gold-600) / <alpha-value>)', 800: 'rgb(var(--c-gold-800) / <alpha-value>)',
         },
         'on-gold': 'rgb(var(--c-on-gold) / <alpha-value>)',
+        error: {
+          50: 'rgb(var(--c-error-50) / <alpha-value>)',
+          100: 'rgb(var(--c-error-100) / <alpha-value>)',
+          200: 'rgb(var(--c-error-200) / <alpha-value>)',
+          300: 'rgb(var(--c-error-300) / <alpha-value>)',
+          600: 'rgb(var(--c-error-600) / <alpha-value>)',
+          700: 'rgb(var(--c-error-700) / <alpha-value>)',
+        },
         mint: {
           100: '#DDF3E8',
           600: '#1E9E6A',

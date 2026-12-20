@@ -19,7 +19,7 @@ export type StaffPageProps = {
   api: Api
   roles: readonly string[]
   currentUserId?: string
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 type Tab = 'staff' | 'invitations'
@@ -173,7 +173,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
       onToast(message)
       if (refresh) reload()
     } catch (cause) {
-      onToast(resolveStaffError(cause, lang, s, c.saveError))
+      onToast(resolveStaffError(cause, lang, s, c.saveError), 'error')
     } finally {
       setBusyId(null)
       setConfirmDeleteId(null)
@@ -201,7 +201,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
         setNowMs(now)
         setResendUntilById((prev) => ({ ...prev, [inv.id]: now + RESEND_COOLDOWN_MS }))
       }
-      onToast(resolveStaffError(cause, lang, s, c.saveError))
+      onToast(resolveStaffError(cause, lang, s, c.saveError), 'error')
     } finally {
       setBusyId(null)
     }
@@ -342,7 +342,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
                             onClick={() => setEditingBranches(user)}
                             aria-label={s.editBranches}
                             title={s.editBranches}
-                            className="grid h-8 w-8 place-items-center rounded-lg border border-brand-200 bg-brand-50/80 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                            className="grid h-8 w-8 place-items-center rounded-lg border border-error-200 bg-error-50/80 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
                           >
                             <EditIcon className="h-4 w-4" />
                           </button>
@@ -572,7 +572,7 @@ function BranchForm({ t, lang, api, user, branches, onClose, onDone }: {
       }
     >
       <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         <fieldset>
           <legend className="mb-2 text-sm font-bold text-stone-700">{s.branches}</legend>
           <div className="flex flex-wrap gap-3">
@@ -659,7 +659,7 @@ function StaffFormModal({ t, lang, api, mode, staff, roles, branches, onClose, o
       }
     >
       <form className="grid gap-4 text-[15px] sm:grid-cols-2 [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="staff-name" label={s.fullName}>
           <input id="staff-name" type="text" maxLength={200} value={fullName} onChange={(event) => setFullName(event.target.value)} className={STAFF_INPUT} />
         </Field>

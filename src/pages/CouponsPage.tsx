@@ -17,7 +17,7 @@ export type CouponsPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const TONES: Record<CouponStatus, 'good' | 'gold' | 'muted' | 'bad'> = {
@@ -146,7 +146,7 @@ export default function CouponsPage({ t, lang, api, permissions, onToast }: Coup
       onToast(o.toggled)
       reload()
     } catch {
-      onToast(c.saveError)
+      onToast(c.saveError, 'error')
     } finally {
       setBusyId(null)
     }
@@ -353,7 +353,7 @@ function CouponForm({ t, lang, api, coupon, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="coupon-code" label={o.code} hint={o.codeHint}>
           <input id="coupon-code" type="text" dir="ltr" maxLength={32} autoCapitalize="characters" value={draft.code} onChange={(event) => patch({ code: event.target.value.toUpperCase() })} className={`${INPUT} text-start`} />
         </Field>

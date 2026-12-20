@@ -19,7 +19,7 @@ export type DailyOffersPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const TONES = { Disabled: 'muted', Scheduled: 'gold', ActiveNow: 'good', OutsideDailyWindow: 'gold', Expired: 'bad' } as const
@@ -123,7 +123,7 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast }: 
       replace(await api.setDailyOfferEnabled(offer.id, !offer.isEnabled))
       onToast(d.toggled)
     } catch {
-      onToast(c.saveError)
+      onToast(c.saveError, 'error')
     } finally {
       setBusyId(null)
     }
@@ -283,7 +283,7 @@ function CreateModal({ t, lang, api, choices, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="daily-title-ar" label={d.titleAr}>
           <input id="daily-title-ar" type="text" maxLength={200} value={form.titleAr} onChange={(event) => patch({ titleAr: event.target.value })} className={INPUT} />
         </Field>
@@ -382,7 +382,7 @@ function ItemsModal({ t, lang, api, offer, choices, onClose, onDone }: {
       }
     >
       <div className="grid gap-4">
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         <ItemRows rows={rows} setRows={setRows} choices={choices} lang={lang} showPrice={offer.discountType === 'FixedOverridePrice'} labels={d} />
       </div>
     </Modal>

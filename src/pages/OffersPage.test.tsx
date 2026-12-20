@@ -211,7 +211,8 @@ describe('offers screen', () => {
       vi.spyOn(api, 'broadcastOfferCampaign').mockRejectedValue(new ApiError(code))
       await user.click(await screen.findByRole('button', { name: o.broadcast }))
       await user.click(screen.getByRole('button', { name: o.broadcastConfirm }))
-      await waitFor(() => expect(onToast).toHaveBeenCalledWith(message))
+      // A failed broadcast is an error toast, not a success one
+      await waitFor(() => expect(onToast).toHaveBeenCalledWith(message, 'error'))
     })
 
     it('hides the broadcast button from view-only users', async () => {

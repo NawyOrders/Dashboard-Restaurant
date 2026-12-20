@@ -20,7 +20,7 @@ export type OffersPageProps = {
   permissions: readonly string[]
   // True when the API is the real backend: banner bytes are PUT to the signed URL
   uploadsEnabled: boolean
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 const TONES: Record<OfferStatus, 'good' | 'gold' | 'muted' | 'bad'> = {
@@ -161,7 +161,7 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
       onToast(o.toggled)
       reload()
     } catch {
-      onToast(c.saveError)
+      onToast(c.saveError, 'error')
     } finally {
       setBusyId(null)
     }
@@ -181,9 +181,9 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
       const campaign = await api.broadcastOfferCampaign(offer.id)
       onToast(campaign.isDeferredForQuietHours ? o.broadcastScheduled : o.broadcastQueued)
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'conflict') onToast(o.broadcastCooldown)
-      else if (error instanceof ApiError && error.code === 'validation') onToast(o.broadcastNotActive)
-      else onToast(c.saveError)
+      if (error instanceof ApiError && error.code === 'conflict') onToast(o.broadcastCooldown, 'error')
+      else if (error instanceof ApiError && error.code === 'validation') onToast(o.broadcastNotActive, 'error')
+      else onToast(c.saveError, 'error')
     } finally {
       setBusyId(null)
     }
@@ -442,7 +442,7 @@ function OfferForm({ t, lang, api, offer, menuItems, uploadsEnabled, onClose, on
       }
     >
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 sm:col-span-2">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700 sm:col-span-2">{error}</p>}
         <Field id="offer-kind" label={o.kind}>
           <select id="offer-kind" value={draft.kind} onChange={(event) => patch({ kind: event.target.value as OfferKind })} className={INPUT}>
             {OFFER_KINDS.map((value) => <option key={value} value={value}>{o.kinds[value]}</option>)}

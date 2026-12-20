@@ -14,7 +14,7 @@ export type RolesPageProps = {
   lang: Lang
   api: Api
   permissions: readonly string[]
-  onToast: (message: string) => void
+  onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
 // Display order for the assignable permission groups; unknown modules follow
@@ -325,7 +325,7 @@ function RoleForm({ t, lang, api, role, catalog, templates, onClose, onDone }: {
       }
     >
       <form className="grid gap-4 text-[15px] [&_label]:!text-sm" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {error && <p role="alert" className="rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">{error}</p>}
         <Field id="role-name" label={r.name}>
           <input id="role-name" type="text" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className={ROLE_INPUT} />
         </Field>
