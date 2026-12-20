@@ -59,11 +59,11 @@ beforeEach(() => {
 })
 
 describe('merged menu page', () => {
-  it('puts the branch at the top and keeps items, categories and add-ons behind one entry', async () => {
+  it('keeps items, categories and add-ons behind one entry and leaves the branch picker to the top bar', async () => {
     setup()
-    // The branch picked at the top is what drives availability below
-    expect(await screen.findByText(BRANCH_NAME)).toBeInTheDocument()
+    // The top bar owns the branch picker; the page only explains what it scopes
     expect(screen.getByText(copy.menu.branchHint)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /فرع|branch/i })).not.toBeInTheDocument()
 
     const sections = screen.getByRole('navigation', { name: copy.menu.sections })
     expect(within(sections).getByRole('button', { name: copy.items.title })).toBeInTheDocument()

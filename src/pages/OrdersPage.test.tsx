@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { countNoun } from '../plural'
 import { ApiError, type AdminOrderDetails, type AdminOrderListItem, type PagedResult } from '../api'
 import { createMockApi } from '../api/mockApi'
 import { translations } from '../i18n'
@@ -159,7 +160,7 @@ describe('live orders board', () => {
     const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
     const historyIdBtn = await within(historySection).findByRole('button', { name: '#ORD-2837' })
     const historyRow = historyIdBtn.closest('tr')!
-    expect(await within(historyRow).findByText(`1 ${t.liveOrders.items}`)).toBeInTheDocument()
+    expect(await within(historyRow).findByText(countNoun('ar', 'items', 1))).toBeInTheDocument()
     await user.click(historyIdBtn)
 
     dialog = await screen.findByRole('dialog')

@@ -191,7 +191,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
                       <div className="mt-4 space-y-2 rounded-xl border border-line/70 bg-cream-50/70 px-3.5 py-2.5 text-[13px] text-ink-700">
                         <p className="flex items-start gap-2 leading-5">
                           <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-                          <span className="min-w-0 break-words">{branch.address}</span>
+                          <bdi className="min-w-0 break-words">{branch.address}</bdi>
                         </p>
                         {branch.phone && (
                           <p className="flex items-center gap-2 font-semibold tabular-nums">
@@ -472,7 +472,7 @@ function BranchForm({ t, lang, api, branch, timeZoneId, onClose, onDone }: {
         </Field>
         <div className="sm:col-span-2">
           <Field id="branch-address" label={b.address}>
-            <input id="branch-address" type="text" value={draft.address} onChange={(event) => patch({ address: event.target.value })} className={BRANCH_INPUT} />
+            <input id="branch-address" type="text" dir="auto" value={draft.address} onChange={(event) => patch({ address: event.target.value })} className={BRANCH_INPUT} />
           </Field>
         </div>
         <Field id="branch-phone" label={b.phone}>

@@ -1,5 +1,4 @@
 import type { Api } from '../api'
-import { BranchSelector } from '../branches/BranchSelector'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { MENU_SECTION_PATHS, MenuSectionTabs } from '../components/MenuSectionTabs'
 import type { Lang, T } from '../i18n'
@@ -55,7 +54,6 @@ export default function MenuManagePage({
 
   return (
     <div>
-      <BranchSelector lang={lang} />
       <p className="mb-4 -mt-1 text-xs font-semibold text-ink-500">{copy.menu.branchHint}</p>
 
       {!branchId && (

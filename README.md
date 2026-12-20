@@ -93,7 +93,8 @@ Login connects to the [Nawy Orders Tenant API documentation](https://el-fahm-01a
 
 - `POST /api/v1/auth/login` sends `{ email, password }` over HTTPS. Enter your existing restaurant credentials. Development builds also expose an explicit demo sign-in behind `?mock=1` (see below).
 - The adapter validates the documented `isSuccess`/`data` response envelope. Identity, roles, permissions and token expiry come from the server, not a local account list.
-- Access and refresh tokens are kept in memory only. Reloading the page or reaching token expiry requires signing in again. Automatic refresh is intentionally not implemented.
+- The session (access token, expiry, user, permissions, branch scope) is kept in `localStorage` under `nawy_dashboard_session` and restored on reload, so a refresh does not force a new login. A session minted for another API origin is discarded.
+- `POST /api/v2/auth/refresh` rotates the access token 45 seconds before it expires, using the HttpOnly refresh cookie. If the refresh fails the tab returns to the login screen with "انتهت جلستك". Two tabs sharing one browser stay in sync through the stored session.
 - Sign-out clears the local dashboard immediately and attempts `POST /api/v1/auth/revoke`. A warning remains visible if server revocation fails.
 - Authentication never persists passwords or tokens in browser storage. The obsolete `nawy_session` demo key is removed on startup.
 - Each login mounts a fresh dashboard. Local preview preferences are partitioned by API origin and user ID; they are not backend authorization.
@@ -111,37 +112,37 @@ The El Fahm tenant currently rejects the sample credentials in `.env` with `401 
 
 ## Demo Environment
 
-The application ships with **seeded demo data** for local development and UI work. Home renders sample data from `src/i18n.ts`; the routed pages read from the local preview adapter until their endpoints are confirmed.
+Every screen reads the real tenant API by default. `?mock=1` swaps the `Api` adapter for `mockApi.ts` (seeded orders, menu, reports, loyalty and payment methods) and reveals the development demo sign-in, so the whole dashboard can be exercised without a tenant account. `?mockError=1` makes the mock adapter fail, which is how the error states are tested.
 
-> **Note:** Only staff login and session revocation use the real API. The Home KPIs, chart, and top items remain sample data. The Orders, Menu, Reports, and Settings pages use the local preview adapter until their endpoints are confirmed. Append `?mock=1` to load the orders feed through the `Api` mock adapter and to reveal the development demo sign-in. A persistent banner explains the active data mode.
+> **Note:** In mock mode a "بيانات تجريبية" badge is shown in the header and every change stays in memory. Nothing in mock mode reaches a restaurant.
 
 ### Data Integration Foundation
 
 `src/api/` defines a single `Api` interface plus two interchangeable adapters, both unit-tested with Vitest:
 
-- `httpApi.ts` — real tenant adapter for `GET /api/v1/admin/orders`, `POST /api/v1/admin/orders/{id}/transition-status`, and `GET /api/v1/Branding`. Menu, reports, and settings methods are marked `// TODO: confirm endpoint with backend`. It sends the Bearer token, validates the `isSuccess`/`data` envelope, maps failures to safe error codes, and supports ETag/304 conditional branding requests.
+- `httpApi.ts` — the real tenant adapter. It sends the Bearer token, validates the `isSuccess`/`data` envelope, maps failures to safe error codes, retries once through the refresh endpoint on a 401, and supports ETag/304 conditional branding requests. It covers orders (list, details, receipt, transitions, accept/reject, payment proof review, refunds), menu and categories, add-ons, offers and daily offers, coupons, loyalty, branches and delivery settings, staff and invitations, roles and permissions, notifications, reports, branding and restaurant settings.
 - `mockApi.ts` — seeded in-memory adapter with orders, menu, reports, settings, simulated latency, and a failure mode.
 - `?mock=1` selects the mock adapter; `?mockError=1` simulates backend failures for error-state testing.
 
-Orders are wired to the `Api` interface through `useOrders` and the `?mock=1` mock adapter, including loading, error, and retry states. The Orders board calls `transitionOrderStatus`; Menu calls `listMenu` and `updateMenuItemAvailability`; Reports calls `getReportsSummary`; Settings persists locally until `updateRestaurantSettings` is confirmed. Still planned:
+Orders, menu, reports, settings, offers, coupons, loyalty, branches, staff, roles and payments all read and write through the `Api` interface, with loading, empty and error states on each screen. Known gaps:
 
-- Confirm the menu, reports, and settings endpoints with the backend (marked TODO in `httpApi.ts`).
-- Wiring Home KPIs, charts, and top items to the `Api` interface.
-- TanStack Query for server-state management and caching.
-- ESLint and coverage thresholds (Vitest tests are implemented).
+- Daily happy-hour offers can be created and toggled, but the tenant API has no list endpoint, so created offers only live until the page reloads.
+- The admin order list does not return line items, so item counts on the live board are filled in from a per-order details call.
+- TanStack Query for server-state caching, and ESLint with coverage thresholds, are not in place; Vitest covers the adapters, hooks, formatting and the main screens.
 
 ## Project Structure
 
 ```text
 src/
 ├── components/          # Shared layout and Home UI components
-├── pages/               # Routed pages: Home, Orders, Menu, Reports, Settings
+├── pages/               # Routed pages: Home, Orders, Menu, Reports, Settings and /manage/*
 ├── auth.ts              # Real tenant staff login/revocation HTTP adapter
 ├── api/                 # Typed Api interface + HTTP/mock data adapters
 ├── test/                # Test setup and synthetic API fixtures
 ├── calendar.ts          # Date grid, formatting, and storage helpers
 ├── icons.tsx            # SVG icon set used across the UI
-├── i18n.ts              # Arabic/English translations, direction, and demo data
+├── i18n.ts              # Arabic/English translations and direction
+├── plural.ts            # Count forms (zero/one/two/few/many) for numbers next to nouns
 ├── orders.ts            # Order formatting, status mapping, and filtering
 ├── reports.ts           # UTF-8 CSV report builder
 ├── App.tsx              # Router shell, auth gate, and dashboard layout
@@ -155,20 +156,19 @@ src/
 |---|---|
 | `Sidebar` | Desktop sidebar: brand, open switch, navigation, settings card |
 | `MobileHeader` | Mobile top card: brand, open switch, notifications |
-| `BottomNav` | Mobile fixed bottom navigation (5 items) |
-| `Topbar` | Greeting, search, date pill, notifications, language toggle, logout, avatar |
+| `Topbar` | Branch selector, date pill, notifications, language toggle, logout, avatar |
 | `StatCard` | Clickable KPI card with gradient icon tile and delta pill |
 | `TopItems` | Ranked best-seller bars |
 | `SalesChart` | Responsive SVG area chart with week/month toggle and active-point tooltip |
 | `OrdersTable` | Latest orders: desktop table, mobile cards, loading/error/empty states |
 | `PageHeading` | Page title, subtitle, and optional action |
-| `BrandLogo` | Placeholder brand mark used by the sidebar and mobile header |
+| `BrandLogo` | The restaurant's logo, falling back to its initial on a brand tile |
 | `OrdersPage` | Live kanban with accept, reject, and status transitions |
 | `MenuPage` | Category cards, item grid, and optimistic availability toggles |
 | `ReportsPage` | Revenue hero, payment donut, peak-hours chart, best sellers, CSV export |
-| `SettingsPage` | Branch, working hours, kitchen, and payment settings with local persistence |
+| `SettingsPage` | Branch details, working hours, kitchen alerts, payment methods and password |
 
-Older dialog components remain in `components/` for future detail views but are not mounted by the router shell.
+Management screens live in `pages/` as well: `MenuManagePage` (menu items, categories and add-ons in one screen with per-branch availability), `OffersPage`, `DailyOffersPage`, `CouponsPage`, `LoyaltyPage`, `BranchesPage`, `PaymentsPage`, `StaffPage` and `RolesPage`. `src/manage/` holds their shared copy, form controls and module registry.
 
 ## Internationalization (RTL / LTR)
 
@@ -206,7 +206,7 @@ The dashboard supports desktop, tablet, and mobile layouts.
 Every control is functional and explains its outcome:
 
 - **Search** filters the latest orders list live; `Enter` jumps to the results. An empty state explains what to try next.
-- **Notification bell** shows a toast placeholder until the notifications endpoint is wired.
+- **Notification bell** opens the staff notification drawer, fed by the notifications endpoint and the live orders hub, with mark-read, mark-all and mute.
 - **Open/Closed switch** toggles order acceptance, updates the header summary, and shows a toast.
 - **KPI cards** show a summary toast with the selected metric.
 - **Chart week/month tabs** switch datasets; every point is focusable/tappable and shows its value.
@@ -214,7 +214,7 @@ Every control is functional and explains its outcome:
 - **Orders board** accepts or rejects new orders and moves them through preparing, ready, and delivered using `transitionOrderStatus`.
 - **Menu page** filters by category, shows availability badges, and toggles item availability optimistically through the `Api`.
 - **Reports page** switches between day/week/month, renders the payment donut and peak-hours chart, and exports a UTF-8 CSV.
-- **Settings page** edits branch details, working hours, kitchen preferences, and payment settings; changes persist to `localStorage`.
+- **Settings page** edits branch details, working hours, kitchen alerts and payment methods; each card saves to the tenant API and the save button states whether there is anything to save.
 
 ## Restaurant Data Isolation
 
@@ -232,16 +232,13 @@ Nawy Orders operates as a multi-tenant platform. Each restaurant must access onl
 
 ## Dashboard Data Integration
 
-Staff authentication is implemented in `src/auth.ts`. The Home orders feed is wired to the `Api` interface: `useOrders` calls `listOrders`, maps `AdminOrderListItem` rows, and renders loading, error, and retry states in `OrdersTable`. The routed pages also call the `Api` interface: Orders uses `transitionOrderStatus`, Menu uses `listMenu` and `updateMenuItemAvailability`, Reports uses `getReportsSummary`, and Settings persists locally until `updateRestaurantSettings` is confirmed.
+Staff authentication is implemented in `src/auth.ts`. The Home orders feed is wired to the `Api` interface: `useOrders` calls the scoped order list, maps `AdminOrderListItem` rows, and renders loading, error, and retry states in `OrdersTable`. Home KPIs, the sales series and top items are derived from the same order list, and branding comes from `getBranding`.
 
 Remaining integration work:
 
-1. Confirm the menu, reports, and settings endpoints with the backend (marked TODO in `httpApi.ts`).
-2. Wire branding (`getBranding`), Home KPIs, sales series, and top items to the `Api` interface.
-3. Make the HTTP adapter the default once the backend is available.
-4. Enforce restaurant-level authorization and tenant isolation on the backend for every request.
-
-Until each feed is wired, Home data lives in `src/i18n.ts` and component props.
+1. Add a list endpoint for daily happy-hour offers.
+2. Return item counts on the admin order list so the live board does not need a details call per order.
+3. Enforce restaurant-level authorization and tenant isolation on the backend for every request.
 
 ## Roadmap
 
@@ -254,9 +251,10 @@ Until each feed is wired, Home data lives in `src/i18n.ts` and component props.
 - [x] Live orders kanban with status transitions
 - [x] Menu management with availability toggles
 - [x] Reports with range switching and CSV export
-- [x] Restaurant settings with local persistence
-- [ ] Confirm menu, reports, and settings endpoints with the backend
-- [ ] Wire branding, Home KPIs, charts, and top items to the `Api` interface
+- [x] Restaurant settings saved to the tenant API
+- [x] Branding, Home KPIs, charts, and top items from the `Api` interface
+- [x] Realtime order alerts over SignalR, with the notifications drawer
+- [ ] Daily happy-hour offers list endpoint (create and toggle are wired)
 - [ ] TanStack Query integration with cache invalidation
 - [ ] ESLint and test coverage thresholds
 
