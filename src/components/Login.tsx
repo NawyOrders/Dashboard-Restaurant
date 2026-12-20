@@ -5,6 +5,7 @@ import type { AuthErrorCode, Session } from '../auth'
 import { isMockRequested } from '../api'
 import type { MockRole } from '../mockAuth'
 import { getApiErrorMessage } from '../errorMessages'
+import { emailError, firstError, liveError, requiredError, FIELD_INPUT, FIELD_MESSAGE } from '../validation'
 import type { T } from '../i18n'
 import { EyeIcon, SpinnerIcon } from '../icons'
 import { BrandLogo } from './BrandLogo'
@@ -27,6 +28,9 @@ type FieldErrors = {
   password?: 'passwordRequired'
 }
 
+// The error keys themselves, so the rules and the copy stay in one union
+type AuthFieldError = NonNullable<FieldErrors[keyof FieldErrors]>
+
 export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, brand }: Props) {
   const brandName = brand?.name ?? t.auth.brandTitle
   const brandLogoUrl = brand?.logoUrl ?? null
@@ -40,7 +44,14 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
   const [email, setEmail] = useState(initialNotice ? '' : defaultEmail)
   const [password, setPassword] = useState(initialNotice || !defaultEmail ? '' : defaultPassword)
   const [showPassword, setShowPassword] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  // Live validation: the error shows while typing and clears when the value is fixed
+  const [touched, setTouched] = useState<{ email: boolean; password: boolean }>({ email: false, password: false })
+  const emailRules = [requiredError<AuthFieldError>('emailRequired'), emailError<AuthFieldError>('emailInvalid')]
+  const passwordRules = [requiredError<AuthFieldError>('passwordRequired')]
+  const fieldErrors = {
+    email: liveError(email, emailRules, touched.email) ?? undefined,
+    password: liveError(password, passwordRules, touched.password) ?? undefined,
+  }
   const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(null)
   const [serverErrorCode, setServerErrorCode] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -103,13 +114,13 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
     setServerErrorCode(null)
 
     const normalizedEmail = email.trim()
-    const errors: FieldErrors = {}
-    if (!normalizedEmail) errors.email = 'emailRequired'
-    else if (emailRef.current?.validity.typeMismatch) errors.email = 'emailInvalid'
-    if (!password) errors.password = 'passwordRequired'
+    const errors: FieldErrors = {
+      email: (firstError(normalizedEmail, emailRules) ?? undefined) as FieldErrors['email'],
+      password: (firstError(password, passwordRules) ?? undefined) as FieldErrors['password'],
+    }
 
     focusFieldRef.current = errors.email ? 'email' : errors.password ? 'password' : null
-    setFieldErrors(errors)
+    setTouched({ email: true, password: true })
     if (errors.email || errors.password) return
 
     submittingRef.current = true
@@ -152,8 +163,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
     }
   }
 
-  const inputClass =
-    'block min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-white px-4 py-3 text-left text-base text-ink-900 outline-none motion-safe:transition-colors hover:border-ink-500/60 focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/25 disabled:cursor-wait disabled:bg-cream-100 disabled:text-ink-500 aria-[invalid=true]:border-brand-600'
+  const inputClass = FIELD_INPUT
   const focusClass =
     'outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-cream-50'
 
@@ -268,13 +278,13 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   value={email}
                   onChange={(event) => {
                     setEmail(event.target.value)
-                    setFieldErrors((current) => ({ ...current, email: undefined }))
                     setErrorCode(null)
                   }}
+                  onBlur={() => setTouched((current) => ({ ...current, email: true }))}
                   className={inputClass}
                 />
                 {fieldErrors.email && (
-                  <p id="login-email-error" role="alert" className="mt-2 text-sm leading-relaxed text-error-600">
+                  <p id="login-email-error" role="alert" className={FIELD_MESSAGE}>
                     {t.auth[fieldErrors.email]}
                   </p>
                 )}
@@ -302,9 +312,9 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                     value={password}
                     onChange={(event) => {
                       setPassword(event.target.value)
-                      setFieldErrors((current) => ({ ...current, password: undefined }))
                       setErrorCode(null)
                     }}
+                    onBlur={() => setTouched((current) => ({ ...current, password: true }))}
                     // The input stays LTR while the control follows the page direction.
                     className={`${inputClass} ${t.dir === 'rtl' ? 'pl-14 pr-4' : 'pl-4 pr-14'}`}
                   />
@@ -322,7 +332,7 @@ export function Login({ t, langToggle, onToggleLang, onSuccess, initialNotice, b
                   </button>
                 </div>
                 {fieldErrors.password && (
-                  <p id="login-password-error" role="alert" className="mt-2 text-sm leading-relaxed text-error-600">
+                  <p id="login-password-error" role="alert" className={FIELD_MESSAGE}>
                     {t.auth[fieldErrors.password]}
                   </p>
                 )}
