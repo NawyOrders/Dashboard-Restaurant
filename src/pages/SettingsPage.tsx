@@ -318,6 +318,7 @@ export default function SettingsPage({
             icon={<StoreIcon className="h-[18px] w-[18px]" />}
             dirty={branchDirty}
             saving={savingCard === 'branch'}
+            noChangesLabel={s.noChanges}
             saveLabel={s.save}
             onSave={() => void handleSaveCard('branch')}
             action={
@@ -427,6 +428,7 @@ export default function SettingsPage({
             icon={<ClockIcon className="h-[18px] w-[18px]" />}
             dirty={hoursDirty}
             saving={savingCard === 'hours'}
+            noChangesLabel={s.noChanges}
             saveLabel={s.save}
             onSave={() => void handleSaveCard('hours')}
           >
@@ -789,7 +791,7 @@ function UnsupportedBadge({ label }: { label: string }) {
   )
 }
 
-function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving = false, saveLabel, onSave, children }: {
+function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving = false, saveLabel, noChangesLabel, onSave, children }: {
   id?: string
   title: string
   subtitle?: string
@@ -798,6 +800,7 @@ function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving
   dirty?: boolean
   saving?: boolean
   saveLabel?: string
+  noChangesLabel?: string
   onSave?: () => void
   children: ReactNode
 }) {
@@ -814,13 +817,16 @@ function SettingsCard({ id, title, subtitle, icon, action, dirty = false, saving
         {action}
       </div>
       {children}
-      {dirty && onSave && saveLabel && (
-        <div className="mt-5 flex justify-end border-t border-line/70 pt-4">
+      {onSave && saveLabel && (
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-line/70 pt-4">
+          <span className="text-xs font-semibold text-ink-500" aria-live="polite">
+            {dirty ? '' : noChangesLabel}
+          </span>
           <button
             type="button"
             onClick={onSave}
-            disabled={saving}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+            disabled={!dirty || saving}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-[13px] font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-cream-200 disabled:text-ink-500 disabled:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
           >
             {saving ? <SpinnerIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
             {saveLabel}

@@ -11,7 +11,7 @@ describe('settings page', () => {
     window.localStorage.clear()
   })
 
-  it('hides Save until a card is modified, then saves that card to the server', async () => {
+  it('states whether a card has anything to save, and saves through the real endpoints', async () => {
     const t = translations.ar
     const api = createMockApi({ latencyMs: 0 })
     const branch = (await api.listBranches({ pageSize: 100 })).items[0]
@@ -32,35 +32,40 @@ describe('settings page', () => {
       />,
     )
 
-    // No Save buttons visible initially (no top button, no card buttons).
     await screen.findByLabelText(t.settingsPage.restaurantName)
-    expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
+    const branchCard = document.getElementById('settings-sec-branch')!
+    const kitchenCard = document.getElementById('settings-sec-kitchen')!
+    const saveButton = () => within(branchCard).getByRole('button', { name: t.settingsPage.save })
 
-    // Edit restaurant name inside the Branch card.
+    // Nothing to save yet: the button is there, disabled, and says why.
+    expect(saveButton()).toBeDisabled()
+    expect(within(branchCard).getByText(t.settingsPage.noChanges)).toBeInTheDocument()
+
+    // A card whose fields have no endpoint has no save button, only the badge.
+    expect(within(kitchenCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
+    expect(within(kitchenCard).getByText(t.settingsPage.unsupported)).toBeInTheDocument()
+
+    // Edit the name: the branch card becomes saveable and saves to the branch endpoint.
     const nameInput = screen.getByLabelText(t.settingsPage.restaurantName)
     await user.clear(nameInput)
     await user.type(nameInput, 'مطعم النيل')
+    expect(saveButton()).toBeEnabled()
 
-    const branchCard = document.getElementById('settings-sec-branch')!
-    const kitchenCard = document.getElementById('settings-sec-kitchen')!
-    expect(within(branchCard).getByRole('button', { name: t.settingsPage.save })).toBeInTheDocument()
-    expect(within(kitchenCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
-
-    await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
+    await user.click(saveButton())
     await waitFor(() => expect(updateBranch).toHaveBeenCalledTimes(1))
     expect(updateBranch.mock.calls[0][0]).toBe(branch.id)
     expect(updateBranch.mock.calls[0][1]).toMatchObject({ nameAr: 'مطعم النيل' })
-    await waitFor(() => expect(within(branchCard).queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument())
+    await waitFor(() => expect(saveButton()).toBeDisabled())
+    expect(within(branchCard).getByText(t.settingsPage.noChanges)).toBeInTheDocument()
 
     // The delivery fee goes to the delivery-settings endpoint, not the branch.
     const feeInput = screen.getByLabelText(t.settingsPage.deliveryFee)
     await user.clear(feeInput)
     await user.type(feeInput, '35')
-    await user.click(within(branchCard).getByRole('button', { name: t.settingsPage.save }))
+    await user.click(saveButton())
     await waitFor(() => expect(updateDelivery).toHaveBeenCalledTimes(1))
     expect(updateDelivery.mock.calls[0][0]).toMatchObject({ baseDeliveryFee: 35 })
 
-    expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })
 
@@ -129,7 +134,8 @@ describe('settings page', () => {
       closesNextDay: true,
     })
     expect(onBranchSaved).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: t.settingsPage.save })).not.toBeInTheDocument()
+    expect(within(hoursCard).getByRole('button', { name: t.settingsPage.save })).toBeDisabled()
+    expect(within(hoursCard).getByText(t.settingsPage.noChanges)).toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.settingsPage.saved)
   })
 
