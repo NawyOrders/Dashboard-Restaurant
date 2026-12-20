@@ -8,6 +8,7 @@ import { PageHeading } from '../components/PageHeading'
 import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { countNoun } from '../plural'
 
 export type RolesPageProps = {
   t: T
@@ -15,6 +16,20 @@ export type RolesPageProps = {
   api: Api
   permissions: readonly string[]
   onToast: (message: string, kind?: 'success' | 'error') => void
+}
+
+/**
+ * Role descriptions come from the server, which seeds them in English. In the
+ * Arabic UI an English-only line reads as a bug, so it is hidden instead of
+ * shown untranslated; a description in the reader's script is kept.
+ */
+function descriptionFor(lang: Lang, description: string | null | undefined): string | null {
+  const text = description?.trim()
+  if (!text) return null
+  const hasArabic = /[\u0600-\u06FF]/.test(text)
+  const hasLatin = /[A-Za-z]/.test(text)
+  if (lang === 'ar') return hasArabic || !hasLatin ? text : null
+  return hasLatin || !hasArabic ? text : null
 }
 
 // Display order for the assignable permission groups; unknown modules follow
@@ -83,9 +98,11 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
                   <h3 className="min-w-0 break-words text-base font-extrabold text-stone-800">{role.name}</h3>
                   <Pill tone={role.kind === 'Custom' ? 'good' : 'gold'}>{r.kinds[role.kind]}</Pill>
                 </div>
-                {role.description && <p className="text-sm text-stone-500">{role.description}</p>}
+                {descriptionFor(lang, role.description) && (
+                  <p className="text-sm text-stone-500">{descriptionFor(lang, role.description)}</p>
+                )}
                 <p className="text-sm text-stone-500">
-                  {role.staffCount} {r.staffCount} · {role.permissionKeys.length} {r.permissionsCount}
+                  {countNoun(lang, 'staff', role.staffCount)} · {countNoun(lang, 'permissions', role.permissionKeys.length)}
                 </p>
                 {canManage && !role.isProtected && (
                   <div className="mt-1">
