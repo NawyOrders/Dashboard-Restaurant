@@ -13,12 +13,10 @@ import {
   ApiError,
   type AdminOrderDetails,
   type AdminOrderListItem,
-  type BestSeller,
   type BrandingFetchResult,
   type ListOrdersQuery,
   type MenuCategory,
   type PagedResult,
-  type PaymentBreakdown,
   type ReportRange,
   type ReportsSummary,
   type RestaurantBranding,
@@ -118,6 +116,7 @@ import {
   type SaveLoyaltyRewardInput,
 } from './loyalty'
 import { requireId, validatePaging } from './shared'
+import { buildReportSummary, ordersInWindow, reportWindow } from '../reportsFromOrders'
 import { validatePaymentMethodUpdate } from './paymentMethods'
 
 // Role ids used by the mock staff directory
@@ -231,15 +230,6 @@ function hoursAgo(hours: number): string {
   return minutesAgo(hours * 60)
 }
 
-// A local calendar date, `days` days before today, as YYYY-MM-DD
-function dateKeyDaysAgo(days: number): string {
-  const date = new Date()
-  date.setDate(date.getDate() - days)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 // A line item is a dish, never the customer: naming it after the customer made
 // the home page list people under "Top selling items".
 const MOCK_DISHES = ['شاورما لحم', 'Grilled Chicken', 'كفتة مشوية', 'Mixed Grill', 'فتة باللحم', 'Chicken Shawarma']
@@ -263,6 +253,10 @@ const MOCK_ORDERS: AdminOrderListItem[] = [
   order('00000000-0000-4000-8000-000000000108', 'ORD-2834', 'Hala Ibrahim', 180.5, 6, hoursAgo(27)),
   order('00000000-0000-4000-8000-000000000109', 'ORD-2833', 'كريم مصطفى', 145, 6, hoursAgo(29)),
   order('00000000-0000-4000-8000-000000000110', 'ORD-2832', 'Dina Fouad', 210, 6, hoursAgo(31)),
+  // Last week's trade, so the week report has a previous period to compare with.
+  order('00000000-0000-4000-8000-000000000111', 'ORD-2831', 'سلمى عادل', 164, 6, hoursAgo(24 * 8 + 3)),
+  order('00000000-0000-4000-8000-000000000112', 'ORD-2830', 'Tarek Nabil', 232.5, 6, hoursAgo(24 * 9 + 5)),
+  order('00000000-0000-4000-8000-000000000113', 'ORD-2829', 'هبة سمير', 118, 6, hoursAgo(24 * 11 + 2)),
 ]
 
 function order(
@@ -343,99 +337,50 @@ function item(
   return { id, nameAr, nameEn, price, available, imageUrl: null, categoryId }
 }
 
-const BEST_SELLERS: BestSeller[] = [
-  { id: 'b1', nameAr: 'برجر كلاسيك', nameEn: 'Classic Burger', units: 312, revenue: 9860, emoji: '🍔' },
-  { id: 'b2', nameAr: 'بيتزا مارجريتا', nameEn: 'Margherita Pizza', units: 268, revenue: 8430, emoji: '🍕' },
-  { id: 'b3', nameAr: 'بطاطس مقرمشة', nameEn: 'Crispy Fries', units: 241, revenue: 4820, emoji: '🍟' },
-  { id: 'b4', nameAr: 'شاورما دجاج', nameEn: 'Chicken Shawarma', units: 196, revenue: 4230, emoji: '🌯' },
-  { id: 'b5', nameAr: 'مشروب غازي', nameEn: 'Soda', units: 174, revenue: 2610, emoji: '🥤' },
-]
-
-const PEAK_HOURS = [
-  { hour: 0, orders: 38 },
-  { hour: 2, orders: 28 },
-  { hour: 4, orders: 20 },
-  { hour: 6, orders: 24 },
-  { hour: 8, orders: 42 },
-  { hour: 10, orders: 58 },
-  { hour: 12, orders: 76 },
-  { hour: 14, orders: 84 },
-  { hour: 16, orders: 96 },
-  { hour: 18, orders: 112 },
-  { hour: 20, orders: 138 },
-  { hour: 21, orders: 142 },
-  { hour: 22, orders: 120 },
-  { hour: 23, orders: 70 },
-]
-
-function payments(cash: number, instapay: number, wallet: number): PaymentBreakdown[] {
-  return [
-    { key: 'cash', percentage: 48, count: cash },
-    { key: 'instapay', percentage: 32, count: instapay },
-    { key: 'wallet', percentage: 20, count: wallet },
-  ]
-}
-
-function scaledSellers(factor: number, revenueFactor: number): BestSeller[] {
-  return BEST_SELLERS.map((seller) => ({
-    ...seller,
-    units: Math.round(seller.units * factor),
-    revenue: Math.round(seller.revenue * revenueFactor),
-  }))
-}
-
-const MOCK_REPORTS: Record<ReportRange, ReportsSummary> = {
-  today: {
-    range: 'today',
-    revenue: 12480,
-    deltaPercent: 8.6,
-    orders: 148,
-    averageOrder: 84.3,
-    netProfit: 3820,
-    dateFrom: dateKeyDaysAgo(0),
-    dateTo: dateKeyDaysAgo(0),
-    payments: payments(71, 47, 30),
-    peakHours: PEAK_HOURS,
-    bestSellers: scaledSellers(0.13, 0.13),
-  },
-  week: {
-    range: 'week',
-    revenue: 48250,
-    deltaPercent: 12.4,
-    orders: 1284,
-    averageOrder: 37.6,
-    netProfit: 14820,
-    dateFrom: dateKeyDaysAgo(6),
-    dateTo: dateKeyDaysAgo(0),
-    payments: payments(616, 411, 257),
-    peakHours: PEAK_HOURS,
-    bestSellers: scaledSellers(1, 1),
-  },
-  month: {
-    range: 'month',
-    revenue: 248250,
-    deltaPercent: 18.2,
-    orders: 6420,
-    averageOrder: 38.7,
-    netProfit: 76820,
-    dateFrom: dateKeyDaysAgo(29),
-    dateTo: dateKeyDaysAgo(0),
-    payments: payments(3082, 2054, 1284),
-    peakHours: PEAK_HOURS,
-    bestSellers: scaledSellers(5, 5),
-  },
-}
 
 
-function cloneReport(summary: ReportsSummary): ReportsSummary {
+// One order as its details payload; the details endpoint and the demo reports
+// share it so both describe the same line items.
+function orderDetails(target: AdminOrderListItem): AdminOrderDetails {
   return {
-    ...summary,
-    payments: summary.payments.map((payment) => ({ ...payment })),
-    peakHours: summary.peakHours.map((point) => ({ ...point })),
-    bestSellers: summary.bestSellers.map((seller) => ({ ...seller })),
+    ...target,
+    branchNameAr: 'فرع المعادي',
+    branchNameEn: 'Maadi Branch',
+    areaId: null,
+    address: '15 Street 9, Maadi, Cairo',
+    contactPhone: '+201001234567',
+    customerNotes: null,
+    rejectionReason: null,
+    subTotal: Math.round((target.total - (target.vatAmount ?? 0)) * 100) / 100,
+    deliveryFee: 25,
+    productDiscountAmount: 0,
+    deliveryDiscountAmount: 0,
+    vatRate: 14,
+    vatBaseAmount: target.total,
+    modifiedAtUtc: null,
+    items: [
+      {
+        orderItemId: `${target.orderId}-i1`,
+        menuItemId: 'm1',
+        itemSizeId: null,
+        itemName: dishFor(target.orderId),
+        sizeName: null,
+        unitPrice: target.total,
+        quantity: 1,
+        lineTotal: target.total,
+      },
+    ],
+    payment: {
+      paymentId: `${target.orderId}-p1`,
+      paymentMethod: target.paymentMethod,
+      paymentStatus: target.paymentStatus,
+      accountIdentifier: 'restaurant@instapay',
+      requiresVerificationProof: (target.paymentMethod ?? 0) !== 0,
+      proofUrl: null,
+      proofUrlExpiresAtUtc: null,
+    },
   }
 }
-
 
 export type MockApiOptions = {
   latencyMs?: number
@@ -477,11 +422,6 @@ export function createMockApi(options: MockApiOptions = {}): Api {
   }))
   // Per-branch availability overrides set through the availability endpoint
   const branchAvailability = new Map<string, Map<string, boolean>>()
-  const reports: Record<ReportRange, ReportsSummary> = {
-    today: cloneReport(MOCK_REPORTS.today),
-    week: cloneReport(MOCK_REPORTS.week),
-    month: cloneReport(MOCK_REPORTS.month),
-  }
   let branches: BranchDetails[] = [
     {
       id: '00000000-0000-7000-8000-0000000000b1',
@@ -710,44 +650,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       await guard(signal)
       const target = orders.find((item) => item.orderId === id)
       if (!target) throw new ApiError('notFound')
-      return {
-        ...target,
-        branchNameAr: 'فرع المعادي',
-        branchNameEn: 'Maadi Branch',
-        areaId: null,
-        address: '15 Street 9, Maadi, Cairo',
-        contactPhone: '+201001234567',
-        customerNotes: null,
-        rejectionReason: null,
-        subTotal: Math.round((target.total - (target.vatAmount ?? 0)) * 100) / 100,
-        deliveryFee: 25,
-        productDiscountAmount: 0,
-        deliveryDiscountAmount: 0,
-        vatRate: 14,
-        vatBaseAmount: target.total,
-        modifiedAtUtc: null,
-        items: [
-          {
-            orderItemId: `${target.orderId}-i1`,
-            menuItemId: 'm1',
-            itemSizeId: null,
-            itemName: dishFor(target.orderId),
-            sizeName: null,
-            unitPrice: target.total,
-            quantity: 1,
-            lineTotal: target.total,
-          },
-        ],
-        payment: {
-          paymentId: `${target.orderId}-p1`,
-          paymentMethod: target.paymentMethod,
-          paymentStatus: target.paymentStatus,
-          accountIdentifier: 'restaurant@instapay',
-          requiresVerificationProof: (target.paymentMethod ?? 0) !== 0,
-          proofUrl: null,
-          proofUrlExpiresAtUtc: null,
-        },
-      }
+      return orderDetails(target)
     },
 
     async getOrderReceiptHtml(id: string, signal?: AbortSignal): Promise<string> {
@@ -1891,8 +1794,13 @@ export function createMockApi(options: MockApiOptions = {}): Api {
 
     async getReportsSummary(range: ReportRange, signal?: AbortSignal): Promise<ReportsSummary> {
       await guard(signal)
-      if (!(range in reports)) throw new ApiError('validation')
-      return cloneReport(reports[range])
+      if (range !== 'today' && range !== 'week' && range !== 'month') throw new ApiError('validation')
+      // Demo reports are computed from the same seeded orders the home page
+      // reads, with the same helpers, so the two pages cannot disagree.
+      const now = new Date()
+      const window = reportWindow(range, now)
+      const details = ordersInWindow(orders, window.from, window.to).map(orderDetails)
+      return buildReportSummary(range, orders, details, now)
     },
 
     // Mock mode has no inbox: an empty feed is the honest answer
