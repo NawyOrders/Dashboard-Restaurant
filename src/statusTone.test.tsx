@@ -49,11 +49,11 @@ describe('status colours', () => {
     }
   })
 
-  it('keeps green for the positive end states only', () => {
+  it('keeps green for the live positive state only', () => {
     const green = (Object.keys(STATUS_STYLE) as LiveOrderStatus[])
       .filter((status) => STATUS_STYLE[status].badge.includes('mint'))
       .sort()
-    expect(green).toEqual(['deliveredToCustomer', 'ready'])
+    expect(green).toEqual(['ready'])
   })
 
   it('renders a rejected order with the red badge and not the green one', () => {
@@ -78,8 +78,9 @@ describe('status colours', () => {
     const received = badges(container, 'deliveredToCustomer')
     expect(received.length).toBeGreaterThan(0)
     for (const badge of received) {
-      expect(badge.className).toContain('mint')
+      // Terminal: its own fixed treatment, never the tenant hue and never red.
       expect(badge.className).not.toContain('error-')
+      expect(badge.className).not.toContain('brand-')
     }
   })
 })
@@ -126,7 +127,10 @@ describe('the brand-aware rule', () => {
     }
     expect(statusStyleFor('outForDelivery', true).badge).toBe(statusStyleFor('outForDelivery', false).badge)
     expect(statusStyleFor('outForDelivery', true).badge).not.toContain('brand-')
-    // Ready and received stay the fixed positive mint under both.
+    // Ready stays the fixed positive mint, and the received state is fixed and
+    // terminal, so neither follows the tenant hue.
     expect(statusStyleFor('ready', true).badge).toBe(statusStyleFor('ready', false).badge)
+    expect(statusStyleFor('deliveredToCustomer', true).badge).toBe(statusStyleFor('deliveredToCustomer', false).badge)
+    expect(statusStyleFor('deliveredToCustomer', true).badge).not.toContain('brand-')
   })
 })

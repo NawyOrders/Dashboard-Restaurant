@@ -42,7 +42,11 @@ describe('Home table status colours', () => {
 
     const received = badges(container, t.liveOrders.columns.deliveredToCustomer)
     expect(received.length).toBeGreaterThan(0)
-    for (const badge of received) expect(badge.className).toContain('mint')
+    for (const badge of received) {
+      // The received state is terminal: fixed treatment, never the tenant hue.
+      expect(badge.className).not.toContain('error-')
+      expect(badge.className).not.toContain('brand-')
+    }
   })
 
   it('does not paint a cancelled order green either', () => {
