@@ -522,6 +522,9 @@ export function createHttpApi(options: HttpApiOptions): Api {
         query: {
           branchId: query.branchId,
           status: query.status,
+          // The bounded status set the caller asked for. Dropping it here is
+          // invisible: the request still succeeds, just unfiltered.
+          statuses: query.statuses,
           paymentMethod: query.paymentMethod,
           fromDate: query.fromDate,
           toDate: query.toDate,
