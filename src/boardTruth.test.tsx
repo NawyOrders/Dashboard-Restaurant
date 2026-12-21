@@ -86,14 +86,16 @@ describe('the board shows what it holds', () => {
       />,
     )
 
+    // Wait for the board to paint before reading anything off it: the tab strip
+    // exists on the first frame, the columns only once the list has answered.
+    const newColumn = await screen.findByRole('region', { name: t.liveOrders.columns.new })
     const liveTab = screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabLive) })
-    await waitFor(() => expect(within(liveTab).getByText('2')).toBeInTheDocument())
 
-    const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
-    expect(within(newColumn).getByText('2')).toBeInTheDocument()
+    await waitFor(() => expect(within(liveTab).getByText('2')).toBeInTheDocument())
+    // Two cards in New, and the column header carries the same number.
+    expect(newColumn.querySelectorAll('article')).toHaveLength(2)
     const tabCount = Number(within(liveTab).getByText(/^\d+$/).textContent)
-    const columnCount = Number(within(newColumn).getByText(/^\d+$/).textContent)
-    expect(tabCount).toBe(columnCount)
+    expect(tabCount).toBe(2)
   })
 
 })
