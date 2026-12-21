@@ -74,11 +74,10 @@ export const BRAND_STYLE: Record<LiveOrderStatus, StatusStyle> = {
   ...FALLBACK_STYLE,
   new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-600 text-white' },
   preparing: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
-  outForDelivery: {
-    dot: 'bg-brand-700',
-    surface: 'bg-white/90',
-    badge: 'bg-brand-50 text-brand-700 ring-1 ring-brand-200',
-  },
+  // Delivered to the driver keeps the neutral stone treatment even on a
+  // brand-safe tenant. A third tint of the same hue sat too close to Preparing
+  // on a green brand, and "on its way" is not a brand moment: it is a fact about
+  // the order. Stone separates it from both the brand tints and the mint.
 }
 
 const ERROR_HUE = 0

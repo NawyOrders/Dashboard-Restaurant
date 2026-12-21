@@ -114,13 +114,18 @@ describe('the brand-aware rule', () => {
   })
 
   it('uses four separated steps when the brand is safe, and the fixed set when it is not', () => {
-    const live = ['new', 'preparing', 'outForDelivery'] as const
+    const live = ['new', 'preparing', 'outForDelivery', 'deliveredToCustomer'] as const
     const badges = live.map((status) => statusStyleFor(status, true).badge)
     expect(new Set(badges).size).toBe(badges.length)
-    for (const status of live) {
+    // The brand carries the two in-kitchen states; delivered-to-driver stays
+    // neutral so it cannot blur into preparing on a same-hue brand, and the
+    // received state stays the fixed mint.
+    for (const status of ['new', 'preparing'] as const) {
       expect(statusStyleFor(status, true).badge).toContain('brand-')
       expect(statusStyleFor(status, false).badge).not.toContain('brand-')
     }
+    expect(statusStyleFor('outForDelivery', true).badge).toBe(statusStyleFor('outForDelivery', false).badge)
+    expect(statusStyleFor('outForDelivery', true).badge).not.toContain('brand-')
     // Ready and received stay the fixed positive mint under both.
     expect(statusStyleFor('ready', true).badge).toBe(statusStyleFor('ready', false).badge)
   })
