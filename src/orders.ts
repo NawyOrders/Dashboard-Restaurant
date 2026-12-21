@@ -25,13 +25,33 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
 // absent, because both mean the customer has the order and both live in history.
 // Asking for a status the board has no column for only fetches orders that can
 // never appear.
+// The API's OrderStatus enum, name by name, with the code this build uses for
+// each. Requests are written from these names and responses are read back
+// through them, so the two can never drift.
+export const ORDER_STATUS_CODES: Record<string, number> = {
+  New: 0,
+  Accepted: 1,
+  Rejected: 2,
+  Preparing: 3,
+  Ready: 4,
+  OutForDelivery: 5,
+  Completed: 6,
+  CancelledByRestaurant: 7,
+  Closed: 8,
+}
+
 export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5]
 
-// The history tab asks for every status that can end an order's life on the
-// board - rejected (2), handed to the driver (5), completed pickup (6), cancelled
-// by the restaurant (7) and received (Closed, 8) - so no order can end up
-// invisible.
-export const HISTORY_STATUS_CODES = [2, 5, 6, 7, 8]
+// The statuses an order is still being made in; the board's working set.
+const LIVE_STATUS_CODES = new Set([0, 1, 3, 4])
+
+// The history tab holds every status an order can reach once it leaves that
+// working set - rejected, handed to the driver, completed pickup, cancelled by
+// the restaurant, received - taken from the enum itself rather than typed out,
+// so a status the API adds lands in history instead of vanishing.
+export const HISTORY_STATUS_CODES: number[] = Object.values(ORDER_STATUS_CODES).filter(
+  (code) => !LIVE_STATUS_CODES.has(code),
+)
 
 // Anything outside this map is a code the backend added that this build does not
 // know: it is logged to the console and never rendered.

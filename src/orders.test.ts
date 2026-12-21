@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminOrderListItem } from './api/types'
 import {
+  BOARD_STATUS_CODES,
+  HISTORY_STATUS_CODES,
+  ORDER_STATUS_CODES,
   formatOrderTime,
   formatOrderTotal,
   mapAdminOrder,
@@ -162,5 +165,18 @@ describe('formatOrderAge', () => {
     expect(formatOrderAge(45, 'ar')).toBe('45 دقيقة')
     expect(formatOrderAge(120, 'ar')).toBe('ساعتان')
     expect(formatOrderAge(-5, 'en')).toBe('0 minutes')
+  })
+})
+
+
+describe('history statuses', () => {
+  it('covers every terminal status the API names, and nothing still being made', () => {
+    expect(HISTORY_STATUS_CODES).toEqual([2, 5, 6, 7, 8])
+    // Every status the API can return is either on the board or in history.
+    const board = new Set(BOARD_STATUS_CODES)
+    const history = new Set(HISTORY_STATUS_CODES)
+    for (const code of Object.values(ORDER_STATUS_CODES)) {
+      expect(board.has(code) || history.has(code)).toBe(true)
+    }
   })
 })

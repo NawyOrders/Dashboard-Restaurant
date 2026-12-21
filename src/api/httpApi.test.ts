@@ -160,6 +160,26 @@ describe('HTTP API adapter', () => {
     expect(body).toEqual({ targetStatus: 'Ready' })
   })
 
+  it('reads the status and payment status names the API actually returns', async () => {
+    respond(paged([
+      { ...orderItem, status: 'CancelledByRestaurant', paymentStatus: 'PaymentConfirmed' },
+      { ...orderItem, orderId: '00000000-0000-4000-8000-000000000102', status: 'Completed', paymentStatus: 'Refunded' },
+    ]))
+    const page = await api().listOrders()
+    expect(page.items.map((item) => item.status)).toEqual([7, 6])
+    expect(page.items.map((item) => item.paymentStatus)).toEqual([3, 6])
+  })
+
+  it('skips an order it cannot read instead of dropping the whole page', async () => {
+    respond(paged([
+      { ...orderItem, status: 'SomethingNewTheApiAdded' },
+      { ...orderItem, orderId: '00000000-0000-4000-8000-000000000103', status: 'Completed' },
+    ]))
+    const page = await api().listOrders()
+    expect(page.items).toHaveLength(1)
+    expect(page.items[0].status).toBe(6)
+  })
+
   it('refuses to call the server without an access token', async () => {
     await expect(api(null).listOrders()).rejects.toMatchObject({ code: 'unauthorized' })
     expect(fetchMock).not.toHaveBeenCalled()
