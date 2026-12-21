@@ -168,7 +168,10 @@ export default function HomePage({
     else if (status === 'preparing') statusCounts.preparing += 1
     else if (status === 'ready' || status === 'outForDelivery' || status === 'deliveredToCustomer') statusCounts.done += 1
   }
-  const totalOrders = orders.length || 1
+  // The three buckets and the bar under them must add up: an order in a status
+  // the dashboard does not bucket is not counted anywhere.
+  const countedOrders = statusCounts.new + statusCounts.preparing + statusCounts.done
+  const totalOrders = countedOrders || 1
   const Arrow = t.dir === 'rtl' ? ArrowLeftIcon : ArrowRightIcon
 
   return (
@@ -324,7 +327,7 @@ export default function HomePage({
                 <div className="rounded-xl border border-line/70 bg-cream-50/70 p-3.5">
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="font-semibold text-ink-500">{t.topItems.totalOrders}</span>
-                    <span className="font-bold tabular-nums text-ink-900">{number.format(orders.length)}</span>
+                    <span className="font-bold tabular-nums text-ink-900">{number.format(countedOrders)}</span>
                   </div>
                   <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-cream-200" aria-hidden="true">
                     <span className="h-full bg-brand-600 transition-all" style={{ width: `${(statusCounts.new / totalOrders) * 100}%` }} />
