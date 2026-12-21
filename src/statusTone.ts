@@ -46,6 +46,17 @@ const NEGATIVE: StatusStyle = {
   badge: 'bg-error-50 text-error-700 ring-1 ring-error-200',
 }
 
+// A terminal state gets its own fixed treatment, never a tint of the tenant hue.
+// Mint sat next to a green brand's pale tint and the two were indistinguishable,
+// and "the customer has it" is a fact, not a mood: it does not follow the theme.
+const TERMINAL: StatusStyle = {
+  // stone-800 is in the compiled scale; stone-700 is not, and a class the
+  // stylesheet never emits renders as white text on white.
+  dot: 'bg-stone-800',
+  surface: 'bg-white/90',
+  badge: 'bg-stone-800 text-white',
+}
+
 const NEUTRAL: StatusStyle = {
   dot: 'bg-stone-400',
   surface: 'bg-cream-50/70',
@@ -61,7 +72,7 @@ export const FALLBACK_STYLE: Record<LiveOrderStatus, StatusStyle> = {
   ready: POSITIVE,
   // Handed to the driver is a normal step, not a warning and not a fault.
   outForDelivery: { dot: 'bg-stone-500', surface: 'bg-white/90', badge: 'bg-stone-100 text-ink-700' },
-  deliveredToCustomer: POSITIVE,
+  deliveredToCustomer: TERMINAL,
   rejected: NEGATIVE,
   cancelled: NEGATIVE,
   unknown: NEGATIVE,
