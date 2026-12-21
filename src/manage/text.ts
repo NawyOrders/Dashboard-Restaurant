@@ -27,6 +27,7 @@ export type ManageCopy = {
     openNowAction: string
     closeBranchAction: string
     closedOutsideHours: string
+    openNow: string
     primary: string
     inactive: string
     nameAr: string
@@ -329,6 +330,7 @@ const ar: ManageCopy = {
     openNowAction: 'فتح الفرع الآن',
     closeBranchAction: 'إغلاق الفرع',
     closedOutsideHours: 'مغلق الآن (خارج أوقات العمل)',
+    openNow: 'مفتوح الآن',
     primary: 'الفرع الرئيسي',
     inactive: 'غير مفعل',
     nameAr: 'الاسم بالعربية',
@@ -631,6 +633,7 @@ const en: ManageCopy = {
     openNowAction: 'Open branch now',
     closeBranchAction: 'Close branch',
     closedOutsideHours: 'Closed now (outside hours)',
+    openNow: 'Open now',
     primary: 'Primary branch',
     inactive: 'Inactive',
     nameAr: 'Name (Arabic)',

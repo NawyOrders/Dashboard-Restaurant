@@ -182,10 +182,18 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {branch.isPrimary && <Pill tone="gold">{b.primary}</Pill>}
                             {!branch.isActive && <Pill tone="muted">{b.inactive}</Pill>}
-                            <Pill tone={branch.status === 'Open' ? 'good' : 'bad'}>{b.statuses[branch.status]}</Pill>
-                            {branch.status === 'Open' && branch.isActive && !liveOpen && (
-                              <Pill tone="muted">{b.closedOutsideHours}</Pill>
-                            )}
+                            {/* One pill, one truth: the branch either takes orders now or
+                                it does not. "Open" beside "Closed now (outside hours)"
+                                said both at once, and the button below follows the live
+                                state, so the badge has to as well. */}
+                            {branch.isActive &&
+                              (branch.status === 'TemporarilyClosed' ? (
+                                <Pill tone="bad">{b.statuses.TemporarilyClosed}</Pill>
+                              ) : liveOpen ? (
+                                <Pill tone="good">{b.openNow}</Pill>
+                              ) : (
+                                <Pill tone="gold">{b.closedOutsideHours}</Pill>
+                              ))}
                           </div>
                         </div>
                       </div>

@@ -33,6 +33,17 @@ describe('branches screen', () => {
     expect(screen.getByLabelText(b.baseFee)).toBeDisabled()
   })
 
+  it('shows one state pill per branch, never open and closed at the same time', async () => {
+    setup()
+    await screen.findByText('Main Branch')
+    const labels = [b.openNow, b.closedOutsideHours, b.statuses.TemporarilyClosed]
+    const shown = labels.filter((label) => screen.queryAllByText(label).length > 0)
+    expect(shown).toHaveLength(1)
+    // The admin status is a setting, not what a customer sees right now: the
+    // badge follows the live state, like the button under it does.
+    expect(screen.queryByText(b.statuses.Open)).toBeNull()
+  })
+
   it('validates required fields, then creates a branch', async () => {
     const { api, user, onToast } = setup()
     const create = vi.spyOn(api, 'createBranch')
