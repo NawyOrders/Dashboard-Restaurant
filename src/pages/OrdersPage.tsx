@@ -9,7 +9,7 @@ import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 import { formatOrderAge, formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
-import { STATUS_STYLE } from '../statusTone'
+import { useStatusStyle } from '../useStatusStyle'
 import { describeLoadError } from '../loadError'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
@@ -217,6 +217,8 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   )
 
   // Count from the merged board (optimistic overrides included) so the // subtitle drops
+  const styleFor = useStatusStyle()
+
   const grouped = useMemo(() => {
     const groups: Record<LiveOrderStatus, LiveOrder[]> = {
       new: [],
@@ -667,7 +669,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       {tab === 'live' ? (
         <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
           {COLUMNS.map((status) => {
-            const style = STATUS_STYLE[status]
+            const style = styleFor(status)
             const items = grouped[status]
             return (
               <section
