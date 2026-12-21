@@ -9,6 +9,7 @@ import { PageHeading } from '../components/PageHeading'
 import { ArrowDownIcon, ArrowUpIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type CategoriesPageProps = {
   t: T
@@ -32,6 +33,7 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
   const [subs, setSubs] = useState<Record<string, CategorySummary[]>>({})
   const [open, setOpen] = useState<string | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [busy, setBusy] = useState(false)
@@ -52,8 +54,8 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
         setRoots(list)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -136,7 +138,7 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
         }
       />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <section>
           {roots.length === 0 && <EmptyPanel text={k.empty} />}

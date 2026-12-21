@@ -59,6 +59,8 @@ export function useOrders(
 export type RemoteLiveOrders = {
   state: OrdersLoadState
   orders: LiveOrder[]
+  /** What the failed fetch threw, so the panel can say which failure it was. */
+  error: unknown
   /** Orders the server returned for a branch outside this viewer's access. */
   hiddenBranchCount: number
   reload: () => void
@@ -117,6 +119,7 @@ export function useLiveOrders(
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [orders, setOrders] = useState<LiveOrder[]>([])
   const [nonce, setNonce] = useState(0)
+  const [error, setError] = useState<unknown>(null)
   const [hiddenBranchCount, setHiddenBranchCount] = useState(0)
   const loadedScopeRef = useRef<string | null>(null)
   const allowedKey = allowedBranchIds?.join(',') ?? '*'
@@ -137,12 +140,14 @@ export function useLiveOrders(
         loadedScopeRef.current = scope
         setHiddenBranchCount(hidden)
         setOrders(items.map((item) => mapLiveOrder(item, lang)))
+        setError(null)
         setState('ready')
       })
-      .catch(() => {
+      .catch((caught: unknown) => {
         if (controller.signal.aborted) return
         loadedScopeRef.current = null
         setOrders([])
+        setError(caught)
         setState('error')
       })
     return () => controller.abort()
@@ -158,7 +163,7 @@ export function useLiveOrders(
     })
   }, [live, onOrderPlaced])
 
-  return { state, orders, hiddenBranchCount, reload: () => setNonce((value) => value + 1) }
+  return { state, orders, error, hiddenBranchCount, reload: () => setNonce((value) => value + 1) }
 }
 
 export type RemoteHistoryOrders = {

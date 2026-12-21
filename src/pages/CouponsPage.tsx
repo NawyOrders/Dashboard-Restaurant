@@ -11,6 +11,7 @@ import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type CouponsPageProps = {
   t: T
@@ -100,6 +101,7 @@ export default function CouponsPage({ t, lang, api, permissions, onToast }: Coup
   const canManage = can(permissions, PERMISSIONS.offersManage)
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [status, setStatus] = useState<CouponStatus | ''>('')
   const [editing, setEditing] = useState<{ coupon: Coupon | null } | null>(null)
@@ -116,8 +118,8 @@ export default function CouponsPage({ t, lang, api, permissions, onToast }: Coup
         setCoupons(page.items)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -179,7 +181,7 @@ export default function CouponsPage({ t, lang, api, permissions, onToast }: Coup
       </div>
 
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && coupons.length === 0 && <EmptyPanel text={o.empty} />}
       {state === 'ready' && coupons.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

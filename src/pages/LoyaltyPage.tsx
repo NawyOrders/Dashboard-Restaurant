@@ -24,6 +24,7 @@ import { CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { loyaltyCopy } from '../manage/loyaltyText'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type LoyaltyPageProps = {
   t: T
@@ -63,6 +64,7 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
   const [tab, setTab] = useState<Tab>('program')
   const [config, setConfig] = useState<LoyaltyConfig | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [switching, setSwitching] = useState(false)
 
@@ -77,8 +79,8 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
         setConfig(next)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -127,7 +129,7 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
         }
       />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && config && (
         <>
           {!config.isEnabled && <p className="mb-4 rounded-xl bg-gold-50 px-3 py-2 text-sm font-bold text-gold-800">{l.disabledHint}</p>}
@@ -492,6 +494,7 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
   const l = loyaltyCopy[lang]
   const [rewards, setRewards] = useState<LoyaltyReward[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ reward: LoyaltyReward | null } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -506,8 +509,8 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
         setRewards(list)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -546,7 +549,7 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
         </button>
       </div>
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && rewards.length === 0 && <EmptyPanel text={l.rewardsEmpty} />}
       {state === 'ready' && rewards.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
