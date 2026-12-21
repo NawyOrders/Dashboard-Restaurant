@@ -586,6 +586,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
           paymentMethod: enumName(PAYMENT_METHOD_NAMES, query.paymentMethod),
           fromDate: query.fromDate,
           toDate: query.toDate,
+          search: query.search,
           pageNumber: query.pageNumber,
           pageSize: query.pageSize,
         },

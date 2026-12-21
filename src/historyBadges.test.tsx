@@ -31,6 +31,8 @@ describe('the history badge colours', () => {
     render(
       <OrdersHistoryTable
         orders={[order('#A1', 'deliveredToCustomer'), order('#A2', 'rejected'), order('#A3', 'outForDelivery')]}
+        filters={{ query: '', status: 'all', type: 'all', days: 'all' }}
+        onFiltersChange={vi.fn()}
         t={t}
         lang="en"
         onToast={vi.fn()}

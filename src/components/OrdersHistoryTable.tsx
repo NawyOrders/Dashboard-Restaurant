@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Lang, T } from '../i18n'
 import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
 import { countNoun } from '../plural'
 import { useStatusStyle } from '../useStatusStyle'
+import type { HistoryDaysFilter, HistoryFilters, HistoryStatusFilter, HistoryTypeFilter } from '../historyFilters'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 
 type Props = {
+  /** Already filtered by the page, so the count here is the count shown. */
   orders: LiveOrder[]
+  filters: HistoryFilters
+  onFiltersChange: (filters: HistoryFilters) => void
   t: T
   lang: Lang
   onToast: (message: string, kind?: 'success' | 'error') => void
   onSelectOrder?: (order: LiveOrder) => void
 }
-
-type StatusFilter = 'all' | 'completed' | 'outForDelivery'
-type TypeFilter = 'all' | 'delivery' | 'pickup'
-type DaysFilter = 'all' | 'today' | '7' | '30'
 
 const PAGE_SIZE = 10
 
@@ -77,19 +77,6 @@ function downloadCsv(filename: string, content: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function matchesDays(iso: string | undefined, filter: DaysFilter, nowMs: number): boolean {
-  if (filter === 'all') return true
-  if (!iso) return false
-  const ts = Date.parse(iso)
-  if (Number.isNaN(ts)) return false
-  if (filter === 'today') {
-    const start = new Date(nowMs)
-    start.setHours(0, 0, 0, 0)
-    return ts >= start.getTime()
-  }
-  const days = filter === '7' ? 7 : 30
-  return nowMs - ts <= days * 24 * 60 * 60 * 1000
-}
 
 function useCompactLayout(): boolean {
   const [compact, setCompact] = useState(() =>
@@ -116,30 +103,19 @@ const HISTORY_BADGE: Partial<Record<LiveOrderStatus, string>> = {
   rejected: 'bg-error-50 text-error-700 ring-1 ring-error-200',
 }
 
-export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: Props) {
+export function OrdersHistoryTable({ orders, filters, onFiltersChange, t, lang, onToast, onSelectOrder }: Props) {
   const styleFor = useStatusStyle()
   const badgeFor = (status: LiveOrderStatus) => HISTORY_BADGE[status] ?? styleFor(status).badge
   const h = t.liveOrders.history
   const compact = useCompactLayout()
-  const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
-  const [daysFilter, setDaysFilter] = useState<DaysFilter>('all')
   const [page, setPage] = useState(1)
+  const { query, status: statusFilter, type: typeFilter, days: daysFilter } = filters
+  const setFilter = <K extends keyof HistoryFilters>(key: K, value: HistoryFilters[K]) => {
+    setPage(1)
+    onFiltersChange({ ...filters, [key]: value })
+  }
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const nowMs = Date.now()
-    return orders.filter((order) => {
-      if (statusFilter === 'completed' && order.statusCode === 5) return false
-      if (statusFilter === 'outForDelivery' && order.statusCode !== 5) return false
-      if (typeFilter !== 'all' && order.fulfilment !== typeFilter) return false
-      if (!matchesDays(order.createdAtUtc, daysFilter, nowMs)) return false
-      if (!needle) return true
-      const haystack = [order.id, order.customer, order.phone ?? ''].join(' ').toLowerCase()
-      return haystack.includes(needle)
-    })
-  }, [orders, query, statusFilter, typeFilter, daysFilter])
+  const filtered = orders
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -183,10 +159,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
         <input
           type="search"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setPage(1)
-          }}
+          onChange={(event) => setFilter('query', event.target.value)}
           placeholder={h.searchPlaceholder}
           aria-label={h.searchPlaceholder}
           className="h-10 w-full rounded-xl border border-line bg-white px-3.5 text-xs font-medium text-ink-900 placeholder:text-stone-400 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:min-w-[210px] sm:max-w-[260px] sm:flex-1"
@@ -195,24 +168,20 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
           <select
             value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as StatusFilter)
-              setPage(1)
-            }}
+            onChange={(event) => setFilter('status', event.target.value as HistoryStatusFilter)}
             aria-label={h.allStatuses}
             className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
           >
             <option value="all">{h.allStatuses}</option>
-            <option value="completed">{t.liveOrders.receivedDone}</option>
+            <option value="received">{t.liveOrders.receivedDone}</option>
             <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
+            <option value="rejected">{t.liveOrders.columns.rejected}</option>
+            <option value="cancelled">{t.liveOrders.columns.cancelled}</option>
           </select>
 
           <select
             value={typeFilter}
-            onChange={(event) => {
-              setTypeFilter(event.target.value as TypeFilter)
-              setPage(1)
-            }}
+            onChange={(event) => setFilter('type', event.target.value as HistoryTypeFilter)}
             aria-label={h.allTypes}
             className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
           >
@@ -223,10 +192,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
 
           <select
             value={daysFilter}
-            onChange={(event) => {
-              setDaysFilter(event.target.value as DaysFilter)
-              setPage(1)
-            }}
+            onChange={(event) => setFilter('days', event.target.value as HistoryDaysFilter)}
             aria-label={h.allDays}
             className="col-span-2 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
           >

@@ -5,8 +5,8 @@ describe('mock API adapter', () => {
   it('returns seeded orders with pagination metadata', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const page = await api.listOrders()
-    expect(page.totalCount).toBe(7)
-    expect(page.items).toHaveLength(7)
+    expect(page.totalCount).toBe(9)
+    expect(page.items).toHaveLength(9)
     expect(page).toMatchObject({ page: 1, pageSize: 20, totalPages: 1, hasPreviousPage: false, hasNextPage: false })
   })
 
@@ -18,7 +18,7 @@ describe('mock API adapter', () => {
 
     const paged = await api.listOrders({ pageSize: 3, pageNumber: 2 })
     expect(paged.items).toHaveLength(3)
-    expect(paged).toMatchObject({ page: 2, pageSize: 3, totalCount: 7, totalPages: 3, hasPreviousPage: true, hasNextPage: true })
+    expect(paged).toMatchObject({ page: 2, pageSize: 3, totalCount: 9, totalPages: 3, hasPreviousPage: true, hasNextPage: true })
   })
 
   it('updates an order status and reports unknown ids', async () => {
