@@ -17,10 +17,18 @@ describe('StatusBadge', () => {
     expect(screen.getByText('New')).toBeInTheDocument()
   })
 
+  it('paints a rejected status with the error red, never the success green', () => {
+    const { container } = render(<StatusBadge status="rejected" label="Rejected" />)
+    const badge = container.firstElementChild as HTMLElement
+    expect(badge.className).toContain('bg-error-50')
+    expect(badge.className).toContain('text-error-700')
+    expect(badge.className).not.toContain('mint')
+  })
+
   it('carries a dot for each status so colour is not the only cue', () => {
     const { container, rerender } = render(<StatusBadge status="preparing" label="Preparing" />)
     expect(container.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(1)
-    rerender(<StatusBadge status="done" label="Done" size="xs" />)
+    rerender(<StatusBadge status="deliveredToCustomer" label="Done" size="xs" />)
     expect(screen.getByText('Done')).toBeInTheDocument()
     expect(container.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(1)
   })

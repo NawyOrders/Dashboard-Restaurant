@@ -1,5 +1,3 @@
-export type OrderStatus = 'new' | 'preparing' | 'done'
-
 // 'unknown' is not a backend state: it is what the board shows for an order
 // whose status code this build does not recognise, instead of hiding the order.
 // 'rejected' (2) and 'cancelled' (7) are terminal: they never sit on the board,
@@ -53,7 +51,8 @@ export type OrderRow = {
   items: string
   total: string
   totalValue?: number
-  status: string
+  /** The same status vocabulary the board and history use, never a collapsed one. */
+  status: LiveOrderStatus
   time: string
 }
 

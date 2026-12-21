@@ -1,9 +1,7 @@
 import type { AdminOrderListItem } from './api/types'
 import type { Lang } from './i18n'
 import { countNoun } from './plural'
-import type { LiveOrder, LiveOrderStatus, OrderRow, OrderStatus } from './types'
-
-export const ORDER_STATUSES: OrderStatus[] = ['new', 'preparing', 'done']
+import type { LiveOrder, LiveOrderStatus, OrderRow } from './types'
 
 // OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected
 export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
@@ -56,21 +54,11 @@ export function numberLocale(lang: Lang): string {
   return lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
 }
 
-// OrderStatus codes from the API reference: 0=New, 1=Accepted, 2=Rejected
-export const ORDER_STATUS_BY_CODE: Record<number, OrderStatus> = {
-  0: 'new',
-  1: 'preparing',
-  2: 'done',
-  3: 'preparing',
-  4: 'done',
-  5: 'done',
-  6: 'done',
-  7: 'done',
-  8: 'done',
-}
-
-export function mapOrderStatus(code: number): OrderStatus {
-  return ORDER_STATUS_BY_CODE[code] ?? 'done'
+// The dashboard row model carries the same status the board uses. Collapsing
+// rejected (2), cancelled (7) and closed (8) into one "done" bucket is what made
+// a rejected order read as green in the Home table.
+export function mapOrderStatus(code: number): LiveOrderStatus {
+  return LIVE_STATUS_BY_CODE[code] ?? 'unknown'
 }
 
 export function formatOrderTotal(total: number, lang: Lang): string {
@@ -157,8 +145,8 @@ export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
   }
 }
 
-export function statusOf(row: OrderRow, statuses: Record<string, OrderStatus>): OrderStatus {
-  return statuses[row.id] ?? (row.status as OrderStatus)
+export function statusOf(row: OrderRow, statuses: Record<string, LiveOrderStatus>): LiveOrderStatus {
+  return statuses[row.id] ?? row.status
 }
 
 export function parseItems(items: string): string[] {
@@ -176,9 +164,9 @@ export function matchesQuery(row: OrderRow, query: string): boolean {
 
 export function filterOrders(
   rows: OrderRow[],
-  statuses: Record<string, OrderStatus>,
+  statuses: Record<string, LiveOrderStatus>,
   query: string,
-  status: OrderStatus | 'all' = 'all',
+  status: LiveOrderStatus | 'all' = 'all',
 ): OrderRow[] {
   return rows.filter((row) => {
     if (status !== 'all' && statusOf(row, statuses) !== status) return false

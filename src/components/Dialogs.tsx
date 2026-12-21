@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Lang, T } from '../i18n'
-import type { OrderRow, OrderStatus, Profile, StatKey } from '../types'
-import { ORDER_STATUSES, filterOrders, parseItems } from '../orders'
+import type { LiveOrderStatus, OrderRow, Profile, StatKey } from '../types'
+import { filterOrders, parseItems } from '../orders'
 import { Modal } from './Modal'
 import { StatusBadge } from './StatusBadge'
 import {
@@ -14,6 +14,10 @@ import {
   SearchXIcon,
   UtensilsIcon,
 } from '../icons'
+
+// The legacy dialog walked three buckets. It now walks the real statuses, so a
+// rejected or cancelled order cannot be shown as done here either.
+const FLOW_STEPS: LiveOrderStatus[] = ['new', 'preparing', 'deliveredToCustomer']
 
 const primaryButton =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50'
@@ -31,14 +35,14 @@ export function OrderDetails({
 }: {
   t: T
   order: OrderRow
-  status: OrderStatus
+  status: LiveOrderStatus
   onClose: () => void
-  onUpdateStatus: (status: OrderStatus) => void
+  onUpdateStatus: (status: LiveOrderStatus) => void
 }) {
   const items = parseItems(order.items)
-  const currentIndex = ORDER_STATUSES.indexOf(status)
-  const next: OrderStatus | null =
-    status === 'new' ? 'preparing' : status === 'preparing' ? 'done' : null
+  const currentIndex = FLOW_STEPS.indexOf(status)
+  const next: LiveOrderStatus | null =
+    status === 'new' ? 'preparing' : status === 'preparing' ? 'deliveredToCustomer' : null
 
   return (
     <Modal
@@ -79,7 +83,7 @@ export function OrderDetails({
             {order.time}
           </p>
         </div>
-        <StatusBadge status={status} label={t.orders.status[status]} />
+        <StatusBadge status={status} label={t.liveOrders.columns[status]} />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -118,7 +122,7 @@ export function OrderDetails({
       <div className="mt-5">
         <h3 className="text-sm font-extrabold text-stone-700">{t.orderDetails.timeline}</h3>
         <ol className="mt-3 flex items-center">
-          {ORDER_STATUSES.map((step, index) => {
+          {FLOW_STEPS.map((step, index) => {
             const complete = index <= currentIndex
             return (
               <li key={step} className="flex flex-1 items-center last:flex-none">
@@ -135,10 +139,10 @@ export function OrderDetails({
                       complete ? 'text-stone-700' : 'text-stone-400'
                     }`}
                   >
-                    {t.orders.status[step]}
+                    {t.liveOrders.columns[step]}
                   </span>
                 </div>
-                {index < ORDER_STATUSES.length - 1 && (
+                {index < FLOW_STEPS.length - 1 && (
                   <span
                     className={`mx-1 mb-5 h-0.5 flex-1 rounded-full ${
                       index < currentIndex ? 'bg-brand-400' : 'bg-cream-200'
@@ -169,15 +173,15 @@ export function OrdersDialog({
 }: {
   t: T
   rows: OrderRow[]
-  statuses: Record<string, OrderStatus>
+  statuses: Record<string, LiveOrderStatus>
   initialQuery: string
   onClose: () => void
   onSelect: (order: OrderRow) => void
 }) {
   const [query, setQuery] = useState(initialQuery)
-  const [filter, setFilter] = useState<OrderStatus | 'all'>('all')
+  const [filter, setFilter] = useState<LiveOrderStatus | 'all'>('all')
   const filtered = filterOrders(rows, statuses, query, filter)
-  const filters: (OrderStatus | 'all')[] = ['all', ...ORDER_STATUSES]
+  const filters: (LiveOrderStatus | 'all')[] = ['all', ...FLOW_STEPS]
 
   return (
     <Modal
@@ -212,7 +216,7 @@ export function OrdersDialog({
 
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {filters.map((value) => {
-          const label = value === 'all' ? t.ordersDialog.all : t.orders.status[value]
+          const label = value === 'all' ? t.ordersDialog.all : t.liveOrders.columns[value]
           const active = filter === value
           return (
             <button
@@ -240,7 +244,7 @@ export function OrdersDialog({
       ) : (
         <ul className="mt-3 flex flex-col gap-2">
           {filtered.map((row) => {
-            const status = statuses[row.id] ?? (row.status as OrderStatus)
+            const status = statuses[row.id] ?? row.status
             return (
               <li key={row.id}>
                 <button
@@ -255,7 +259,7 @@ export function OrdersDialog({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-extrabold text-stone-700">{row.id}</span>
-                      <StatusBadge status={status} label={t.orders.status[status]} size="xs" />
+                      <StatusBadge status={status} label={t.liveOrders.columns[status]} size="xs" />
                     </span>
                     <span className="mt-0.5 block truncate text-xs font-bold text-stone-600">
                       {row.customer}

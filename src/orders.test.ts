@@ -28,21 +28,22 @@ const item: AdminOrderListItem = {
 }
 
 describe('mapOrderStatus', () => {
-  it('maps the backend state-machine codes onto dashboard buckets', () => {
-    // OrderStatus codes: 0=New, 1=Accepted, 2=Rejected, 3=Preparing, 4=Ready
+  it('keeps every backend status instead of collapsing them into one bucket', () => {
+    // 0=New, 1=Accepted, 2=Rejected, 3=Preparing, 4=Ready, 5=OutForDelivery,
+    // 6=Completed (pickup), 7=CancelledByRestaurant, 8=Closed
     expect(mapOrderStatus(0)).toBe('new')
     expect(mapOrderStatus(1)).toBe('preparing')
-    expect(mapOrderStatus(2)).toBe('done')
+    expect(mapOrderStatus(2)).toBe('rejected')
     expect(mapOrderStatus(3)).toBe('preparing')
-    expect(mapOrderStatus(4)).toBe('done')
-    expect(mapOrderStatus(5)).toBe('done')
-    expect(mapOrderStatus(6)).toBe('done')
-    expect(mapOrderStatus(7)).toBe('done')
-    expect(mapOrderStatus(8)).toBe('done')
+    expect(mapOrderStatus(4)).toBe('ready')
+    expect(mapOrderStatus(5)).toBe('outForDelivery')
+    expect(mapOrderStatus(6)).toBe('deliveredToCustomer')
+    expect(mapOrderStatus(7)).toBe('cancelled')
+    expect(mapOrderStatus(8)).toBe('deliveredToCustomer')
   })
 
-  it('falls back to done for unknown codes', () => {
-    expect(mapOrderStatus(99)).toBe('done')
+  it('never falls back to a success status for a code it does not know', () => {
+    expect(mapOrderStatus(99)).toBe('unknown')
   })
 })
 
@@ -71,7 +72,7 @@ describe('mapAdminOrder', () => {
     expect(row.id).toBe('#ORD-2841')
     expect(row.customer).toBe('Mona')
     expect(row.items).toBe('—')
-    expect(row.status).toBe('done')
+    expect(row.status).toBe('rejected')
     expect(row.total).toContain('EGP')
     expect(row.time).not.toBe('—')
   })
