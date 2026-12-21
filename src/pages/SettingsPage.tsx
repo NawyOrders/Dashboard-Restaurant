@@ -550,13 +550,14 @@ export default function SettingsPage({
             <p className="mb-3 rounded-xl border border-gold-200 bg-gold-50 px-3 py-2 text-xs font-semibold text-gold-800">
               {s.paymentsOnPaymentsPage}
             </p>
-            <div className="flex flex-col gap-3 opacity-70">
+            <div className="flex flex-col gap-3">
               <div className="rounded-xl border border-line/80 bg-cream-50/35 px-4">
                 <ToggleRow
                   title={s.cash}
                   leading={<BanknoteIcon className="h-4 w-4" />}
                   leadingClass="bg-gold-50 text-gold-800"
                   checked={settings.payments.cash}
+                  disabled
                   onChange={() => patchPayments({ cash: !settings.payments.cash })}
                 />
               </div>
@@ -567,6 +568,7 @@ export default function SettingsPage({
                   leading={<CreditCardIcon className="h-4 w-4" />}
                   leadingClass="bg-[#F3E8FF] text-[#7B2CBF]"
                   checked={settings.payments.instapay}
+                  disabled
                   onChange={() => patchPayments({ instapay: !settings.payments.instapay })}
                 />
                 {settings.payments.instapay && (
@@ -577,6 +579,7 @@ export default function SettingsPage({
                         type="text"
                         dir="ltr"
                         value={settings.payments.instapayHandle}
+                        disabled
                         onChange={(event) => patchPayments({ instapayHandle: event.target.value })}
                         className={`${INPUT} bg-white text-start`}
                       />
@@ -591,6 +594,7 @@ export default function SettingsPage({
                   leading={<WalletIcon className="h-4 w-4" />}
                   leadingClass="bg-gold-50 text-gold-800"
                   checked={settings.payments.wallets}
+                  disabled
                   onChange={() => patchPayments({ wallets: !settings.payments.wallets })}
                 />
                 {settings.payments.wallets && (
@@ -600,6 +604,7 @@ export default function SettingsPage({
                         id="settings-wallets"
                         type="text"
                         value={settings.payments.walletProviders}
+                        disabled
                         onChange={(event) => patchPayments({ walletProviders: event.target.value })}
                         className={`${INPUT} bg-white`}
                       />
@@ -875,9 +880,15 @@ function ToggleRow({ title, hint, leading, leadingClass, checked, disabled = fal
         aria-label={title}
         disabled={disabled}
         onClick={onChange}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${checked ? 'bg-mint-600' : 'bg-stone-300'}`}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:cursor-not-allowed ${
+          disabled ? 'bg-stone-200 ring-1 ring-inset ring-stone-300' : checked ? 'bg-mint-600' : 'bg-stone-300'
+        }`}
       >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'start-[22px]' : 'start-0.5'}`} />
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full shadow transition-all ${disabled ? 'bg-stone-400' : 'bg-white'} ${
+            checked ? 'start-[22px]' : 'start-0.5'
+          }`}
+        />
       </button>
     </div>
   )
