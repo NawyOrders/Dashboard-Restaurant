@@ -9,6 +9,7 @@ import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, SpinnerIcon } from '..
 import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { countNoun } from '../plural'
+import { describeLoadError } from '../loadError'
 
 export type RolesPageProps = {
   t: T
@@ -46,6 +47,7 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
   const [catalog, setCatalog] = useState<PermissionInfo[]>([])
   const [templates, setTemplates] = useState<RoleTemplate[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ role: RoleSummary | null } | null>(null)
 
@@ -61,8 +63,8 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
         setTemplates(templateList)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -87,7 +89,7 @@ export default function RolesPage({ t, lang, api, permissions, onToast }: RolesP
         }
       />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <section>
           {roles.length === 0 && <EmptyPanel text={r.empty} />}

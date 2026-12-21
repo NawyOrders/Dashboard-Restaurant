@@ -12,6 +12,7 @@ import { ClockIcon, EditIcon, MapPinIcon, PhoneIcon, PlusIcon, SpinnerIcon, Stor
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { buildOpenBranchNowPatch, format12HourTime, isBranchOpenNow, localClock, resolveBranchTimeZone, toMinutes } from '../notifications/branchHours'
+import { describeLoadError } from '../loadError'
 
 export type BranchesPageProps = {
   t: T
@@ -73,6 +74,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
   const [branches, setBranches] = useState<BranchDetails[]>([])
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ branch: BranchDetails | null } | null>(null)
@@ -90,8 +92,8 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
         setDelivery(settings)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -142,7 +144,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
         }
       />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
           <section className="min-w-0">

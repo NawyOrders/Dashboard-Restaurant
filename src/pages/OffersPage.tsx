@@ -12,6 +12,7 @@ import { PageHeading } from '../components/PageHeading'
 import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type OffersPageProps = {
   t: T
@@ -116,6 +117,7 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
   const [offers, setOffers] = useState<PromotionalOffer[]>([])
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [kind, setKind] = useState<OfferKind | ''>('')
   const [status, setStatus] = useState<OfferStatus | ''>('')
@@ -138,8 +140,8 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
         setMenuItems(menu.flatMap((category) => category.items))
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -226,7 +228,7 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
       </div>
 
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && offers.length === 0 && <EmptyPanel text={o.empty} />}
       {state === 'ready' && offers.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -5,6 +5,7 @@ import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { Lang, T } from '../i18n'
 import { formatNumber, formatOrderTotal, numberLocale } from '../orders'
 import { buildReportsCsv } from '../reports'
+import { describeLoadError } from '../loadError'
 import { PageHeading } from '../components/PageHeading'
 import {
   ArrowUpIcon,
@@ -79,6 +80,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
   const [range, setRange] = useState<ReportRange>('week')
   const [summary, setSummary] = useState<ReportsSummary | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -95,9 +97,9 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
         setSummary(data)
         setState('ready')
       })
-      .catch(() => {
+      .catch((caught: unknown) => {
         if (cancelled) return
-        setState('error')
+        { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -155,7 +157,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
 
       {state === 'error' && !summary && (
         <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-error-700">
-          <span>{t.reports.loadError}</span>
+          <span>{describeLoadError(loadFailure, lang)}</span>
           <button
             type="button"
             onClick={() => setReloadKey((key) => key + 1)}
@@ -170,7 +172,7 @@ export default function ReportsPage({ t, lang, api, onToast }: ReportsPageProps)
         <div className={`transition-opacity ${state === 'loading' ? 'opacity-60' : ''}`}>
           {state === 'error' && (
             <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
-              <span>{t.reports.loadError}</span>
+              <span>{describeLoadError(loadFailure, lang)}</span>
               <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="text-xs font-bold underline underline-offset-2">
                 {t.reports.retry}
               </button>

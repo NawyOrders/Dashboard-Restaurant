@@ -7,6 +7,7 @@ import { PageHeading } from '../components/PageHeading'
 import { BanknoteIcon, CreditCardIcon, SpinnerIcon, WalletIcon } from '../icons'
 import { BTN_PRIMARY, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type PaymentsPageProps = {
   t: T
@@ -25,6 +26,7 @@ export default function PaymentsPage({ lang, api, permissions, onToast }: Paymen
   const canView = canManage || can(permissions, PERMISSIONS.restaurantSettingsView)
   const [methods, setMethods] = useState<RestaurantPaymentMethodConfig[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -37,8 +39,8 @@ export default function PaymentsPage({ lang, api, permissions, onToast }: Paymen
         setMethods(list)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -52,7 +54,7 @@ export default function PaymentsPage({ lang, api, permissions, onToast }: Paymen
     <div>
       <PageHeading title={p.title} subtitle={p.subtitle} />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {methods.map((method) => (

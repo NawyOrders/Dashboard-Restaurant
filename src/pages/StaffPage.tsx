@@ -12,6 +12,7 @@ import { PageHeading } from '../components/PageHeading'
 import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, btnWarning, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill } from '../manage/kit'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 
 export type StaffPageProps = {
   t: T
@@ -80,6 +81,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
   const [tab, setTab] = useState<Tab>('staff')
   const [data, setData] = useState<Data>({ staff: [], invitations: [], roles: [], branches: [] })
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [staffStatusFilter, setStaffStatusFilter] = useState<'all' | StaffStatus>('all')
@@ -110,8 +112,8 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
         setData({ staff: staff.items, invitations: invitations.items, roles: roleList, branches: branches.items })
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -223,7 +225,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
       />
 
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

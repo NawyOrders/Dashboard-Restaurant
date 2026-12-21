@@ -4,6 +4,7 @@ import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { BranchDetails, MenuCategory, MenuItem } from '../api/types'
 import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
+import { describeLoadError } from '../loadError'
 import { PageHeading } from '../components/PageHeading'
 import { BrandLogo } from '../components/BrandLogo'
 import { BrandContext } from '../brandContext'
@@ -53,6 +54,7 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
   const [categories, setCategories] = useState<MenuCategory[] | null>(null)
   const [branches, setBranches] = useState<BranchDetails[]>([])
   const [state, setState] = useState<LoadState>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(scopedBranchId)
@@ -72,9 +74,9 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
         setCategories(data)
         setState('ready')
       })
-      .catch(() => {
+      .catch((caught: unknown) => {
         if (cancelled) return
-        setState('error')
+        { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -274,7 +276,7 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
 
           {state === 'error' && (
             <div role="alert" className="dashboard-panel flex flex-wrap items-center justify-between gap-3 p-6 text-sm font-semibold text-error-700">
-              <span>{t.menuPage.loadError}</span>
+              <span>{describeLoadError(loadFailure, lang)}</span>
               <button
                 type="button"
                 onClick={() => setReloadKey((key) => key + 1)}

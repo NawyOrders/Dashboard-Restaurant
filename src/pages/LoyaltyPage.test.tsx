@@ -52,7 +52,8 @@ describe('loyalty page access', () => {
     const api = createMockApi({ latencyMs: 0 })
     vi.spyOn(api, 'getLoyaltyConfig').mockRejectedValueOnce(new ApiError('service'))
     render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={() => {}} />)
-    expect(await screen.findByText(c.loadError)).toBeInTheDocument()
+    // The panel names the reason the adapter reported, not a generic line.
+    expect(await screen.findByText('The server hit a problem. Try again in a moment.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: c.retry }))
     expect(await screen.findByRole('tab', { name: l.tabProgram })).toBeInTheDocument()
   })

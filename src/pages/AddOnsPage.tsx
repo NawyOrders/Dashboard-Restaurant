@@ -9,6 +9,7 @@ import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_INFO, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
+import { describeLoadError } from '../loadError'
 
 export type AddOnsPageProps = {
   t: T
@@ -32,6 +33,7 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
   const [hasNext, setHasNext] = useState(false)
   const [onlyActive, setOnlyActive] = useState(false)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ addOn: AddOn | null } | null>(null)
 
@@ -50,8 +52,8 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
         setChoices(menu.flatMap((category) => category.items).map((item) => ({ id: item.id, label: lang === 'ar' ? item.nameAr : item.nameEn })))
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -79,7 +81,7 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
         <span className="text-sm font-bold text-stone-700">{a.onlyActive}</span>
       </div>
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <section>
           {list.length === 0 && <EmptyPanel text={a.empty} />}

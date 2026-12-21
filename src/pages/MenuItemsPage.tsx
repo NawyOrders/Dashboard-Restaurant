@@ -13,6 +13,7 @@ import { EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { formatOrderTotal } from '../orders'
+import { describeLoadError } from '../loadError'
 
 export type MenuItemsPageProps = {
   t: T
@@ -41,6 +42,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
   const [items, setItems] = useState<MenuItem[]>([])
   const [choices, setChoices] = useState<CategoryChoice[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ item: MenuItem | null } | null>(null)
   // Items created in this session, so they show even before the menu read includes them
@@ -70,8 +72,8 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
         setChoices(options)
         setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setState('error')
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
@@ -123,7 +125,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
         }
       />
       {state === 'loading' && <LoadingPanel text={c.loading} />}
-      {state === 'error' && <ErrorPanel text={c.loadError} retry={c.retry} onRetry={reload} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (
         <section>
           {all.length === 0 && <EmptyPanel text={m.empty} />}

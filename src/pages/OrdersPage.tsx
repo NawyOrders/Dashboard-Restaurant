@@ -10,6 +10,7 @@ import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 import { formatOrderAge, formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
 import { STATUS_STYLE } from '../statusTone'
+import { describeLoadError } from '../loadError'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
 import { useHistoryOrders, useLiveOrders } from '../useOrders'
@@ -623,7 +624,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
 
       {state === 'error' && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
-          <span>{t.liveOrders.loadError}</span>
+          <span>{describeLoadError(remoteLive.error, lang)}</span>
           <button type="button" onClick={reload} className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
             {t.actions.retry}
           </button>

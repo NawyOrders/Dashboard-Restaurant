@@ -511,7 +511,8 @@ describe('live orders board', () => {
   it('shows a retry action when loading orders fails', async () => {
     const api = createMockApi({ latencyMs: 0, fail: true })
     render(<OrdersPage t={t} lang="ar" api={api} onToast={vi.fn()} />)
-    expect(await screen.findByText(t.liveOrders.loadError)).toBeInTheDocument()
+    // The panel names the reason the adapter reported, not a generic line.
+    expect(await screen.findByText('حدثت مشكلة في الخادم. حاول مرة أخرى بعد قليل.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.actions.retry })).toBeInTheDocument()
   })
 
