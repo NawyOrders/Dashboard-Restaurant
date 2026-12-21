@@ -344,7 +344,7 @@ export default function StaffPage({ t, lang, api, roles, currentUserId, onToast 
                             onClick={() => setEditingBranches(user)}
                             aria-label={s.editBranches}
                             title={s.editBranches}
-                            className="grid h-8 w-8 place-items-center rounded-lg border border-error-200 bg-error-50/80 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                            className="grid h-8 w-8 place-items-center rounded-lg border border-line-strong bg-white text-ink-700 transition-colors hover:border-ink-500/40 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
                           >
                             <EditIcon className="h-4 w-4" />
                           </button>

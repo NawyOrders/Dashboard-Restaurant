@@ -159,9 +159,9 @@ export function Topbar({
                     setUserMenuOpen(false)
                     onLogout()
                   }}
-                  className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+                  className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-bold text-error-700 transition-colors hover:bg-error-50 focus:bg-error-50 focus:outline-none"
                 >
-                  <LogoutIcon className="h-4 w-4 shrink-0 text-rose-600" />
+                  <LogoutIcon className="h-4 w-4 shrink-0 text-error-600" />
                   <span>{t.logout}</span>
                 </button>
               </div>

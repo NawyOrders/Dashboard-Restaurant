@@ -11,8 +11,10 @@ export const BTN_PRIMARY =
 export const BTN_GHOST =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-100 px-4 text-[13px] font-semibold text-ink-700 transition-colors hover:border-stone-400 hover:bg-stone-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
 
+// Editing is not an error and must not wear the error colour: a neutral
+// outline keeps the red in this product meaning one thing.
 export const BTN_EDIT =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50/80 px-4 text-[13px] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-[13px] font-bold text-ink-700 transition-colors hover:border-ink-500/40 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60'
 
 export const BTN_POSITIVE =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-mint-600/30 bg-mint-100 px-4 text-[13px] font-bold text-[#176B4B] transition-colors hover:border-mint-600 hover:bg-mint-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-100 disabled:opacity-60'
