@@ -78,7 +78,7 @@ describe('delivery flow: ready -> delivered to courier -> customer received', ()
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
     const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
     const row = (await within(historySection).findByText('Omar')).closest('tr')!
-    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
+    expect(within(row).getByText(t.liveOrders.columns.deliveredToCustomer)).toBeInTheDocument()
   })
 
   it('shows what the server said when it rejects the transition', async () => {

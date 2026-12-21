@@ -93,15 +93,16 @@ describe('mapAdminOrder', () => {
 })
 
 describe('mapLiveOrderStatus', () => {
-  it('maps codes onto board columns and hides terminal states', () => {
+  it('maps every status in the backend enum, including the terminal ones', () => {
     expect(mapLiveOrderStatus(0)).toBe('new')
     expect(mapLiveOrderStatus(1)).toBe('preparing')
     expect(mapLiveOrderStatus(3)).toBe('preparing')
     expect(mapLiveOrderStatus(4)).toBe('ready')
     expect(mapLiveOrderStatus(5)).toBe('outForDelivery')
     expect(mapLiveOrderStatus(6)).toBe('deliveredToCustomer')
-    expect(mapLiveOrderStatus(2)).toBeNull()
-    expect(mapLiveOrderStatus(7)).toBeNull()
+    // Terminal states are known, and history labels them.
+    expect(mapLiveOrderStatus(2)).toBe('rejected')
+    expect(mapLiveOrderStatus(7)).toBe('cancelled')
     // Closed (8) is where a delivery order lands once the customer has it.
     expect(mapLiveOrderStatus(8)).toBe('deliveredToCustomer')
   })

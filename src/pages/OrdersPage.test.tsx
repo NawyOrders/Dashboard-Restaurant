@@ -82,7 +82,7 @@ describe('live orders board', () => {
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
     const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
     const row = (await within(historySection).findByText('نور خالد')).closest('tr')!
-    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
+    expect(within(row).getByText(t.liveOrders.columns.deliveredToCustomer)).toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.moved)
   })
 

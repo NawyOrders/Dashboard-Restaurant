@@ -102,7 +102,50 @@ describe('the board never loses an order', () => {
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
     const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
     const row = (await within(historySection).findByText('Omar')).closest('tr')!
-    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
+    expect(within(row).getByText(t.liveOrders.columns.deliveredToCustomer)).toBeInTheDocument()
+  })
+
+  it('lists a rejected order in history with its label, and never on the board', async () => {
+    const listOrders = vi.fn(async (query?: { statuses?: string }) => {
+      // The history tab asks for the terminal statuses; the board does not.
+      if (query?.statuses?.split(',').includes('2')) {
+        return page([order({ orderId: 'rejected', orderNumber: 'ORD-REJ', customerName: 'Omar', status: 2 })])
+      }
+      return page([])
+    })
+    const api = { listOrders, getOrderDetails: vi.fn(async () => { throw new Error('no details') }) } as unknown as Api
+    const user = userEvent.setup()
+
+    render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
+    await waitFor(() => expect(listOrders).toHaveBeenCalled())
+
+    // Four board columns, and the rejected order is not in any of them.
+    expect(screen.getAllByRole('region')).toHaveLength(4)
+    expect(screen.queryByText('Omar')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
+    const row = (await within(historySection).findByText('Omar')).closest('tr')!
+    expect(within(row).getByText(t.liveOrders.columns.rejected)).toBeInTheDocument()
+  })
+
+  it('lists a cancelled-by-restaurant order in history with its label', async () => {
+    const listOrders = vi.fn(async (query?: { statuses?: string }) =>
+      query?.statuses?.split(',').includes('7')
+        ? page([order({ orderId: 'cancelled', orderNumber: 'ORD-CAN', customerName: 'Omar', status: 7 })])
+        : page([]),
+    )
+    const api = { listOrders, getOrderDetails: vi.fn(async () => { throw new Error('no details') }) } as unknown as Api
+    const user = userEvent.setup()
+
+    render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
+    await waitFor(() => expect(listOrders).toHaveBeenCalled())
+
+    expect(screen.getAllByRole('region')).toHaveLength(4)
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
+    const row = (await within(historySection).findByText('Omar')).closest('tr')!
+    expect(within(row).getByText(t.liveOrders.columns.cancelled)).toBeInTheDocument()
   })
 
   it('keeps an order with no branch and flags it instead of hiding it', async () => {
