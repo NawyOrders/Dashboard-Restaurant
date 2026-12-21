@@ -86,7 +86,11 @@ export type AdminOrderListItem = {
 export type ListOrdersQuery = {
   branchId?: string
   status?: number
-  /** Comma-separated status codes, the bounded set the board asks for. */
+  /**
+   * Comma-separated status codes, the bounded set the board asks for. The http
+   * adapter turns them into the names the API documents before they go on the
+   * wire.
+   */
   statuses?: string
   paymentMethod?: number
   fromDate?: string

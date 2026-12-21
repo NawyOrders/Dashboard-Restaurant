@@ -175,6 +175,44 @@ function buildUrl(baseUrl: string, path: string, query?: RequestOptions['query']
   return serialized ? `${base}${path}?${serialized}` : `${base}${path}`
 }
 
+// The API takes these enums by name, not by number. A numeric statuses list is
+// rejected with 422 {"Statuses": "Statuses contains one or more invalid
+// values"} and the board comes back with nothing, so every order filter is
+// written in the names the API documents.
+const ORDER_STATUS_NAMES: Record<number, string> = {
+  0: 'New',
+  1: 'Accepted',
+  2: 'Rejected',
+  3: 'Preparing',
+  4: 'Ready',
+  5: 'OutForDelivery',
+  6: 'Completed',
+  7: 'CancelledByRestaurant',
+  8: 'Closed',
+}
+
+const PAYMENT_METHOD_NAMES: Record<number, string> = {
+  0: 'Cash',
+  1: 'InstaPay',
+  2: 'MobileWallet',
+}
+
+function enumName(names: Record<number, string>, value: number | undefined): string | undefined {
+  return value == null ? undefined : (names[value] ?? String(value))
+}
+
+// "2,5,6,7,8" -> "Rejected,OutForDelivery,Completed,CancelledByRestaurant,Closed"
+function statusNameList(statuses: string | undefined): string | undefined {
+  if (!statuses) return undefined
+  const names = statuses
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => (/^\d+$/.test(part) ? ORDER_STATUS_NAMES[Number(part)] : part))
+    .filter((name): name is string => Boolean(name))
+  return names.length > 0 ? names.join(',') : undefined
+}
+
 function parsePagedOrders(data: unknown): PagedResult<AdminOrderListItem> {
   if (!isRecord(data)) throw new ApiError('invalidResponse')
   const rawItems = data.items
@@ -521,11 +559,12 @@ export function createHttpApi(options: HttpApiOptions): Api {
       const response = await request('/api/v1/admin/orders', {
         query: {
           branchId: query.branchId,
-          status: query.status,
-          // The bounded status set the caller asked for. Dropping it here is
-          // invisible: the request still succeeds, just unfiltered.
-          statuses: query.statuses,
-          paymentMethod: query.paymentMethod,
+          status: enumName(ORDER_STATUS_NAMES, query.status),
+          // The bounded status set the caller asked for, in the names the API
+          // documents. Dropping it here is invisible: the request still
+          // succeeds, just unfiltered.
+          statuses: statusNameList(query.statuses),
+          paymentMethod: enumName(PAYMENT_METHOD_NAMES, query.paymentMethod),
           fromDate: query.fromDate,
           toDate: query.toDate,
           pageNumber: query.pageNumber,
@@ -540,7 +579,7 @@ export function createHttpApi(options: HttpApiOptions): Api {
       if (!id.trim() || !Number.isInteger(targetStatus)) throw new ApiError('validation')
       await request(`/api/v1/admin/orders/${encodeURIComponent(id)}/transition-status`, {
         method: 'POST',
-        body: { targetStatus },
+        body: { targetStatus: ORDER_STATUS_NAMES[targetStatus] ?? targetStatus },
         signal,
       })
     },
