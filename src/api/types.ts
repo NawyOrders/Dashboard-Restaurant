@@ -95,6 +95,8 @@ export type ListOrdersQuery = {
   paymentMethod?: number
   fromDate?: string
   toDate?: string
+  /** Free text the API matches against the order number and the customer. */
+  search?: string
   pageNumber?: number
   pageSize?: number
 }

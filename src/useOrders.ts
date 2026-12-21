@@ -5,6 +5,7 @@ import { listScopedOrdersPage } from './branches/scopedOrders'
 import type { Lang } from './i18n'
 import { BOARD_STATUS_CODES, HISTORY_STATUS_CODES, mapAdminOrders, mapLiveOrder } from './orders'
 import type { OrderPlacedNotificationPayload, OrderPlacedSource } from './realtime/ordersHub'
+import { DEFAULT_HISTORY_FILTERS, historyQueryFor, type HistoryFilters } from './historyFilters'
 import type { LiveOrder, OrderRow } from './types'
 
 export type OrdersLoadState = 'loading' | 'ready' | 'error'
@@ -174,6 +175,40 @@ export function useLiveOrders(
   return { state, orders, error, hiddenBranchCount, reload: () => setNonce((value) => value + 1) }
 }
 
+/**
+ * The history fetch with the toolbar's filters on the wire: the statuses the
+ * chosen status needs, the date range, and the search term, all in the names
+ * and formats GET /api/v1/admin/orders documents.
+ */
+async function loadHistoryOrders(
+  api: Api,
+  query: { statuses: string; fromDate?: string; toDate?: string; search?: string },
+  branchId: string | null | undefined,
+  allowedBranchIds: readonly string[] | null | undefined,
+  signal: AbortSignal,
+): Promise<AdminOrderListItem[]> {
+  const items: AdminOrderListItem[] = []
+  for (let pageNumber = 1; pageNumber <= BOARD_MAX_PAGES; pageNumber += 1) {
+    const page = await listScopedOrdersPage(
+      api,
+      {
+        pageNumber,
+        pageSize: BOARD_PAGE_SIZE,
+        statuses: query.statuses,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
+        search: query.search,
+      },
+      branchId,
+      allowedBranchIds,
+      signal,
+    )
+    items.push(...page.items)
+    if (!page.hasNextPage || page.items.length === 0) break
+  }
+  return items
+}
+
 export type RemoteHistoryOrders = {
   state: OrdersLoadState
   orders: LiveOrder[]
@@ -190,6 +225,7 @@ export function useHistoryOrders(
   branchId?: string | null,
   refreshKey = 0,
   allowedBranchIds?: readonly string[] | null,
+  filters: HistoryFilters = DEFAULT_HISTORY_FILTERS,
 ): RemoteHistoryOrders {
   const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
   const [orders, setOrders] = useState<LiveOrder[]>([])
@@ -200,7 +236,8 @@ export function useHistoryOrders(
     if (!api) return
     const controller = new AbortController()
     setState('loading')
-    loadStatusOrders(api, HISTORY_STATUS_CODES, branchId, allowedBranchIds, controller.signal, () => undefined)
+    const query = historyQueryFor(filters, HISTORY_STATUS_CODES)
+    loadHistoryOrders(api, query, branchId, allowedBranchIds, controller.signal)
       .then(async (items) => {
         // A server that applies the statuses filter more narrowly than it
         // documents must not leave the history empty: ask once without the

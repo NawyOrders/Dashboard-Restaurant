@@ -60,6 +60,8 @@ describe('status colours', () => {
     const { container } = render(
       <OrdersHistoryTable
         orders={[order('ORD-2', 'rejected'), order('ORD-8', 'deliveredToCustomer')]}
+        filters={{ query: '', status: 'all', type: 'all', days: 'all' }}
+        onFiltersChange={vi.fn()}
         t={t}
         lang="ar"
         onToast={vi.fn()}

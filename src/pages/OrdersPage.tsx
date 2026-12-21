@@ -14,6 +14,7 @@ import { describeLoadError } from '../loadError'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
 import { useHistoryOrders, useLiveOrders } from '../useOrders'
+import { DEFAULT_HISTORY_FILTERS, filterHistoryRows, type HistoryFilters } from '../historyFilters'
 import {
   BanknoteIcon,
   BellIcon,
@@ -129,6 +130,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'live' | 'history'>('live')
+  const [historyFilters, setHistoryFilters] = useState<HistoryFilters>(DEFAULT_HISTORY_FILTERS)
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null)
   const [loadingDrawerDetail, setLoadingDrawerDetail] = useState(false)
   const [drawerError, setDrawerError] = useState<string | null>(null)
@@ -261,7 +263,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
 
   // The history tab has its own fetch, because it shows statuses the board does
   // not ask for any more: handed to the driver and received by the customer.
-  const remoteHistory = useHistoryOrders(api, lang, branchId, refreshKey, allowedBranchIds)
+  const remoteHistory = useHistoryOrders(api, lang, branchId, refreshKey, allowedBranchIds, historyFilters)
   const historyOrders = useMemo(() => {
     const seen = new Set<string>()
     const rows: LiveOrder[] = []
@@ -290,6 +292,12 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
     return rows
   }, [remoteHistory.orders, overrides, rejected, rejectedOrders, grouped])
+
+  // What the table shows and what the tab badge counts are the same list.
+  const visibleHistory = useMemo(
+    () => filterHistoryRows(historyOrders, historyFilters),
+    [historyOrders, historyFilters],
+  )
 
   // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
   const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
@@ -627,7 +635,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
               tab === 'history' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
             }`}
           >
-            {historyOrders.length}
+            {visibleHistory.length}
           </span>
         </button>
       </div>
@@ -741,7 +749,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       ) : (
         <OrdersHistoryTable
-          orders={historyOrders}
+          orders={visibleHistory}
+          filters={historyFilters}
+          onFiltersChange={setHistoryFilters}
           t={t}
           lang={lang}
           onToast={onToast}

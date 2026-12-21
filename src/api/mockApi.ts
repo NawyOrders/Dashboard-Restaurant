@@ -220,14 +220,31 @@ const MOCK_BRANDING: RestaurantBranding = {
   eTag: '"mock-branding-v1"',
 }
 
+// Seed timestamps are anchored to the moment the demo runs: hard-coded dates
+// age out of the history's date filter, and a demo whose "today" holds nothing
+// makes every filter look broken.
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString()
+}
+
+function hoursAgo(hours: number): string {
+  return minutesAgo(hours * 60)
+}
+
+function daysAgo(days: number): string {
+  return hoursAgo(days * 24)
+}
+
 const MOCK_ORDERS: AdminOrderListItem[] = [
-  order('00000000-0000-4000-8000-000000000101', 'ORD-2841', 'منى عبد الله', 148.5, 0, '2026-11-11T09:12:00Z', 2),
-  order('00000000-0000-4000-8000-000000000102', 'ORD-2840', 'Ahmed Hassan', 92, 1, '2026-11-11T09:04:00Z'),
-  order('00000000-0000-4000-8000-000000000103', 'ORD-2839', 'سارة محمود', 214.25, 1, '2026-11-11T08:57:00Z'),
-  order('00000000-0000-4000-8000-000000000104', 'ORD-2838', 'Youssef Ali', 64, 3, '2026-11-11T08:41:00Z'),
-  order('00000000-0000-4000-8000-000000000105', 'ORD-2837', 'نور خالد', 310.75, 5, '2026-11-11T08:20:00Z'),
-  order('00000000-0000-4000-8000-000000000106', 'ORD-2836', 'Mariam Samir', 128, 5, '2026-11-11T08:02:00Z'),
-  order('00000000-0000-4000-8000-000000000107', 'ORD-2835', 'عمر فتحي', 76.5, 6, '2026-11-11T07:45:00Z'),
+  order('00000000-0000-4000-8000-000000000101', 'ORD-2841', 'منى عبد الله', 148.5, 0, minutesAgo(20), 2),
+  order('00000000-0000-4000-8000-000000000102', 'ORD-2840', 'Ahmed Hassan', 92, 1, minutesAgo(55)),
+  order('00000000-0000-4000-8000-000000000103', 'ORD-2839', 'سارة محمود', 214.25, 1, minutesAgo(90), 1, 0),
+  order('00000000-0000-4000-8000-000000000104', 'ORD-2838', 'Youssef Ali', 64, 3, minutesAgo(150), 1, 0),
+  order('00000000-0000-4000-8000-000000000105', 'ORD-2837', 'نور خالد', 310.75, 5, hoursAgo(4)),
+  order('00000000-0000-4000-8000-000000000106', 'ORD-2836', 'Mariam Samir', 128, 5, daysAgo(3), 1, 0),
+  order('00000000-0000-4000-8000-000000000107', 'ORD-2835', 'عمر فتحي', 76.5, 6, daysAgo(9)),
+  order('00000000-0000-4000-8000-000000000108', 'ORD-2834', 'Hala Ibrahim', 180.5, 6, daysAgo(20), 1, 0),
+  order('00000000-0000-4000-8000-000000000109', 'ORD-2833', 'كريم مصطفى', 145, 2, daysAgo(45)),
 ]
 
 function order(
@@ -238,12 +255,13 @@ function order(
   status: number,
   createdAtUtc: string,
   paymentStatus = 1,
+  fulfilmentType = 1,
 ): AdminOrderListItem {
   return {
     orderId,
     orderNumber,
     status,
-    fulfilmentType: 1,
+    fulfilmentType,
     branchId: '00000000-0000-4000-8000-0000000000bb',
     customerName,
     total,
@@ -647,6 +665,11 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       const filtered = orders.filter((item) => {
         if (query.branchId && item.branchId !== query.branchId) return false
         if (query.status != null && item.status !== query.status) return false
+        if (query.search) {
+          const needle = query.search.trim().toLowerCase()
+          const haystack = [item.orderNumber, item.customerName].join(' ').toLowerCase()
+          if (!haystack.includes(needle)) return false
+        }
         if (query.statuses) {
           const wanted = new Set(
             query.statuses
