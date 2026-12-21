@@ -19,9 +19,13 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   7: 'cancelled',
 }
 
-// The statuses the live board shows. Closed (8) is deliberately absent: a
-// received order lives in the history tab, so the board does not ask for it.
-export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5, 6]
+// The statuses the live board can actually show, and nothing else. Accepted (1)
+// belongs here: it is the order the restaurant is working on, and it renders in
+// the preparing column. Completed pickup (6) and Closed (8) are deliberately
+// absent, because both mean the customer has the order and both live in history.
+// Asking for a status the board has no column for only fetches orders that can
+// never appear.
+export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5]
 
 // The history tab asks for every status that can end an order's life on the
 // board - rejected (2), handed to the driver (5), completed pickup (6), cancelled

@@ -58,7 +58,7 @@ describe('the board never loses an order', () => {
     expect(await screen.findByText('Omar')).toBeInTheDocument()
     // It asked for the statuses the board shows - Closed is not one of them, it
     // lives in history - and it kept paging.
-    expect(listOrders.mock.calls[0][0]).toMatchObject({ statuses: '0,1,3,4,5,6' })
+    expect(listOrders.mock.calls[0][0]).toMatchObject({ statuses: '0,1,3,4,5' })
     expect(listOrders.mock.calls.some((call) => call[0]?.pageNumber === 2)).toBe(true)
   })
 

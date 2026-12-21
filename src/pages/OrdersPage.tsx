@@ -214,11 +214,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     return groups
   }, [orders])
 
-  // Every number on this page is counted from the four columns themselves, so
-  // the counter can never disagree with what is on screen. An order whose status
-  // the board does not show is not on the board and is not counted here.
-  const boardCount = COLUMNS.reduce((sum, status) => sum + grouped[status].length, 0)
-
   // The board has exactly four columns and no others. An order whose status this
   // build does not know gets no column: it is counted in the warning line and its
   // raw code goes to the console, so it is reported without inventing UI for it.
@@ -547,12 +542,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-[13px] text-ink-500">{t.liveOrders.subtitle(boardCount)}</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink-700 shadow-card">
-          <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
-          {countNoun(lang, 'orders', boardCount)}
-        </span>
       </div>
 
       <div
@@ -572,13 +562,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
           }`}
         >
           <span>{t.liveOrders.tabLive}</span>
-          <span
-            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tabular-nums ${
-              tab === 'live' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
-            }`}
-          >
-            {boardCount}
-          </span>
         </button>
         <button
           type="button"
