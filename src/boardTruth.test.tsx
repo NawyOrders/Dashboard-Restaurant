@@ -40,7 +40,7 @@ function paged(items: AdminOrderListItem[]): PagedResult<AdminOrderListItem> {
 function api(items: AdminOrderListItem[]): Api {
   return {
     listOrders: vi.fn(async () => paged(items)),
-    getOrderDetails: vi.fn(async () => ({ status: 4, items: [], payment: null }) as never),
+    getOrderDetails: vi.fn(async () => ({ status: 4 }) as never),
     transitionOrderStatus: vi.fn(async () => undefined),
   } as unknown as Api
 }

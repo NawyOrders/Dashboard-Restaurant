@@ -219,15 +219,12 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         const paymentStatus = paymentOverrides[order.id] ?? detail?.payment?.paymentStatus ?? order.paymentStatus
         const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
         if (!detail) return [base]
-        // A detail payload that arrives without its items must not blank the
-        // board: the card keeps its summary count and no lines.
-        const detailItems = detail.items ?? []
         return [{
           ...base,
           customer: detail.customerName?.trim() || order.customer,
           phone: detail.contactPhone ?? undefined,
-          itemCount: detailItems.reduce((sum, item) => sum + item.quantity, 0),
-          lines: detailItems.map((item) => ({
+          itemCount: detail.items.reduce((sum, item) => sum + item.quantity, 0),
+          lines: detail.items.map((item) => ({
             name: item.sizeName ? `${item.itemName} (${item.sizeName})` : item.itemName,
             extras: `×${item.quantity}`,
           })),
