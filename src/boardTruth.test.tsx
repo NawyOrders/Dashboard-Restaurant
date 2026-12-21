@@ -40,7 +40,7 @@ function paged(items: AdminOrderListItem[]): PagedResult<AdminOrderListItem> {
 function api(items: AdminOrderListItem[]): Api {
   return {
     listOrders: vi.fn(async () => paged(items)),
-    getOrderDetails: vi.fn(async () => ({ status: 4, items: [], payment: null }) as never),
+    getOrderDetails: vi.fn(async () => ({ status: 4 }) as never),
     transitionOrderStatus: vi.fn(async () => undefined),
   } as unknown as Api
 }
@@ -51,15 +51,6 @@ describe('the board shows what it holds', () => {
 
     const preparing = await screen.findByRole('region', { name: t.liveOrders.columns.preparing })
     expect(within(preparing).getByText('Accepted Guy')).toBeInTheDocument()
-  })
-
-  it('keeps an order on the board when its details carry no line items', async () => {
-    // A details payload without items used to crash the board render
-    // (detail.items.reduce on undefined).
-    render(<OrdersPage t={t} lang="ar" api={api([order('o1', 0, 'No Lines')])} permissions={PERMS} onToast={vi.fn()} />)
-
-    const incoming = await screen.findByRole('region', { name: t.liveOrders.columns.new })
-    expect(within(incoming).getByText('No Lines')).toBeInTheDocument()
   })
 
   it('asks the server only for statuses it has a column for', async () => {

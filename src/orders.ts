@@ -107,13 +107,12 @@ function formatDisplayOrderId(orderNumber: string | null | undefined, orderId: s
   return `#${raw}`
 }
 
-// The admin list endpoint returns the item count but not the line items, so the
-// table shows the count; the details drawer still fetches the lines.
+// The admin list endpoint does not return line items
 export function mapAdminOrder(item: AdminOrderListItem, lang: Lang): OrderRow {
   return {
     id: formatDisplayOrderId(item.orderNumber, item.orderId),
     customer: item.customerName?.trim() || (lang === 'ar' ? 'عميل' : 'Customer'),
-    items: item.itemCount == null ? '—' : String(item.itemCount),
+    items: '—',
     total: formatOrderTotal(item.total, lang),
     totalValue: item.total,
     status: mapOrderStatus(item.status),

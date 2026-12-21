@@ -1,15 +1,21 @@
-import { STATUS_STYLE, type StatusStyle } from './statusTone'
+import { useMemo } from 'react'
+import { brandSwatchIsSafe, statusStyleFor, type StatusStyle } from './statusTone'
 import type { LiveOrderStatus } from './types'
 
+/** Reads the tenant's brand swatch once, exactly as index.css writes it. */
+export function readBrandSwatch(): string | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null
+  return getComputedStyle(document.documentElement).getPropertyValue('--c-brand-600') || null
+}
+
 /**
- * The one way a component reads what a status looks like.
- *
- * The static map in `statusTone.ts` is the single source of what each status
- * looks like; this hook is the only door to it, so a caller never reaches into
- * the map itself and a future change to how a status resolves has one place to
- * happen. It resolves nothing here: no brand read, no palette logic, no
- * per-tenant decision. The colours are the fixed set.
+ * Resolves a status to its colours, following the rule documented at the top of
+ * statusTone.ts: fixed error red always, the tenant palette only when the brand
+ * swatch is safe to carry a status meaning.
  */
 export function useStatusStyle(): (status: LiveOrderStatus) => StatusStyle {
-  return (status: LiveOrderStatus) => STATUS_STYLE[status] ?? STATUS_STYLE.unknown
+  return useMemo(() => {
+    const brandSafe = brandSwatchIsSafe(readBrandSwatch())
+    return (status: LiveOrderStatus) => statusStyleFor(status, brandSafe)
+  }, [])
 }

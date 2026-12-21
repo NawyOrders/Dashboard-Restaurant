@@ -71,8 +71,6 @@ export interface Api {
   getOrderReceiptHtml(id: string, signal?: AbortSignal): Promise<string>
   acceptOrder(id: string, signal?: AbortSignal): Promise<void>
   rejectOrder(id: string, rejectionReason: string, signal?: AbortSignal): Promise<void>
-  // POST /api/v1/admin/orders/{id}/cancel - accepted, preparing or ready only
-  cancelOrder(id: string, cancellationReason: string | null, signal?: AbortSignal): Promise<void>
   confirmPayment(id: string, signal?: AbortSignal): Promise<void>
   rejectPaymentProof(id: string, rejectionReason: string, signal?: AbortSignal): Promise<void>
   // POST /api/v1/orders/{id}/mark-refunded (RefundRequired -> Refunded)

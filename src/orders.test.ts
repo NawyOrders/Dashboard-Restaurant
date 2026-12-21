@@ -71,15 +71,10 @@ describe('mapAdminOrder', () => {
     const row = mapAdminOrder(item, 'en')
     expect(row.id).toBe('#ORD-2841')
     expect(row.customer).toBe('Mona')
-    expect(row.items).toBe('3')
+    expect(row.items).toBe('—')
     expect(row.status).toBe('rejected')
     expect(row.total).toContain('EGP')
     expect(row.time).not.toBe('—')
-  })
-
-  it('shows a dash when the order has no item count', () => {
-    const row = mapAdminOrder({ ...item, itemCount: null }, 'en')
-    expect(row.items).toBe('—')
   })
 
   it('falls back for missing order number and customer', () => {

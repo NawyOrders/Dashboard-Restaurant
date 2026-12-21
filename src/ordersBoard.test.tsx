@@ -78,11 +78,7 @@ describe('the board never loses an order', () => {
     expect(screen.queryByText('Omar')).not.toBeInTheDocument()
     // Nothing about it reaches the screen; the console is where we see it.
     expect(screen.queryByText(/9/)).not.toBeInTheDocument()
-    // The warning comes from an effect that runs after the board paints, so wait
-    // for it rather than reading the spy on the render frame.
-    await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith('[orders] unknown order status codes from the API:', '9'),
-    )
+    expect(warn).toHaveBeenCalledWith('[orders] unknown order status codes from the API:', '9')
     warn.mockRestore()
   })
 
