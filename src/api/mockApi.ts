@@ -119,6 +119,7 @@ import {
 } from './loyalty'
 import { requireId, validatePaging } from './shared'
 import { validatePaymentMethodUpdate } from './paymentMethods'
+import { ORDER_STATUS_CODES } from '../orders'
 
 // Role ids used by the mock staff directory
 const MOCK_ROLE_IDS = {
@@ -671,11 +672,14 @@ export function createMockApi(options: MockApiOptions = {}): Api {
           if (!haystack.includes(needle)) return false
         }
         if (query.statuses) {
+          // The API takes its enum by name; the demo also accepts the numeric
+          // codes the app uses internally, so both callers behave the same.
           const wanted = new Set(
             query.statuses
               .split(',')
-              .map((part) => Number(part.trim()))
-              .filter((code) => Number.isFinite(code)),
+              .map((part) => part.trim())
+              .map((part) => (/^\d+$/.test(part) ? Number(part) : ORDER_STATUS_CODES[part]))
+              .filter((code): code is number => typeof code === 'number' && Number.isFinite(code)),
           )
           if (!wanted.has(item.status)) return false
         }

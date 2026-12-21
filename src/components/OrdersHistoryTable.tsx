@@ -172,9 +172,16 @@ export function OrdersHistoryTable({ orders, filters, onFiltersChange, t, lang, 
             aria-label={h.allStatuses}
             className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink-700 focus:border-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
           >
+            {/* One option per status the API can return, always offered, even
+                when nothing is in it right now: a filter that hides its own
+                choice looks broken. */}
             <option value="all">{h.allStatuses}</option>
-            <option value="received">{t.liveOrders.receivedDone}</option>
-            <option value="outForDelivery">{t.liveOrders.outForDelivery}</option>
+            <option value="new">{t.liveOrders.columns.new}</option>
+            <option value="accepted">{h.accepted}</option>
+            <option value="preparing">{t.liveOrders.columns.preparing}</option>
+            <option value="ready">{t.liveOrders.columns.ready}</option>
+            <option value="outForDelivery">{t.liveOrders.columns.outForDelivery}</option>
+            <option value="received">{t.liveOrders.columns.deliveredToCustomer}</option>
             <option value="rejected">{t.liveOrders.columns.rejected}</option>
             <option value="cancelled">{t.liveOrders.columns.cancelled}</option>
           </select>
