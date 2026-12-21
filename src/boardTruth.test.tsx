@@ -75,7 +75,7 @@ describe('the board shows what it holds', () => {
     expect(BOARD_STATUS_CODES).not.toContain(6)
   })
 
-  it('renders no live-orders counter at all, only the per-column counts', async () => {
+  it('counts the live tab from the four columns, so the two tabs read alike', async () => {
     render(
       <OrdersPage
         t={t}
@@ -87,15 +87,18 @@ describe('the board shows what it holds', () => {
     )
 
     const liveTab = screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabLive) })
-    await waitFor(() => expect(liveTab).toBeInTheDocument())
+    await waitFor(() => expect(within(liveTab).getByText('3')).toBeInTheDocument())
 
-    // The tab carries the label and no number.
-    expect(within(liveTab).queryByText(/^\d+$/)).not.toBeInTheDocument()
-    // The subtitle line that carried the number is gone.
-    expect(screen.queryByText(/طلبات نشطة/)).not.toBeInTheDocument()
-    // The columns are still on screen with their own counts. Queried again here,
-    // because the first render's column element is replaced once the data lands.
-    expect(screen.getByRole('region', { name: t.liveOrders.columns.new })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: t.liveOrders.columns.ready })).toBeInTheDocument()
+    const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
+    const readyColumn = screen.getByRole('region', { name: t.liveOrders.columns.ready })
+    expect(within(newColumn).getByText('2')).toBeInTheDocument()
+    expect(within(readyColumn).getByText('1')).toBeInTheDocument()
+
+    const tabCount = Number(within(liveTab).getByText(/^\d+$/).textContent)
+    const columnTotal = [t.liveOrders.columns.new, t.liveOrders.columns.preparing, t.liveOrders.columns.ready, t.liveOrders.columns.outForDelivery]
+      .map((name) => screen.getByRole('region', { name }))
+      .map((region) => Number(within(region).getByText(/^\d+$/).textContent))
+      .reduce((sum, value) => sum + value, 0)
+    expect(tabCount).toBe(columnTotal)
   })
 })
