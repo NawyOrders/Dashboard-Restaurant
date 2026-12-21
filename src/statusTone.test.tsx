@@ -7,9 +7,12 @@ import type { LiveOrder, LiveOrderStatus } from './types'
 
 const t = translations.ar
 
+const STATUS_CODES_FIXTURE: Record<LiveOrder['status'], number> = { new: 0, preparing: 3, ready: 4, outForDelivery: 5, deliveredToCustomer: 8, rejected: 2, cancelled: 7, unknown: 9 }
+
 function order(id: string, status: LiveOrderStatus): LiveOrder {
   return {
     id,
+    statusCode: STATUS_CODES_FIXTURE[status],
     customer: 'Omar',
     itemCount: 1,
     fulfilment: 'delivery',
