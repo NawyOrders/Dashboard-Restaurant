@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { OrdersHistoryTable } from './components/OrdersHistoryTable'
 import { translations } from './i18n'
-import { STATUS_STYLE, brandSwatchIsSafe, statusBadgeClass, statusStyleFor } from './statusTone'
+import { STATUS_STYLE, statusBadgeClass } from './statusTone'
 import type { LiveOrder, LiveOrderStatus } from './types'
 
 const t = translations.ar
@@ -49,11 +49,11 @@ describe('status colours', () => {
     }
   })
 
-  it('keeps green for the live positive state only', () => {
+  it('keeps green for the positive end states only', () => {
     const green = (Object.keys(STATUS_STYLE) as LiveOrderStatus[])
       .filter((status) => STATUS_STYLE[status].badge.includes('mint'))
       .sort()
-    expect(green).toEqual(['ready'])
+    expect(green).toEqual(['deliveredToCustomer', 'ready'])
   })
 
   it('renders a rejected order with the red badge and not the green one', () => {
@@ -78,59 +78,8 @@ describe('status colours', () => {
     const received = badges(container, 'deliveredToCustomer')
     expect(received.length).toBeGreaterThan(0)
     for (const badge of received) {
-      // Terminal: its own fixed treatment, never the tenant hue and never red.
+      expect(badge.className).toContain('mint')
       expect(badge.className).not.toContain('error-')
-      expect(badge.className).not.toContain('brand-')
     }
-  })
-})
-
-describe('the brand-aware rule', () => {
-  it('refuses a brand that is red or near-red', () => {
-    // Red, deep orange, maroon, brown: all too close to the error hue.
-    for (const swatch of ['220 38 38', '194 65 12', '127 29 29', '120 53 15']) {
-      expect(brandSwatchIsSafe(swatch)).toBe(false)
-    }
-  })
-
-  it('refuses a brand that is washed out, too dark or too light', () => {
-    expect(brandSwatchIsSafe('156 163 175')).toBe(false) // grey, no hue to trust
-    expect(brandSwatchIsSafe('15 23 42')).toBe(false) // near-black
-    expect(brandSwatchIsSafe('240 249 255')).toBe(false) // near-white
-    expect(brandSwatchIsSafe(null)).toBe(false)
-    expect(brandSwatchIsSafe('not a colour')).toBe(false)
-  })
-
-  it('accepts a green or a blue brand', () => {
-    expect(brandSwatchIsSafe('22 163 74')).toBe(true)
-    expect(brandSwatchIsSafe('37 99 235')).toBe(true)
-  })
-
-  it('never themes the error states, whichever brand is in play', () => {
-    for (const brandSafe of [true, false]) {
-      expect(statusStyleFor('rejected', brandSafe).badge).toContain('error-')
-      expect(statusStyleFor('cancelled', brandSafe).badge).toContain('error-')
-      expect(statusStyleFor('rejected', brandSafe).badge).not.toContain('brand-')
-    }
-  })
-
-  it('uses four separated steps when the brand is safe, and the fixed set when it is not', () => {
-    const live = ['new', 'preparing', 'outForDelivery', 'deliveredToCustomer'] as const
-    const badges = live.map((status) => statusStyleFor(status, true).badge)
-    expect(new Set(badges).size).toBe(badges.length)
-    // The brand carries the two in-kitchen states; delivered-to-driver stays
-    // neutral so it cannot blur into preparing on a same-hue brand, and the
-    // received state stays the fixed mint.
-    for (const status of ['new', 'preparing'] as const) {
-      expect(statusStyleFor(status, true).badge).toContain('brand-')
-      expect(statusStyleFor(status, false).badge).not.toContain('brand-')
-    }
-    expect(statusStyleFor('outForDelivery', true).badge).toBe(statusStyleFor('outForDelivery', false).badge)
-    expect(statusStyleFor('outForDelivery', true).badge).not.toContain('brand-')
-    // Ready stays the fixed positive mint, and the received state is fixed and
-    // terminal, so neither follows the tenant hue.
-    expect(statusStyleFor('ready', true).badge).toBe(statusStyleFor('ready', false).badge)
-    expect(statusStyleFor('deliveredToCustomer', true).badge).toBe(statusStyleFor('deliveredToCustomer', false).badge)
-    expect(statusStyleFor('deliveredToCustomer', true).badge).not.toContain('brand-')
   })
 })
