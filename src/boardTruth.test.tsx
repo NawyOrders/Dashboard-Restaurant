@@ -86,7 +86,6 @@ describe('the board shows what it holds', () => {
       />,
     )
 
-    const newColumn = await screen.findByRole('region', { name: t.liveOrders.columns.new })
     const liveTab = screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabLive) })
     await waitFor(() => expect(liveTab).toBeInTheDocument())
 
@@ -94,7 +93,9 @@ describe('the board shows what it holds', () => {
     expect(within(liveTab).queryByText(/^\d+$/)).not.toBeInTheDocument()
     // The subtitle line that carried the number is gone.
     expect(screen.queryByText(/طلبات نشطة/)).not.toBeInTheDocument()
-    // The columns are still on screen with their own counts.
-    expect(newColumn).toBeInTheDocument()
+    // The columns are still on screen with their own counts. Queried again here,
+    // because the first render's column element is replaced once the data lands.
+    expect(screen.getByRole('region', { name: t.liveOrders.columns.new })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: t.liveOrders.columns.ready })).toBeInTheDocument()
   })
 })
