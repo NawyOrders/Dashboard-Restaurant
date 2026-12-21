@@ -199,10 +199,6 @@ export function OrdersHistoryTable({ orders, filters, onFiltersChange, t, lang, 
                 when nothing is in it right now: a filter that hides its own
                 choice looks broken. */}
             <option value="all">{h.allStatuses}</option>
-            <option value="new">{t.liveOrders.columns.new}</option>
-            <option value="accepted">{h.accepted}</option>
-            <option value="preparing">{t.liveOrders.columns.preparing}</option>
-            <option value="ready">{t.liveOrders.columns.ready}</option>
             <option value="outForDelivery">{t.liveOrders.columns.outForDelivery}</option>
             <option value="received">{t.liveOrders.columns.deliveredToCustomer}</option>
             <option value="rejected">{t.liveOrders.columns.rejected}</option>

@@ -271,15 +271,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       const statusCode = overrides[order.id] ?? order.statusCode ?? 0
       const status = mapLiveOrderStatus(statusCode)
       // A received order is history, not a board card; a rejected one is gone.
-      // An order still being worked on only appears when the status filter asks
-      // for it by name, so picking "New" shows the new orders instead of nothing.
-      if (!status || status === 'unknown') continue
-      const asksForLiveWork =
-        historyFilters.status === 'new' ||
-        historyFilters.status === 'accepted' ||
-        historyFilters.status === 'preparing' ||
-        historyFilters.status === 'ready'
-      if (!asksForLiveWork && (status === 'new' || status === 'preparing' || status === 'ready')) continue
+      if (!status || status === 'new' || status === 'preparing' || status === 'ready' || status === 'unknown') continue
       // A rejection is a history state (Rejected, 2), so it belongs in this
       // list: the order leaves the board, not the product.
       if (seen.has(order.id)) continue
@@ -299,7 +291,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       rows.push(order)
     }
     return rows
-  }, [remoteHistory.orders, overrides, rejected, rejectedOrders, grouped, historyFilters.status])
+  }, [remoteHistory.orders, overrides, rejected, rejectedOrders, grouped])
 
   // What the table shows and what the tab badge counts are the same list.
   const visibleHistory = useMemo(
