@@ -16,18 +16,23 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   // lands once the customer has it. Both mean "the customer received it".
   6: 'deliveredToCustomer',
   8: 'deliveredToCustomer',
+  // Terminal states the board never shows, but history must label correctly.
+  2: 'rejected',
+  7: 'cancelled',
 }
 
 // The statuses the live board shows. Closed (8) is deliberately absent: a
 // received order lives in the history tab, so the board does not ask for it.
 export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5, 6]
 
-// The history tab shows the orders that left the board: handed to the driver
-// (5) and received by the customer (Closed, 8).
-export const HISTORY_STATUS_CODES = [5, 8]
+// The history tab asks for every status that can end an order's life on the
+// board - rejected (2), handed to the driver (5), completed pickup (6), cancelled
+// by the restaurant (7) and received (Closed, 8) - so no order can end up
+// invisible.
+export const HISTORY_STATUS_CODES = [2, 5, 6, 7, 8]
 
-// Rejected (2) and cancelled (7) orders leave the board. Anything else is
-// 'unknown': the order stays visible and is flagged, never dropped.
+// Anything outside this map is a code the backend added that this build does not
+// know: it is logged to the console and never rendered.
 export function mapLiveOrderStatus(code: number): LiveOrderStatus | null {
   return LIVE_STATUS_BY_CODE[code] ?? null
 }

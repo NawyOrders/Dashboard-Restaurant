@@ -2,7 +2,18 @@ export type OrderStatus = 'new' | 'preparing' | 'done'
 
 // 'unknown' is not a backend state: it is what the board shows for an order
 // whose status code this build does not recognise, instead of hiding the order.
-export type LiveOrderStatus = 'new' | 'preparing' | 'ready' | 'outForDelivery' | 'deliveredToCustomer' | 'unknown'
+// 'rejected' (2) and 'cancelled' (7) are terminal: they never sit on the board,
+// they are listed in history with their own label. 'unknown' means the API sent a
+// code this build does not know at all; it is logged, never displayed.
+export type LiveOrderStatus =
+  | 'new'
+  | 'preparing'
+  | 'ready'
+  | 'outForDelivery'
+  | 'deliveredToCustomer'
+  | 'rejected'
+  | 'cancelled'
+  | 'unknown'
 
 export type LiveOrderPayment = 'cash' | 'instapay' | 'wallet'
 

@@ -56,7 +56,7 @@ function formatItemsCell(order: LiveOrder, lang: Lang): string {
 }
 
 function orderStatusLabel(order: LiveOrder, t: T): string {
-  return order.statusCode === 5 ? t.liveOrders.outForDelivery : t.liveOrders.receivedDone
+  return t.liveOrders.columns[order.status]
 }
 
 function csvCell(value: string): string {

@@ -58,6 +58,8 @@ const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badg
   outForDelivery: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
   deliveredToCustomer: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
   unknown: { dot: 'bg-error-600', surface: 'bg-error-50/40', badge: 'bg-error-100 text-error-700' },
+  rejected: { dot: 'bg-stone-400', surface: 'bg-white/90', badge: 'bg-cream-100 text-ink-500' },
+  cancelled: { dot: 'bg-stone-400', surface: 'bg-white/90', badge: 'bg-cream-100 text-ink-500' },
 }
 
 const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
@@ -203,6 +205,8 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       ready: [],
       outForDelivery: [],
       deliveredToCustomer: [],
+      rejected: [],
+      cancelled: [],
       unknown: [],
     }
     for (const order of orders) groups[order.status].push(order)
