@@ -36,7 +36,10 @@ const NEUTRAL: StatusStyle = {
 }
 
 export const STATUS_STYLE: Record<LiveOrderStatus, StatusStyle> = {
-  new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
+  // A new order needs attention, but it is not a warning and not a fault. The
+  // brand palette belongs to the tenant and turns red on a red-branded tenant,
+  // so new orders wear their own fixed blue instead.
+  new: { dot: 'bg-sky-500', surface: 'bg-white/90', badge: 'bg-sky-50 text-sky-800' },
   preparing: { dot: 'bg-gold-500', surface: 'bg-white/90', badge: 'bg-gold-50 text-gold-800' },
   ready: POSITIVE,
   // Handed to the driver is a normal step in the flow, not a warning and not a

@@ -38,15 +38,24 @@ describe('status colours', () => {
     }
   })
 
-  it('never lets the tenant brand colour or the error red into the in-flight statuses', () => {
-    // A red-branded tenant turns every brand-* class red, so the delivered-to-driver
-    // pill must not borrow it, and it must never wear the error red either.
-    for (const status of ['outForDelivery'] as const) {
+  it('never lets the tenant brand colour or the error red into the live statuses', () => {
+    // A red-branded tenant turns every brand-* class red, so a new order and a
+    // delivered-to-driver order must not borrow it, and neither may wear the
+    // error red that rejected and cancelled own.
+    for (const status of ['new', 'outForDelivery'] as const) {
       expect(STATUS_STYLE[status].badge).not.toContain('brand-')
       expect(STATUS_STYLE[status].badge).not.toContain('error-')
       expect(STATUS_STYLE[status].dot).not.toContain('brand-')
       expect(STATUS_STYLE[status].dot).not.toContain('error-')
     }
+  })
+
+  it('keeps the five live states visually distinct from each other', () => {
+    const badges = ['new', 'preparing', 'outForDelivery', 'deliveredToCustomer', 'rejected'].map(
+      (status) => STATUS_STYLE[status as keyof typeof STATUS_STYLE].badge,
+    )
+    expect(new Set(badges).size).toBe(badges.length)
+    expect(STATUS_STYLE.rejected.badge).toBe(STATUS_STYLE.cancelled.badge)
   })
 
   it('keeps green for the positive end states only', () => {
