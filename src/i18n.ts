@@ -308,6 +308,7 @@ export const translations = {
       history: {
         searchPlaceholder: 'ابحث برقم الطلب أو الاسم أو الهاتف',
         allStatuses: 'كل الحالات',
+        accepted: 'مقبول',
         allTypes: 'كل الأنواع',
         allDays: 'كل الأيام',
         today: 'اليوم',
@@ -320,7 +321,7 @@ export const translations = {
         prevPage: 'السابق',
         nextPage: 'التالي',
         pageLabel: (page: number) => `صفحة ${page}`,
-        empty: 'لا توجد طلبات مسلّمة مطابقة للبحث.',
+        empty: 'لا توجد طلبات مطابقة لهذه الفلاتر.',
         cols: {
           order: 'الطلب',
           customer: 'العميل',
@@ -820,6 +821,7 @@ export const translations = {
       history: {
         searchPlaceholder: 'Search by order #, name, or phone',
         allStatuses: 'All statuses',
+        accepted: 'Accepted',
         allTypes: 'All types',
         allDays: 'All days',
         today: 'Today',
@@ -832,7 +834,7 @@ export const translations = {
         prevPage: 'Previous',
         nextPage: 'Next',
         pageLabel: (page: number) => `Page ${page}`,
-        empty: 'No delivered orders match your filters.',
+        empty: 'No orders match these filters.',
         cols: {
           order: 'Order',
           customer: 'Customer',

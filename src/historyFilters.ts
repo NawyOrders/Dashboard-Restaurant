@@ -1,7 +1,16 @@
 import type { LiveOrder } from './types'
 
 // The history toolbar: one search box, one status, one type and one date range.
-export type HistoryStatusFilter = 'all' | 'received' | 'outForDelivery' | 'rejected' | 'cancelled'
+export type HistoryStatusFilter =
+  | 'all'
+  | 'received'
+  | 'outForDelivery'
+  | 'rejected'
+  | 'cancelled'
+  | 'new'
+  | 'accepted'
+  | 'preparing'
+  | 'ready'
 export type HistoryTypeFilter = 'all' | 'delivery' | 'pickup'
 export type HistoryDaysFilter = 'all' | 'today' | '7' | '30'
 
@@ -18,10 +27,16 @@ export const DEFAULT_HISTORY_FILTERS: HistoryFilters = { query: '', status: 'all
 // API has for a finished order: Completed (pickup) and Closed (delivery).
 const STATUS_CODES: Record<HistoryStatusFilter, number[]> = {
   all: [],
+  // Received is the two end states the API has for a finished order: Completed
+  // (pickup) and Closed (delivery).
   received: [6, 8],
   outForDelivery: [5],
   rejected: [2],
   cancelled: [7],
+  new: [0],
+  accepted: [1],
+  preparing: [3],
+  ready: [4],
 }
 
 export function statusCodesFor(filter: HistoryStatusFilter, allCodes: readonly number[]): number[] {
