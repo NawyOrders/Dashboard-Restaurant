@@ -220,14 +220,49 @@ const MOCK_BRANDING: RestaurantBranding = {
   eTag: '"mock-branding-v1"',
 }
 
+// Seed timestamps are anchored to the moment the demo runs. Hard-coded dates
+// age out of the board's and the home dashboard's date windows, which leaves a
+// fresh checkout with zeroed KPIs and an empty Items column.
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString()
+}
+
+function hoursAgo(hours: number): string {
+  return minutesAgo(hours * 60)
+}
+
+// A local calendar date, `days` days before today, as YYYY-MM-DD
+function dateKeyDaysAgo(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+// A line item is a dish, never the customer: naming it after the customer made
+// the home page list people under "Top selling items".
+const MOCK_DISHES = ['شاورما لحم', 'Grilled Chicken', 'كفتة مشوية', 'Mixed Grill', 'فتة باللحم', 'Chicken Shawarma']
+
+function dishFor(orderId: string): string {
+  let sum = 0
+  for (const char of orderId) sum += char.charCodeAt(0)
+  return MOCK_DISHES[sum % MOCK_DISHES.length]
+}
+
 const MOCK_ORDERS: AdminOrderListItem[] = [
-  order('00000000-0000-4000-8000-000000000101', 'ORD-2841', 'منى عبد الله', 148.5, 0, '2026-11-11T09:12:00Z', 2),
-  order('00000000-0000-4000-8000-000000000102', 'ORD-2840', 'Ahmed Hassan', 92, 1, '2026-11-11T09:04:00Z'),
-  order('00000000-0000-4000-8000-000000000103', 'ORD-2839', 'سارة محمود', 214.25, 1, '2026-11-11T08:57:00Z'),
-  order('00000000-0000-4000-8000-000000000104', 'ORD-2838', 'Youssef Ali', 64, 3, '2026-11-11T08:41:00Z'),
-  order('00000000-0000-4000-8000-000000000105', 'ORD-2837', 'نور خالد', 310.75, 5, '2026-11-11T08:20:00Z'),
-  order('00000000-0000-4000-8000-000000000106', 'ORD-2836', 'Mariam Samir', 128, 5, '2026-11-11T08:02:00Z'),
-  order('00000000-0000-4000-8000-000000000107', 'ORD-2835', 'عمر فتحي', 76.5, 6, '2026-11-11T07:45:00Z'),
+  order('00000000-0000-4000-8000-000000000101', 'ORD-2841', 'منى عبد الله', 148.5, 0, minutesAgo(12), 2),
+  order('00000000-0000-4000-8000-000000000102', 'ORD-2840', 'Ahmed Hassan', 92, 1, minutesAgo(28)),
+  order('00000000-0000-4000-8000-000000000103', 'ORD-2839', 'سارة محمود', 214.25, 1, minutesAgo(45)),
+  order('00000000-0000-4000-8000-000000000104', 'ORD-2838', 'Youssef Ali', 64, 3, minutesAgo(62)),
+  order('00000000-0000-4000-8000-000000000105', 'ORD-2837', 'نور خالد', 310.75, 5, minutesAgo(90)),
+  order('00000000-0000-4000-8000-000000000106', 'ORD-2836', 'Mariam Samir', 128, 5, minutesAgo(130)),
+  order('00000000-0000-4000-8000-000000000107', 'ORD-2835', 'عمر فتحي', 76.5, 6, hoursAgo(26)),
+  // Yesterday's trade, so the day-over-day deltas on the home cards read as
+  // real percentages instead of a four-digit jump off a single order.
+  order('00000000-0000-4000-8000-000000000108', 'ORD-2834', 'Hala Ibrahim', 180.5, 6, hoursAgo(27)),
+  order('00000000-0000-4000-8000-000000000109', 'ORD-2833', 'كريم مصطفى', 145, 6, hoursAgo(29)),
+  order('00000000-0000-4000-8000-000000000110', 'ORD-2832', 'Dina Fouad', 210, 6, hoursAgo(31)),
 ]
 
 function order(
@@ -244,7 +279,10 @@ function order(
     orderNumber,
     status,
     fulfilmentType: 1,
-    branchId: '00000000-0000-4000-8000-0000000000bb',
+    // Must be one of the demo branches in branchScope.demo.ts: the home
+    // overview is branch-scoped, so an order on an unknown branch is dropped
+    // and every KPI reads zero while the table below it stays full.
+    branchId: '00000000-0000-4000-8000-00000000d101',
     customerName,
     total,
     vatAmount: Math.round(total * 0.14 * 100) / 100,
@@ -354,8 +392,8 @@ const MOCK_REPORTS: Record<ReportRange, ReportsSummary> = {
     orders: 148,
     averageOrder: 84.3,
     netProfit: 3820,
-    dateFrom: '2026-11-01',
-    dateTo: '2026-11-01',
+    dateFrom: dateKeyDaysAgo(0),
+    dateTo: dateKeyDaysAgo(0),
     payments: payments(71, 47, 30),
     peakHours: PEAK_HOURS,
     bestSellers: scaledSellers(0.13, 0.13),
@@ -367,8 +405,8 @@ const MOCK_REPORTS: Record<ReportRange, ReportsSummary> = {
     orders: 1284,
     averageOrder: 37.6,
     netProfit: 14820,
-    dateFrom: '2026-10-06',
-    dateTo: '2026-11-01',
+    dateFrom: dateKeyDaysAgo(6),
+    dateTo: dateKeyDaysAgo(0),
     payments: payments(616, 411, 257),
     peakHours: PEAK_HOURS,
     bestSellers: scaledSellers(1, 1),
@@ -380,8 +418,8 @@ const MOCK_REPORTS: Record<ReportRange, ReportsSummary> = {
     orders: 6420,
     averageOrder: 38.7,
     netProfit: 76820,
-    dateFrom: '2026-10-01',
-    dateTo: '2026-11-01',
+    dateFrom: dateKeyDaysAgo(29),
+    dateTo: dateKeyDaysAgo(0),
     payments: payments(3082, 2054, 1284),
     peakHours: PEAK_HOURS,
     bestSellers: scaledSellers(5, 5),
@@ -693,7 +731,7 @@ export function createMockApi(options: MockApiOptions = {}): Api {
             orderItemId: `${target.orderId}-i1`,
             menuItemId: 'm1',
             itemSizeId: null,
-            itemName: target.customerName ?? 'Order',
+            itemName: dishFor(target.orderId),
             sizeName: null,
             unitPrice: target.total,
             quantity: 1,

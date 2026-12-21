@@ -666,7 +666,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                       t={t}
                       lang={lang}
                       orders={orders}
-                      api={remoteApi}
+                      api={remoteApi ?? featureApi}
                       state={ordersApi ? remote.state : 'ready'}
                       query=""
                       brandName={brandName}
