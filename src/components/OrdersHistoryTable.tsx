@@ -4,7 +4,7 @@ import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
 import { countNoun } from '../plural'
 import { useStatusStyle } from '../useStatusStyle'
-import type { LiveOrder, LiveOrderPayment } from '../types'
+import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 
 type Props = {
   orders: LiveOrder[]
@@ -108,8 +108,17 @@ function useCompactLayout(): boolean {
   return compact
 }
 
+// The history list carries one fixed pair of colours, the same on every tenant:
+// the customer received it is green, and a rejected order is the error red.
+// Everything else keeps exactly the colour it has today.
+const HISTORY_BADGE: Partial<Record<LiveOrderStatus, string>> = {
+  deliveredToCustomer: 'bg-mint-100 text-[#176B4B]',
+  rejected: 'bg-error-50 text-error-700 ring-1 ring-error-200',
+}
+
 export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: Props) {
   const styleFor = useStatusStyle()
+  const badgeFor = (status: LiveOrderStatus) => HISTORY_BADGE[status] ?? styleFor(status).badge
   const h = t.liveOrders.history
   const compact = useCompactLayout()
   const [query, setQuery] = useState('')
@@ -278,7 +287,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                       )}
 
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${styleFor(order.status).badge}`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeFor(order.status)}`}
                       >
                         {orderStatusLabel(order, t)}
                       </span>
@@ -393,7 +402,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${styleFor(order.status).badge}`}
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${badgeFor(order.status)}`}
                           >
                             {orderStatusLabel(order, t)}
                           </span>
