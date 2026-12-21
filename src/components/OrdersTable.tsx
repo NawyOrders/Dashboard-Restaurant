@@ -1,5 +1,5 @@
 import type { T } from '../i18n'
-import type { OrderRow, OrderStatus } from '../types'
+import type { LiveOrderStatus, OrderRow } from '../types'
 import { statusOf } from '../orders'
 import { StatusBadge } from './StatusBadge'
 import { ArrowLeftIcon, ArrowRightIcon, ClipboardIcon, SearchXIcon } from '../icons'
@@ -7,7 +7,7 @@ import { ArrowLeftIcon, ArrowRightIcon, ClipboardIcon, SearchXIcon } from '../ic
 type Props = {
   t: T
   orders: OrderRow[]
-  statuses: Record<string, OrderStatus>
+  statuses: Record<string, LiveOrderStatus>
   query: string
   state?: 'loading' | 'ready' | 'error'
   onRetry?: () => void
@@ -25,7 +25,7 @@ export function OrdersTable({
   onSelect,
   onViewAll,
 }: Props) {
-  const { title, viewAll, cols, status } = t.orders
+  const { title, viewAll, cols } = t.orders
   const isRtl = t.dir === 'rtl'
   const Arrow = isRtl ? ArrowLeftIcon : ArrowRightIcon
   const queryActive = query.trim().length > 0
@@ -131,7 +131,7 @@ export function OrdersTable({
                         <bdi>{row.total}</bdi>
                       </td>
                       <td className="px-2 py-3">
-                        <StatusBadge status={current} label={status[current]} size="xs" />
+                        <StatusBadge status={current} label={t.liveOrders.columns[current]} size="xs" />
                       </td>
                     </tr>
                   )
@@ -153,7 +153,7 @@ export function OrdersTable({
                   >
                     <span className="flex w-full flex-wrap items-center justify-between gap-2">
                       <bdi className="text-[13px] font-bold tabular-nums text-ink-900">{row.id}</bdi>
-                      <StatusBadge status={current} label={status[current]} size="xs" />
+                      <StatusBadge status={current} label={t.liveOrders.columns[current]} size="xs" />
                     </span>
                     <span className="mt-1.5 block w-full break-words text-[13px] font-semibold leading-5 text-ink-900">{row.customer}</span>
                     <span className="mt-0.5 block w-full break-words text-xs leading-5 text-ink-500">{row.items}</span>

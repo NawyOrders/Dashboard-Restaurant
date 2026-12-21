@@ -6,7 +6,7 @@ import { loadHomeOverview } from '../homeOverview'
 import { bucketDays, type HomeOverview } from '../reportsFromOrders'
 import { numberLocale, statusOf } from '../orders'
 import type { Lang, T } from '../i18n'
-import type { OrderRow, OrderStatus, SectionKey } from '../types'
+import type { OrderRow, SectionKey } from '../types'
 import type { OrdersLoadState } from '../useOrders'
 import { BrandLogo } from '../components/BrandLogo'
 import { StatCard } from '../components/StatCard'
@@ -158,8 +158,16 @@ export default function HomePage({
     },
   ]
 
-  const statusCounts: Record<OrderStatus, number> = { new: 0, preparing: 0, done: 0 }
-  for (const row of orders) statusCounts[statusOf(row, {})] += 1
+  // The widget keeps its three buckets, but they are counted from the real
+  // statuses: only the positive ends of the flow count as done, so a rejected
+  // or cancelled order never lands in the green bucket.
+  const statusCounts: Record<'new' | 'preparing' | 'done', number> = { new: 0, preparing: 0, done: 0 }
+  for (const row of orders) {
+    const status = statusOf(row, {})
+    if (status === 'new') statusCounts.new += 1
+    else if (status === 'preparing') statusCounts.preparing += 1
+    else if (status === 'ready' || status === 'outForDelivery' || status === 'deliveredToCustomer') statusCounts.done += 1
+  }
   const totalOrders = orders.length || 1
   const Arrow = t.dir === 'rtl' ? ArrowLeftIcon : ArrowRightIcon
 
