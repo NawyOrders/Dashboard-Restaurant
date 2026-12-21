@@ -752,6 +752,18 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       target.status = 2
     },
 
+    // Mirrors the reference: only an accepted, preparing or ready order can be
+    // cancelled; anything else is refused by the server.
+    async cancelOrder(id: string, cancellationReason: string | null, signal?: AbortSignal): Promise<void> {
+      await guard(signal)
+      if (!id.trim()) throw new ApiError('validation')
+      const target = orders.find((item) => item.orderId === id)
+      if (!target) throw new ApiError('notFound')
+      if (![1, 3, 4].includes(target.status)) throw new ApiError('validation')
+      if (cancellationReason && cancellationReason.length > 1000) throw new ApiError('validation')
+      target.status = 7
+    },
+
     // Mirrors the reference: non-cash needs ProofSubmitted (2), cash needs CashDue (0)
     async confirmPayment(id: string, signal?: AbortSignal): Promise<void> {
       await guard(signal)
