@@ -56,8 +56,31 @@ function formatItemsCell(order: LiveOrder, lang: Lang): string {
   return '—'
 }
 
+// A row shows the status the API actually gave the order, not a collapsed
+// bucket: Accepted reads Accepted, not Preparing. Completed and Closed are the
+// two end states the product calls "customer received".
 function orderStatusLabel(order: LiveOrder, t: T): string {
-  return t.liveOrders.columns[order.status]
+  switch (order.statusCode) {
+    case 0:
+      return t.liveOrders.columns.new
+    case 1:
+      return t.liveOrders.history.accepted
+    case 2:
+      return t.liveOrders.columns.rejected
+    case 3:
+      return t.liveOrders.columns.preparing
+    case 4:
+      return t.liveOrders.columns.ready
+    case 5:
+      return t.liveOrders.columns.outForDelivery
+    case 6:
+    case 8:
+      return t.liveOrders.columns.deliveredToCustomer
+    case 7:
+      return t.liveOrders.columns.cancelled
+    default:
+      return t.liveOrders.columns.unknown
+  }
 }
 
 function csvCell(value: string): string {

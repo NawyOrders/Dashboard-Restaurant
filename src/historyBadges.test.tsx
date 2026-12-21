@@ -6,11 +6,13 @@ import type { LiveOrder } from './types'
 
 const t = translations.en
 
+const STATUS_CODES_FIXTURE: Record<LiveOrder['status'], number> = { new: 0, preparing: 3, ready: 4, outForDelivery: 5, deliveredToCustomer: 8, rejected: 2, cancelled: 7, unknown: 9 }
+
 function order(id: string, status: LiveOrder['status']): LiveOrder {
   return {
     id,
     orderId: id,
-    statusCode: 8,
+    statusCode: STATUS_CODES_FIXTURE[status],
     customer: 'Customer ' + id,
     itemCount: 2,
     fulfilment: 'pickup',
