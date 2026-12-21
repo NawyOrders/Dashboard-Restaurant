@@ -45,9 +45,22 @@ function transitionErrorText(caught: unknown, t: T, _lang: Lang): string {
     if (caught.code === 'conflict') return t.liveOrders.transitionConflict
     if (caught.code === 'forbidden' || caught.code === 'unauthorized') return t.liveOrders.transitionForbidden
     if (caught.code === 'notFound') return t.liveOrders.transitionMissing
+    // These say different things, because they leave the order in different
+    // places: a timeout or a dropped connection may or may not have been
+    // applied, while a rejection means the server refused it.
+    if (caught.code === 'timeout') return t.liveOrders.transitionTimeout
+    if (caught.code === 'network') return t.liveOrders.transitionNetwork
+    if (caught.code === 'validation') return t.liveOrders.transitionInvalid
+    if (caught.code === 'rateLimited') return t.liveOrders.transitionBusy
+    if (caught.code === 'service') return t.liveOrders.transitionServerError
   }
   return t.liveOrders.transitionError
 }
+
+// A failure that does not prove the server refused the change: the request may
+// have been applied and the answer lost. Only these are worth re-reading the
+// order for.
+const AMBIGUOUS_FAILURES = new Set(['timeout', 'network', 'service', 'rateLimited'])
 
 // The live board stops at the driver handover. A received order is history.
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery']
@@ -248,7 +261,19 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
   const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
 
-  const run = async (order: LiveOrder, action: () => Promise<void>, apply: () => void, toast: string): Promise<boolean> => {
+  // One mutation per order at a time, tracked outside React state so a second
+  // tap in the same frame cannot send a second request and race the first.
+  const inFlightRef = useRef<Set<string>>(new Set())
+
+  const run = async (
+    order: LiveOrder,
+    action: () => Promise<void>,
+    apply: () => void,
+    toast: string,
+    targetCode?: number,
+  ): Promise<boolean> => {
+    if (inFlightRef.current.has(order.id)) return false
+    inFlightRef.current.add(order.id)
     setError(null)
     setPending((current) => ({ ...current, [order.id]: true }))
     try {
@@ -258,16 +283,43 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       onToast(toast)
       return true
     } catch (caught) {
+      // The mutation is never tied to the board's refresh controller, so a
+      // refetch landing mid-flight cannot cancel it. What can still happen is a
+      // lost answer: the change landed on the server and the reply did not.
+      if (targetCode != null && caught instanceof ApiError && AMBIGUOUS_FAILURES.has(caught.code) && order.orderId) {
+        const settled = await readBackTransition(order.orderId, targetCode)
+        if (settled === 'applied') {
+          apply()
+          onOrdersChanged?.()
+          onToast(toast)
+          return true
+        }
+        // Not applied, or we could not tell: refresh so the board shows the
+        // server's own state, then say what actually happened.
+        onOrdersChanged?.()
+      }
       // Say what the server said. A rejected transition and a permission problem
       // are not the same thing, and the generic line hides both.
       setError(transitionErrorText(caught, t, lang))
       return false
     } finally {
+      inFlightRef.current.delete(order.id)
       setPending((current) => {
         const updated = { ...current }
         delete updated[order.id]
         return updated
       })
+    }
+  }
+
+  // Did the change land even though the answer did not? Ask the server for the
+  // order's own status instead of guessing.
+  const readBackTransition = async (orderId: string, targetCode: number): Promise<'applied' | 'not-applied' | 'unknown'> => {
+    try {
+      const fresh = await api.getOrderDetails(orderId)
+      return fresh.status === targetCode ? 'applied' : 'not-applied'
+    } catch {
+      return 'unknown'
     }
   }
 
@@ -277,6 +329,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       () => api.acceptOrder(order.orderId ?? order.id),
       () => setOverrides((current) => ({ ...current, [order.id]: 1 })),
       t.liveOrders.moved,
+      1,
     )
 
   // The API requires a non-empty rejection reason, collected by the dialog.
@@ -463,6 +516,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       () => api.transitionOrderStatus(order.orderId ?? order.id, next),
       () => setOverrides((current) => ({ ...current, [order.id]: next })),
       t.liveOrders.moved,
+      next,
     )
   }
 
