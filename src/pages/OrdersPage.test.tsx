@@ -487,6 +487,60 @@ describe('live orders board', () => {
     expect(within(newColumn).getByRole('heading', { name: 'منى عبد الله' })).toBeInTheDocument()
   })
 
+  it('keeps the dialog, the typed reason and a specific message when the server refuses the rejection', async () => {
+    const { api, onToast, user } = setup()
+    vi.spyOn(api, 'rejectOrder').mockRejectedValueOnce(new ApiError('validation'))
+
+    const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
+    const card = (await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).closest('article')
+    if (!card) return
+
+    await user.click(within(card).getByRole('button', { name: t.liveOrders.reject }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), 'خارج نطاق التوصيل')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.reject }))
+
+    // The order was already accepted or rejected: say that, do not offer a retry
+    // that cannot work, and do not make the person type the reason again.
+    expect(await within(dialog).findByText(t.liveOrders.rejectNoLongerAllowed)).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox')).toHaveValue('خارج نطاق التوصيل')
+    expect(onToast).not.toHaveBeenCalled()
+  })
+
+  it('moves a rejected order off the board and into history, not out of the product', async () => {
+    const { user } = setup()
+
+    const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
+    const card = (await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).closest('article')
+    if (!card) return
+
+    await user.click(within(card).getByRole('button', { name: t.liveOrders.reject }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), 'خارج نطاق التوصيل')
+    await user.click(within(dialog).getByRole('button', { name: t.liveOrders.reject }))
+    await waitFor(() => expect(within(newColumn).queryByRole('heading', { name: 'منى عبد الله' })).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
+    expect(await within(historySection).findByText('منى عبد الله')).toBeInTheDocument()
+    expect(within(historySection).getAllByText(t.liveOrders.columns.rejected).length).toBeGreaterThan(0)
+  })
+
+  it('names the action in the dialog title and the field in the label', async () => {
+    const { user } = setup()
+    const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
+    const card = (await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).closest('article')
+    if (!card) return
+
+    await user.click(within(card).getByRole('button', { name: t.liveOrders.reject }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: t.liveOrders.rejectOrderTitle })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(t.liveOrders.rejectReasonPrompt)).toBeInTheDocument()
+    // The same words twice was the bug: the title is the action, the label the field.
+    expect(t.liveOrders.rejectOrderTitle).not.toBe(t.liveOrders.rejectReasonPrompt)
+  })
+
   it('advances an accepted order through preparing and ready with the state-machine codes', async () => {
     const { api, user } = setup()
     const transition = vi.spyOn(api, 'transitionOrderStatus')

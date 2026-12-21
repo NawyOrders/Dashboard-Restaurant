@@ -63,6 +63,20 @@ function transitionErrorText(caught: unknown, t: T, _lang: Lang): string {
 // order for.
 const AMBIGUOUS_FAILURES = new Set(['timeout', 'network', 'service', 'rateLimited'])
 
+// A rejection fails for reasons a transition does not: the order may already
+// have been accepted or rejected, and the answer to "why did nothing happen"
+// has to say so.
+function rejectionErrorText(caught: unknown, t: T): string {
+  if (caught instanceof ApiError) {
+    if (caught.code === 'validation' || caught.code === 'conflict') return t.liveOrders.rejectNoLongerAllowed
+    if (caught.code === 'notFound') return t.liveOrders.transitionMissing
+    if (caught.code === 'forbidden' || caught.code === 'unauthorized') return t.liveOrders.transitionForbidden
+    if (caught.code === 'network') return t.liveOrders.rejectNetwork
+    if (caught.code === 'timeout') return t.liveOrders.rejectTimeout
+  }
+  return t.liveOrders.rejectServerError
+}
+
 // The live board stops at the driver handover. A received order is history.
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery']
 
@@ -108,6 +122,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   const { state, orders: remoteOrders, reload } = remoteLive
   const [overrides, setOverrides] = useState<Record<string, number>>({})
   const [rejected, setRejected] = useState<string[]>([])
+  // A rejected order leaves the board but must not vanish: it goes straight to
+  // history with its red state, before the next fetch catches up.
+  const [rejectedOrders, setRejectedOrders] = useState<LiveOrder[]>([])
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
@@ -243,22 +260,32 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       const status = mapLiveOrderStatus(statusCode)
       // A received order is history, not a board card; a rejected one is gone.
       if (!status || status === 'new' || status === 'preparing' || status === 'ready' || status === 'unknown') continue
-      if (rejected.includes(order.id) || seen.has(order.id)) continue
+      // A rejection is a history state (Rejected, 2), so it belongs in this
+      // list: the order leaves the board, not the product.
+      if (seen.has(order.id)) continue
       seen.add(order.id)
       rows.push({ ...order, statusCode, status })
     }
     // An order this session just marked received is in history straight away,
     // even before the history fetch comes back with it.
+    for (const order of rejectedOrders) {
+      if (seen.has(order.id)) continue
+      seen.add(order.id)
+      rows.push(order)
+    }
     for (const order of grouped.outForDelivery) {
       if (rejected.includes(order.id) || seen.has(order.id)) continue
       seen.add(order.id)
       rows.push(order)
     }
     return rows
-  }, [remoteHistory.orders, overrides, rejected, grouped])
+  }, [remoteHistory.orders, overrides, rejected, rejectedOrders, grouped])
 
   // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
   const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
+  // What the server said about the last attempt, shown in the dialog so the
+  // typed reason is not thrown away by a failed request.
+  const [rejectError, setRejectError] = useState<string | null>(null)
 
   // One mutation per order at a time, tracked outside React state so a second
   // tap in the same frame cannot send a second request and race the first.
@@ -332,25 +359,44 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     )
 
   // The API requires a non-empty rejection reason, collected by the dialog.
-  const reject = (order: LiveOrder) => setReasonRequest({ kind: 'order', order })
+  const reject = (order: LiveOrder) => {
+    setRejectError(null)
+    setReasonRequest({ kind: 'order', order })
+  }
 
-  const submitRejection = (reason: string) => {
+  const submitRejection = async (reason: string) => {
     const request = reasonRequest
-    setReasonRequest(null)
     if (!request) return
-    if (request.kind === 'order') {
-      void run(
-        request.order,
-        () => api.rejectOrder(request.order.orderId ?? request.order.id, reason),
-        () => {
-          setRejected((current) => [...current, request.order.id])
-          setReviewOrderId((current) => (current === request.order.id ? null : current))
-        },
-        t.liveOrders.rejected,
-      )
-      return
+    const order = request.order
+    const id = order.orderId ?? order.id
+    setRejectError(null)
+    setPending((current) => ({ ...current, [order.id]: true }))
+    try {
+      if (request.kind === 'order') {
+        await api.rejectOrder(id, reason)
+        setRejected((current) => [...current, order.id])
+        setRejectedOrders((current) => [...current, { ...order, status: 'rejected', statusCode: 2 }])
+        setReviewOrderId((current) => (current === order.id ? null : current))
+        onOrdersChanged?.()
+        onToast(t.liveOrders.rejected)
+      } else {
+        await api.rejectPaymentProof(id, reason)
+        setPaymentOverrides((current) => ({ ...current, [order.id]: 4 }))
+        onOrdersChanged?.()
+        onToast(t.liveOrders.proofRejectedToast)
+        setReviewOrderId((current) => (current === order.id ? null : current))
+      }
+      setReasonRequest(null)
+    } catch (caught) {
+      // Keep the dialog and the typed reason: a retry should not start over.
+      setRejectError(rejectionErrorText(caught, t))
+    } finally {
+      setPending((current) => {
+        const updated = { ...current }
+        delete updated[order.id]
+        return updated
+      })
     }
-    void rejectProof(request.order, reason)
   }
 
   const reviewOrder = useMemo(
@@ -451,26 +497,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
   }
 
-  const rejectProofFromDrawer = (order: LiveOrder) => setReasonRequest({ kind: 'proof', order })
-
-  const rejectProof = async (order: LiveOrder, reason: string) => {
-    setDrawerError(null)
-    setPending((current) => ({ ...current, [order.id]: true }))
-    try {
-      await api.rejectPaymentProof(order.orderId ?? order.id, reason)
-      setPaymentOverrides((current) => ({ ...current, [order.id]: 4 }))
-      onOrdersChanged?.()
-      onToast(t.liveOrders.proofRejectedToast)
-      setReviewOrderId((current) => (current === order.id ? null : current))
-    } catch {
-      setDrawerError(t.liveOrders.transitionError)
-    } finally {
-      setPending((current) => {
-        const updated = { ...current }
-        delete updated[order.id]
-        return updated
-      })
-    }
+  const rejectProofFromDrawer = (order: LiveOrder) => {
+    setRejectError(null)
+    setReasonRequest({ kind: 'proof', order })
   }
 
   const markRefundedFromDrawer = async (order: LiveOrder) => {
@@ -705,7 +734,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
 
       <ReasonDialog
         open={reasonRequest !== null}
-        title={reasonRequest?.kind === 'proof' ? t.liveOrders.proofReasonPrompt : t.liveOrders.rejectReasonPrompt}
+        title={reasonRequest?.kind === 'proof' ? t.liveOrders.rejectProofTitle : t.liveOrders.rejectOrderTitle}
         label={reasonRequest?.kind === 'proof' ? t.liveOrders.proofReasonPrompt : t.liveOrders.rejectReasonPrompt}
         confirmLabel={reasonRequest?.kind === 'proof' ? t.liveOrders.rejectProof : t.liveOrders.reject}
         cancelLabel={t.actions.cancel}
@@ -714,7 +743,11 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         tooLongMessage={t.liveOrders.reasonTooLong}
         maxLength={1000}
         busy={reasonRequest ? Boolean(pending[reasonRequest.order.id]) : false}
-        onCancel={() => setReasonRequest(null)}
+        serverError={rejectError}
+        onCancel={() => {
+          setReasonRequest(null)
+          setRejectError(null)
+        }}
         onConfirm={submitRejection}
       />
 

@@ -35,7 +35,9 @@ export function Modal({ open, onClose, title, subtitle, closeLabel, children, fo
     const previouslyFocused = document.activeElement as HTMLElement | null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    closeRef.current?.focus()
+    // A field inside the panel that asked for autoFocus keeps it; the close
+    // button is only the landing place when nothing else claimed focus.
+    if (!panelRef.current?.contains(document.activeElement)) closeRef.current?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
