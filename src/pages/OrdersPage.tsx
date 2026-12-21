@@ -5,7 +5,6 @@ import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { OrdersHistoryTable } from '../components/OrdersHistoryTable'
 import { PaymentReviewDrawer } from '../components/PaymentReviewDrawer'
 import { ReasonDialog } from '../components/ReasonDialog'
-import { CancelDialog } from '../components/CancelDialog'
 import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
@@ -78,18 +77,6 @@ function rejectionErrorText(caught: unknown, t: T): string {
   return t.liveOrders.rejectServerError
 }
 
-// A cancel fails for its own reasons, and each one has its own sentence.
-function cancelErrorText(caught: unknown, t: T): string {
-  if (caught instanceof ApiError) {
-    if (caught.code === 'validation' || caught.code === 'conflict') return t.liveOrders.cancelNoLongerAllowed
-    if (caught.code === 'notFound') return t.liveOrders.transitionMissing
-    if (caught.code === 'forbidden' || caught.code === 'unauthorized') return t.liveOrders.transitionForbidden
-    if (caught.code === 'network') return t.liveOrders.cancelNetwork
-    if (caught.code === 'timeout') return t.liveOrders.cancelTimeout
-  }
-  return t.liveOrders.cancelServerError
-}
-
 // The live board stops at the driver handover. A received order is history.
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery']
 
@@ -107,7 +94,6 @@ function PaymentIcon({ method, className }: { method: LiveOrderPayment; classNam
 export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, presence, permissions = [], onOrdersChanged, refreshKey = 0 }: OrdersPageProps) {
   const canAccept = can(permissions, PERMISSIONS.ordersAccept)
   const canReject = can(permissions, PERMISSIONS.ordersReject)
-  const canCancel = can(permissions, PERMISSIONS.ordersCancel)
   const canUpdateStatus = can(permissions, PERMISSIONS.ordersStatusUpdate)
   const canViewReceipt = can(permissions, PERMISSIONS.paymentsView)
   const canConfirmProof = can(permissions, PERMISSIONS.paymentsProofConfirm)
@@ -139,11 +125,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   // A rejected order leaves the board but must not vanish: it goes straight to
   // history with its red state, before the next fetch catches up.
   const [rejectedOrders, setRejectedOrders] = useState<LiveOrder[]>([])
-  // Cancelled orders leave the board the same way a rejection does.
-  const [cancelled, setCancelled] = useState<string[]>([])
-  const [cancelledOrders, setCancelledOrders] = useState<LiveOrder[]>([])
-  const [cancelRequest, setCancelRequest] = useState<LiveOrder | null>(null)
-  const [cancelError, setCancelError] = useState<string | null>(null)
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
@@ -214,7 +195,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         // An unknown status keeps the order on the board, flagged, instead of
         // deleting it. Only an explicit rejection in this session removes one.
         const status = mapLiveOrderStatus(statusCode) ?? 'unknown'
-        if (rejected.includes(order.id) || cancelled.includes(order.id)) return []
+        if (rejected.includes(order.id)) return []
         const detail = details[order.id]
         const paymentStatus = paymentOverrides[order.id] ?? detail?.payment?.paymentStatus ?? order.paymentStatus
         const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
@@ -232,7 +213,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
             paymentStatus === 3 || (paymentOverrides[order.id] === undefined && detail.payment?.paymentStatus === 3),
         }]
       }),
-    [remoteOrders, overrides, rejected, cancelled, paymentOverrides, details],
+    [remoteOrders, overrides, rejected, paymentOverrides, details],
   )
 
   // Count from the merged board (optimistic overrides included) so the // subtitle drops
@@ -294,7 +275,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     }
     // An order this session just marked received is in history straight away,
     // even before the history fetch comes back with it.
-    for (const order of [...rejectedOrders, ...cancelledOrders]) {
+    for (const order of rejectedOrders) {
       if (seen.has(order.id)) continue
       seen.add(order.id)
       rows.push(order)
@@ -305,7 +286,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       rows.push(order)
     }
     return rows
-  }, [remoteHistory.orders, overrides, rejected, rejectedOrders, cancelledOrders, grouped])
+  }, [remoteHistory.orders, overrides, rejected, rejectedOrders, grouped])
 
   // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
   const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
@@ -416,36 +397,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     } catch (caught) {
       // Keep the dialog and the typed reason: a retry should not start over.
       setRejectError(rejectionErrorText(caught, t))
-    } finally {
-      setPending((current) => {
-        const updated = { ...current }
-        delete updated[order.id]
-        return updated
-      })
-    }
-  }
-
-  const openCancel = (order: LiveOrder) => {
-    setCancelError(null)
-    setCancelRequest(order)
-  }
-
-  const submitCancel = async (reason: string) => {
-    const order = cancelRequest
-    if (!order) return
-    const id = order.orderId ?? order.id
-    setCancelError(null)
-    setPending((current) => ({ ...current, [order.id]: true }))
-    try {
-      await api.cancelOrder(id, reason)
-      setCancelled((current) => [...current, order.id])
-      setCancelledOrders((current) => [...current, { ...order, status: 'cancelled', statusCode: 7 }])
-      setReviewOrderId((current) => (current === order.id ? null : current))
-      setCancelRequest(null)
-      onOrdersChanged?.()
-      onToast(t.liveOrders.cancelDone)
-    } catch (caught) {
-      setCancelError(cancelErrorText(caught, t))
     } finally {
       setPending((current) => {
         const updated = { ...current }
@@ -747,7 +698,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
                         isPending={Boolean(pending[order.id])}
                         canAccept={canAccept}
                         canReject={canReject}
-
                         canViewReceipt={canViewReceipt}
                         canReviewPayment={canAccept || canConfirmProof || canRejectProof}
                         onOpenDetails={() => openReviewDrawer(order)}
@@ -764,8 +714,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
                         lang={lang}
                         isPending={Boolean(pending[order.id])}
                         canAdvance={canUpdateStatus}
-                        canCancel={canCancel}
-                        onCancel={() => openCancel(order)}
                         onOpenDetails={() => openReviewDrawer(order)}
                         onAdvance={() => void advance(order)}
                       />
@@ -815,27 +763,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
           setRejectError(null)
         }}
         onConfirm={submitRejection}
-      />
-
-      <CancelDialog
-        open={cancelRequest !== null}
-        title={t.liveOrders.cancelTitle}
-        reasonLabel={t.liveOrders.cancelReasonLabel}
-        requiredMessage={t.liveOrders.cancelReasonRequired}
-        noteLabel={t.liveOrders.cancelNoteLabel}
-        noteHint={t.liveOrders.cancelNoteHint}
-        reasons={t.liveOrders.cancelReasons}
-        order={cancelRequest ? `${cancelRequest.id} · ${cancelRequest.customer}` : ''}
-        confirmLabel={t.liveOrders.cancelConfirm}
-        cancelLabel={t.actions.cancel}
-        closeLabel={t.actions.close}
-        busy={cancelRequest ? Boolean(pending[cancelRequest.id]) : false}
-        serverError={cancelError}
-        onCancel={() => {
-          setCancelRequest(null)
-          setCancelError(null)
-        }}
-        onConfirm={(reason) => void submitCancel(reason)}
       />
 
       <PaymentReviewDrawer
@@ -1023,23 +950,20 @@ function DetailedOrderCard({ order, t, lang, isPending, canAccept, canReject, ca
               {t.liveOrders.reject}
             </button>
           )}
-
         </div>
       )}
     </article>
   )
 }
 
-function CompactOrderCard({ order, t, lang, isPending, canAdvance, canCancel, onOpenDetails, onAdvance, onCancel }: {
+function CompactOrderCard({ order, t, lang, isPending, canAdvance, onOpenDetails, onAdvance }: {
   order: LiveOrder
   t: T
   lang: Lang
   isPending: boolean
   canAdvance: boolean
-  canCancel: boolean
   onOpenDetails: () => void
   onAdvance: () => void
-  onCancel: () => void
 }) {
   return (
     <article className="rounded-2xl border border-line bg-white p-3.5 shadow-card">
@@ -1086,14 +1010,6 @@ function CompactOrderCard({ order, t, lang, isPending, canAdvance, canCancel, on
           <button type="button" onClick={onAdvance} disabled={isPending} className={MINT_BUTTON}>
             {isPending && <SpinnerIcon className="h-4 w-4 animate-spin" />}
             {t.liveOrders.customerReceived}
-          </button>
-        )}
-        {/* The endpoint cancels Accepted (1), Preparing (3) and Ready (4) only.
-            A button on a card that has left with the driver would open a dialog
-            that can only refuse. */}
-        {canCancel && [1, 3, 4].includes(order.statusCode ?? -1) && (
-          <button type="button" onClick={onCancel} disabled={isPending} className={`${PRIMARY_BUTTON} mt-2`}>
-            {t.liveOrders.cancelOrder}
           </button>
         )}
         {order.status === 'deliveredToCustomer' && (
