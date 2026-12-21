@@ -61,4 +61,21 @@ describe('mock API adapter', () => {
     await pending
     expect(settled).toBe(true)
   })
+
+  it('cancels an accepted, preparing or ready order and refuses a terminal one', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    const page = await api.listOrders()
+    const accepted = page.items.find((item) => item.status === 1)
+    const received = page.items.find((item) => item.status === 6)
+    expect(accepted).toBeTruthy()
+    expect(received).toBeTruthy()
+    if (!accepted || !received) return
+
+    await api.cancelOrder(accepted.orderId, 'Customer changed their mind')
+    const after = await api.listOrders()
+    expect(after.items.find((item) => item.orderId === accepted.orderId)?.status).toBe(7)
+
+    await expect(api.cancelOrder(received.orderId, null)).rejects.toMatchObject({ code: 'validation' })
+    await expect(api.cancelOrder('00000000-0000-4000-8000-0000000000ff', null)).rejects.toMatchObject({ code: 'notFound' })
+  })
 })

@@ -578,6 +578,18 @@ export function createHttpApi(options: HttpApiOptions): Api {
       })
     },
 
+    // Cancelling is an operational action and lives under /api/v1/admin/orders.
+    // The reason is optional: the backend accepts null when nobody gave one.
+    async cancelOrder(id: string, cancellationReason: string | null, signal?: AbortSignal) {
+      if (!id.trim()) throw new ApiError('validation')
+      const reason = cancellationReason?.trim()
+      await request(`/api/v1/admin/orders/${encodeURIComponent(id)}/cancel`, {
+        method: 'POST',
+        body: { cancellationReason: reason ? reason : null },
+        signal,
+      })
+    },
+
     // Payment proof review: POST /api/v1/orders/{id}/confirm-payment
     async confirmPayment(id: string, signal?: AbortSignal) {
       if (!id.trim()) throw new ApiError('validation')
