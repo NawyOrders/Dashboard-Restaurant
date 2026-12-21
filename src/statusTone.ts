@@ -39,7 +39,10 @@ export const STATUS_STYLE: Record<LiveOrderStatus, StatusStyle> = {
   new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
   preparing: { dot: 'bg-gold-500', surface: 'bg-white/90', badge: 'bg-gold-50 text-gold-800' },
   ready: POSITIVE,
-  outForDelivery: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
+  // Handed to the driver is a normal step in the flow, not a warning and not a
+  // fault. It used to borrow the brand palette, which on a red-branded tenant
+  // read as an error next to a rejected order. Neutral stone never does.
+  outForDelivery: { dot: 'bg-stone-500', surface: 'bg-white/90', badge: 'bg-stone-100 text-ink-700' },
   // Received: Closed (8) and Completed pickup (6). A positive end state.
   deliveredToCustomer: POSITIVE,
   // The order ended without being delivered: always the fixed error red.

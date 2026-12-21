@@ -38,6 +38,17 @@ describe('status colours', () => {
     }
   })
 
+  it('never lets the tenant brand colour or the error red into the in-flight statuses', () => {
+    // A red-branded tenant turns every brand-* class red, so the delivered-to-driver
+    // pill must not borrow it, and it must never wear the error red either.
+    for (const status of ['outForDelivery'] as const) {
+      expect(STATUS_STYLE[status].badge).not.toContain('brand-')
+      expect(STATUS_STYLE[status].badge).not.toContain('error-')
+      expect(STATUS_STYLE[status].dot).not.toContain('brand-')
+      expect(STATUS_STYLE[status].dot).not.toContain('error-')
+    }
+  })
+
   it('keeps green for the positive end states only', () => {
     const green = (Object.keys(STATUS_STYLE) as LiveOrderStatus[])
       .filter((status) => STATUS_STYLE[status].badge.includes('mint'))
