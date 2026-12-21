@@ -158,14 +158,14 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
                     ? 'bg-mint-600'
                     : branch.status === 'Open'
                       ? 'bg-gold-400'
-                      : 'bg-rose-500/80'
+                      : 'bg-stone-400'
                 const iconTint = !branch.isActive
                   ? 'bg-stone-100 text-stone-500'
                   : liveOpen
                     ? 'bg-mint-100 text-[#176B4B]'
                     : branch.status === 'Open'
                       ? 'bg-gold-50 text-gold-800'
-                      : 'bg-rose-50 text-rose-700'
+                      : 'bg-stone-100 text-stone-600'
                 return (
                   <li
                     key={branch.id}
@@ -180,7 +180,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
                         <div className="min-w-0 flex-1">
                           <h3 className="break-words text-base font-extrabold leading-6 text-ink-900">{name(branch)}</h3>
                           <div className="mt-2 flex flex-wrap gap-1.5">
-                            {branch.isPrimary && <Pill tone="gold">{b.primary}</Pill>}
+                            {branch.isPrimary && <Pill tone="muted">{b.primary}</Pill>}
                             {!branch.isActive && <Pill tone="muted">{b.inactive}</Pill>}
                             {/* One pill, one truth: the branch either takes orders now or
                                 it does not. "Open" beside "Closed now (outside hours)"
