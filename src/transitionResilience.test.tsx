@@ -40,7 +40,7 @@ function paged(items: AdminOrderListItem[]): PagedResult<AdminOrderListItem> {
 function boardApi(overrides: Partial<Api> = {}): Api {
   return {
     listOrders: vi.fn(async () => paged([readyOrder()])),
-    getOrderDetails: vi.fn(async () => ({ status: 5, items: [], payment: null }) as never),
+    getOrderDetails: vi.fn(async () => ({ status: 5 }) as never),
     transitionOrderStatus: vi.fn(async () => undefined),
     ...overrides,
   } as unknown as Api
@@ -123,7 +123,7 @@ describe('order transitions under a live board', () => {
         throw new ApiError('timeout')
       }),
       // The server already has the order where the tap wanted it.
-      getOrderDetails: vi.fn(async () => ({ status: 5, items: [], payment: null }) as never),
+      getOrderDetails: vi.fn(async () => ({ status: 5 }) as never),
     })
     const onToast = vi.fn()
     const user = userEvent.setup()
@@ -141,7 +141,7 @@ describe('order transitions under a live board', () => {
       transitionOrderStatus: vi.fn(async () => {
         throw new ApiError('timeout')
       }),
-      getOrderDetails: vi.fn(async () => ({ status: 4, items: [], payment: null }) as never),
+      getOrderDetails: vi.fn(async () => ({ status: 4 }) as never),
     })
     const user = userEvent.setup()
 

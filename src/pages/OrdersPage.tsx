@@ -220,8 +220,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
         if (!detail) return [base]
         // A detail payload that arrives without its items must not blank the
-        // board: an order whose lines were cleared is legal, and the card keeps
-        // its summary count and no lines.
+        // board: the card keeps its summary count and no lines.
         const detailItems = detail.items ?? []
         return [{
           ...base,

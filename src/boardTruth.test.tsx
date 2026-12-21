@@ -53,15 +53,6 @@ describe('the board shows what it holds', () => {
     expect(within(preparing).getByText('Accepted Guy')).toBeInTheDocument()
   })
 
-  it('keeps an order on the board when its details carry no line items', async () => {
-    // A details payload without items used to crash the board render
-    // (detail.items.reduce on undefined).
-    render(<OrdersPage t={t} lang="ar" api={api([order('o1', 0, 'No Lines')])} permissions={PERMS} onToast={vi.fn()} />)
-
-    const incoming = await screen.findByRole('region', { name: t.liveOrders.columns.new })
-    expect(within(incoming).getByText('No Lines')).toBeInTheDocument()
-  })
-
   it('asks the server only for statuses it has a column for', async () => {
     const listOrders = vi.fn(async () => paged([order('o1', 0, 'Omar')]))
     render(
