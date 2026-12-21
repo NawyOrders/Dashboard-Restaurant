@@ -135,6 +135,18 @@ describe('HTTP API adapter', () => {
     expect(headerOf(init, 'Content-Type')).toBeUndefined()
   })
 
+  it('carries the statuses filter to the wire and omits it when unset', async () => {
+    respond(paged())
+    await api().listOrders({ statuses: '2,5,6,7,8', pageNumber: 1, pageSize: 100 })
+    const filtered = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(filtered.searchParams.get('statuses')).toBe('2,5,6,7,8')
+
+    respond(paged())
+    await api().listOrders({ pageNumber: 1 })
+    const plain = new URL(String(fetchMock.mock.calls[1][0]))
+    expect(plain.searchParams.has('statuses')).toBe(false)
+  })
+
   it('refuses to call the server without an access token', async () => {
     await expect(api(null).listOrders()).rejects.toMatchObject({ code: 'unauthorized' })
     expect(fetchMock).not.toHaveBeenCalled()
