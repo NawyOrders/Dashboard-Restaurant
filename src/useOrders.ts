@@ -257,7 +257,7 @@ export function useHistoryOrders(
       })
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, lang, nonce, branchId, allowedKey, refreshKey])
+  }, [api, lang, nonce, branchId, allowedKey, refreshKey, filters])
 
   return { state, orders, reload: () => setNonce((value) => value + 1) }
 }
