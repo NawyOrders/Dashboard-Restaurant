@@ -123,7 +123,7 @@ describe('HTTP API adapter', () => {
     expect(result.items[0]).toMatchObject({ orderId: orderItem.orderId, status: 2, total: 148.5 })
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(String(url)).toBe('https://api.test/api/v1/admin/orders?status=2&pageNumber=1&pageSize=10')
+    expect(String(url)).toBe('https://api.test/api/v1/admin/orders?status=Rejected&pageNumber=1&pageSize=10')
     expect(headerOf(init, 'Authorization')).toBe('Bearer server-token')
     expect(init).toMatchObject({
       method: 'GET',
@@ -135,16 +135,29 @@ describe('HTTP API adapter', () => {
     expect(headerOf(init, 'Content-Type')).toBeUndefined()
   })
 
-  it('carries the statuses filter to the wire and omits it when unset', async () => {
+  it('carries the statuses filter to the wire in the names the API documents', async () => {
     respond(paged())
     await api().listOrders({ statuses: '2,5,6,7,8', pageNumber: 1, pageSize: 100 })
     const filtered = new URL(String(fetchMock.mock.calls[0][0]))
-    expect(filtered.searchParams.get('statuses')).toBe('2,5,6,7,8')
+    expect(filtered.searchParams.get('statuses')).toBe('Rejected,OutForDelivery,Completed,CancelledByRestaurant,Closed')
 
     respond(paged())
     await api().listOrders({ pageNumber: 1 })
     const plain = new URL(String(fetchMock.mock.calls[1][0]))
     expect(plain.searchParams.has('statuses')).toBe(false)
+  })
+
+  it('sends the single status, payment method and transition target by name', async () => {
+    respond(paged())
+    await api().listOrders({ status: 3, paymentMethod: 1 })
+    const query = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(query.searchParams.get('status')).toBe('Preparing')
+    expect(query.searchParams.get('paymentMethod')).toBe('InstaPay')
+
+    respond({ statusCode: 200, isSuccess: true, data: null })
+    await api().transitionOrderStatus('abc', 4)
+    const body = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))
+    expect(body).toEqual({ targetStatus: 'Ready' })
   })
 
   it('refuses to call the server without an access token', async () => {
@@ -280,7 +293,7 @@ describe('HTTP API adapter', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('https://api.test/api/v1/admin/orders/abc%2F123/transition-status')
     expect(init).toMatchObject({ method: 'POST' })
-    expect(JSON.parse(init!.body as string)).toEqual({ targetStatus: 3 })
+    expect(JSON.parse(init!.body as string)).toEqual({ targetStatus: 'Preparing' })
   })
 
   it('validates transition input before calling the server', async () => {

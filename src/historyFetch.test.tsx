@@ -62,8 +62,11 @@ describe('history fetch', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const url = new URL(String(fetchMock.mock.calls[0][0]))
-    expect(url.searchParams.get('statuses')).toBe(HISTORY_STATUS_CODES.join(','))
-    expect(url.searchParams.get('statuses')).toBe('2,5,6,7,8')
+    // The codes stay numeric in the app; the API takes its enum by name.
+    expect(url.searchParams.get('statuses')).toBe(
+      'Rejected,OutForDelivery,Completed,CancelledByRestaurant,Closed',
+    )
+    expect(HISTORY_STATUS_CODES).toEqual([2, 5, 6, 7, 8])
     expect(result.current.orders.map((order) => order.status)).toEqual(['rejected'])
   })
 })
