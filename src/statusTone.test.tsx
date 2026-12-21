@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { OrdersHistoryTable } from './components/OrdersHistoryTable'
 import { translations } from './i18n'
-import { STATUS_STYLE, statusBadgeClass } from './statusTone'
+import { STATUS_STYLE, brandSwatchIsSafe, statusBadgeClass, statusStyleFor } from './statusTone'
 import type { LiveOrder, LiveOrderStatus } from './types'
 
 const t = translations.ar
@@ -81,5 +81,47 @@ describe('status colours', () => {
       expect(badge.className).toContain('mint')
       expect(badge.className).not.toContain('error-')
     }
+  })
+})
+
+describe('the brand-aware rule', () => {
+  it('refuses a brand that is red or near-red', () => {
+    // Red, deep orange, maroon, brown: all too close to the error hue.
+    for (const swatch of ['220 38 38', '194 65 12', '127 29 29', '120 53 15']) {
+      expect(brandSwatchIsSafe(swatch)).toBe(false)
+    }
+  })
+
+  it('refuses a brand that is washed out, too dark or too light', () => {
+    expect(brandSwatchIsSafe('156 163 175')).toBe(false) // grey, no hue to trust
+    expect(brandSwatchIsSafe('15 23 42')).toBe(false) // near-black
+    expect(brandSwatchIsSafe('240 249 255')).toBe(false) // near-white
+    expect(brandSwatchIsSafe(null)).toBe(false)
+    expect(brandSwatchIsSafe('not a colour')).toBe(false)
+  })
+
+  it('accepts a green or a blue brand', () => {
+    expect(brandSwatchIsSafe('22 163 74')).toBe(true)
+    expect(brandSwatchIsSafe('37 99 235')).toBe(true)
+  })
+
+  it('never themes the error states, whichever brand is in play', () => {
+    for (const brandSafe of [true, false]) {
+      expect(statusStyleFor('rejected', brandSafe).badge).toContain('error-')
+      expect(statusStyleFor('cancelled', brandSafe).badge).toContain('error-')
+      expect(statusStyleFor('rejected', brandSafe).badge).not.toContain('brand-')
+    }
+  })
+
+  it('uses four separated steps when the brand is safe, and the fixed set when it is not', () => {
+    const live = ['new', 'preparing', 'outForDelivery'] as const
+    const badges = live.map((status) => statusStyleFor(status, true).badge)
+    expect(new Set(badges).size).toBe(badges.length)
+    for (const status of live) {
+      expect(statusStyleFor(status, true).badge).toContain('brand-')
+      expect(statusStyleFor(status, false).badge).not.toContain('brand-')
+    }
+    // Ready and received stay the fixed positive mint under both.
+    expect(statusStyleFor('ready', true).badge).toBe(statusStyleFor('ready', false).badge)
   })
 })

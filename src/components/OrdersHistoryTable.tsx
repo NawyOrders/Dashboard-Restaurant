@@ -3,7 +3,7 @@ import type { Lang, T } from '../i18n'
 import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
 import { countNoun } from '../plural'
-import { statusBadgeClass } from '../statusTone'
+import { useStatusStyle } from '../useStatusStyle'
 import type { LiveOrder, LiveOrderPayment } from '../types'
 
 type Props = {
@@ -109,6 +109,7 @@ function useCompactLayout(): boolean {
 }
 
 export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: Props) {
+  const styleFor = useStatusStyle()
   const h = t.liveOrders.history
   const compact = useCompactLayout()
   const [query, setQuery] = useState('')
@@ -277,7 +278,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                       )}
 
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClass(order.status)}`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${styleFor(order.status).badge}`}
                       >
                         {orderStatusLabel(order, t)}
                       </span>
@@ -392,7 +393,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${statusBadgeClass(order.status)}`}
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${styleFor(order.status).badge}`}
                           >
                             {orderStatusLabel(order, t)}
                           </span>
