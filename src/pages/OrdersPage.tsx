@@ -692,7 +692,14 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
                       />
                     ),
                   )}
-                  {items.length === 0 && (
+                  {/* An empty column during the first load is not an empty column:
+                      it is a column nobody has heard back about yet. */}
+                  {items.length === 0 && state === 'loading' && (
+                    <p role="status" className="rounded-xl border border-dashed border-line bg-white/60 p-4 text-center text-xs font-semibold text-stone-500">
+                      {t.dashboard.loadingPage}
+                    </p>
+                  )}
+                  {items.length === 0 && state !== 'loading' && (
                     <p className="rounded-xl border border-dashed border-line bg-white/60 p-4 text-center text-xs font-semibold text-stone-500">
                       {t.liveOrders.empty}
                     </p>
