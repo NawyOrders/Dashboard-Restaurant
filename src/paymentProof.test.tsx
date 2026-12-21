@@ -107,7 +107,7 @@ describe('board payment review', () => {
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('button', { name: t.liveOrders.rejectProof }))
     // The reason is asked for in a dialog, not a browser prompt.
-    const reasonDialog = await screen.findByRole('dialog', { name: t.liveOrders.proofReasonPrompt })
+    const reasonDialog = await screen.findByRole('dialog', { name: t.liveOrders.rejectProofTitle })
     await user.type(within(reasonDialog).getByRole('textbox'), ' blurry ')
     await user.click(within(reasonDialog).getByRole('button', { name: t.liveOrders.rejectProof }))
     await waitFor(() => expect(spy).toHaveBeenCalledWith(ORDER_ID, 'blurry'))
@@ -121,7 +121,7 @@ describe('board payment review', () => {
     await user.click(await screen.findByRole('button', { name: t.liveOrders.reviewPayment }))
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('button', { name: t.liveOrders.rejectProof }))
-    const reasonDialog = await screen.findByRole('dialog', { name: t.liveOrders.proofReasonPrompt })
+    const reasonDialog = await screen.findByRole('dialog', { name: t.liveOrders.rejectProofTitle })
     await user.click(within(reasonDialog).getByRole('button', { name: t.actions.cancel }))
     expect(spy).not.toHaveBeenCalled()
   })

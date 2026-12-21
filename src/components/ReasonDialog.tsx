@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal } from './Modal'
 import { ERROR_FIELD } from '../feedback'
 
@@ -14,6 +14,8 @@ export type ReasonDialogProps = {
   tooLongMessage: string
   maxLength?: number
   busy?: boolean
+  /** What the server said when the last attempt failed. The typed reason stays. */
+  serverError?: string | null
   onCancel: () => void
   onConfirm: (reason: string) => void
 }
@@ -35,15 +37,24 @@ export function ReasonDialog({
   tooLongMessage,
   maxLength = 1000,
   busy = false,
+  serverError = null,
   onCancel,
   onConfirm,
 }: ReasonDialogProps) {
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
 
+  // Closing is what clears the field, so a reopened dialog always starts empty.
+  useEffect(() => {
+    if (open) return
+    setReason('')
+    setTouched(false)
+  }, [open])
+
   const tooLong = reason.length > maxLength
   const empty = !reason.trim()
-  const error = tooLong ? tooLongMessage : empty && touched ? requiredMessage : null
+  // The field's own rule wins; the server's answer shows until the next attempt.
+  const error = tooLong ? tooLongMessage : empty && touched ? requiredMessage : serverError
 
   const close = () => {
     if (busy) return
@@ -55,9 +66,9 @@ export function ReasonDialog({
   const submit = () => {
     setTouched(true)
     if (empty || tooLong) return
+    // The dialog keeps the typed reason until it actually closes: a request the
+    // server refused must not cost the person their explanation.
     onConfirm(reason.trim())
-    setReason('')
-    setTouched(false)
   }
 
   return (
