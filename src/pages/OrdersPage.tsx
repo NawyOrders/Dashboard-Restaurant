@@ -9,6 +9,7 @@ import type { Lang, T } from '../i18n'
 import type { Presence } from '../notifications/usePresence'
 import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 import { formatOrderAge, formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
+import { STATUS_STYLE } from '../statusTone'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
 import { useHistoryOrders, useLiveOrders } from '../useOrders'
@@ -50,17 +51,6 @@ function transitionErrorText(caught: unknown, t: T, _lang: Lang): string {
 
 // The live board stops at the driver handover. A received order is history.
 const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery']
-
-const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
-  new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
-  preparing: { dot: 'bg-gold-500', surface: 'bg-white/90', badge: 'bg-gold-50 text-gold-800' },
-  ready: { dot: 'bg-mint-600', surface: 'bg-white/90', badge: 'bg-mint-100 text-[#176B4B]' },
-  outForDelivery: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
-  deliveredToCustomer: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
-  unknown: { dot: 'bg-error-600', surface: 'bg-error-50/40', badge: 'bg-error-100 text-error-700' },
-  rejected: { dot: 'bg-stone-400', surface: 'bg-white/90', badge: 'bg-cream-100 text-ink-500' },
-  cancelled: { dot: 'bg-stone-400', surface: 'bg-white/90', badge: 'bg-cream-100 text-ink-500' },
-}
 
 const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
 const OUTLINE_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-error-200 bg-error-50 px-3.5 text-xs font-bold text-error-700 transition-colors hover:border-error-300 hover:bg-error-100 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-200'
@@ -595,7 +585,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       {tab === 'live' ? (
         <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
           {COLUMNS.map((status) => {
-            const style = COLUMN_STYLE[status]
+            const style = STATUS_STYLE[status]
             const items = grouped[status]
             return (
               <section

@@ -3,6 +3,7 @@ import type { Lang, T } from '../i18n'
 import { BanknoteIcon, CreditCardIcon, SearchXIcon, WalletIcon } from '../icons'
 import { formatOrderTotal, numberLocale } from '../orders'
 import { countNoun } from '../plural'
+import { statusBadgeClass } from '../statusTone'
 import type { LiveOrder, LiveOrderPayment } from '../types'
 
 type Props = {
@@ -254,7 +255,6 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
           {compact ? (
             <ul className="space-y-3">
               {visibleOrders.map((order) => {
-                const isOutForDelivery = order.statusCode === 5
                 return (
                   <li
                     key={order.id}
@@ -277,11 +277,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                       )}
 
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          isOutForDelivery
-                            ? 'bg-gold-50 text-gold-800'
-                            : 'bg-mint-100 text-[#176B4B]'
-                        }`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClass(order.status)}`}
                       >
                         {orderStatusLabel(order, t)}
                       </span>
@@ -353,8 +349,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                 </thead>
                 <tbody className="divide-y divide-line/70 bg-white">
                   {visibleOrders.map((order) => {
-                    const isOutForDelivery = order.statusCode === 5
-                    return (
+                        return (
                       <tr key={order.id} className="transition-colors hover:bg-cream-50/70">
                         <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-ink-900">
                           {onSelectOrder ? (
@@ -397,11 +392,7 @@ export function OrdersHistoryTable({ orders, t, lang, onToast, onSelectOrder }: 
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                              isOutForDelivery
-                                ? 'bg-gold-50 text-gold-800'
-                                : 'bg-mint-100 text-[#176B4B]'
-                            }`}
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${statusBadgeClass(order.status)}`}
                           >
                             {orderStatusLabel(order, t)}
                           </span>
