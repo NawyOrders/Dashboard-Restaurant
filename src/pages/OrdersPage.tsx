@@ -209,8 +209,9 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     return groups
   }, [orders])
 
-  // The unknown-status column only exists while there is something in it.
-  const visibleColumns: LiveOrderStatus[] = grouped.unknown.length > 0 ? [...COLUMNS, 'unknown'] : COLUMNS
+  // The board has exactly four columns and no others. An order whose status this
+  // build does not know gets no column: it is counted in the warning line and its
+  // raw code goes to the console, so it is reported without inventing UI for it.
   const unknownStatuses = useMemo(() => {
     const raw = grouped.unknown.map((order) => String(order.statusRaw ?? '—'))
     return [...new Set(raw)].sort()
@@ -557,12 +558,6 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       )}
 
-      {unknownStatuses.length > 0 && (
-        <div role="status" className="mb-4 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
-          {t.liveOrders.unknownStatusWarning} <bdi className="font-bold">{unknownStatuses.join(', ')}</bdi>
-        </div>
-      )}
-
       {remoteLive.hiddenBranchCount > 0 && (
         <div role="status" className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm font-semibold text-gold-800">
           <bdi className="font-bold">{remoteLive.hiddenBranchCount}</bdi> {t.liveOrders.hiddenBranchOrders}
@@ -594,8 +589,8 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       )}
 
       {tab === 'live' ? (
-        <div className={`-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:overflow-visible ${visibleColumns.length === 6 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
-          {visibleColumns.map((status) => {
+        <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
+          {COLUMNS.map((status) => {
             const style = COLUMN_STYLE[status]
             const items = grouped[status]
             return (
