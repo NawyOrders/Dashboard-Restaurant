@@ -49,7 +49,7 @@ function boardApi(overrides: Partial<Api> = {}): Api {
 }
 
 describe('delivery flow: ready -> delivered to courier -> customer received', () => {
-  it('sends OutForDelivery (5) and then Closed (8), and moves the order between columns', async () => {
+  it('sends OutForDelivery (5) then Closed (8), and the received order leaves the board for history', async () => {
     const api = boardApi()
     const user = userEvent.setup()
     render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
@@ -69,8 +69,16 @@ describe('delivery flow: ready -> delivered to courier -> customer received', ()
 
     // The customer receiving a delivery order is Closed (8), not Completed (6).
     await waitFor(() => expect(api.transitionOrderStatus).toHaveBeenCalledWith('order-1', 8))
-    const receivedColumn = await screen.findByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
-    expect(await within(receivedColumn).findByText('Omar')).toBeInTheDocument()
+
+    // No customer-received column on the board; the order is gone from it.
+    expect(screen.queryByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })).not.toBeInTheDocument()
+    await waitFor(() => expect(within(courierColumn).queryByText('Omar')).not.toBeInTheDocument())
+
+    // It is in history, labelled as received.
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
+    const row = (await within(historySection).findByText('Omar')).closest('tr')!
+    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
   })
 
   it('shows what the server said when it rejects the transition', async () => {

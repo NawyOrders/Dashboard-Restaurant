@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Api } from './api'
 import type { AdminOrderListItem, PagedResult } from './api/types'
@@ -55,10 +56,34 @@ describe('the board never loses an order', () => {
     render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
 
     expect(await screen.findByText('Omar')).toBeInTheDocument()
-    // It asked for the statuses the board shows (including Closed, which is the
-    // customer-received state for a delivery order), and it kept paging.
-    expect(listOrders.mock.calls[0][0]).toMatchObject({ statuses: '0,1,3,4,5,6,8' })
+    // It asked for the statuses the board shows - Closed is not one of them, it
+    // lives in history - and it kept paging.
+    expect(listOrders.mock.calls[0][0]).toMatchObject({ statuses: '0,1,3,4,5,6' })
     expect(listOrders.mock.calls.some((call) => call[0]?.pageNumber === 2)).toBe(true)
+  })
+
+  it('treats a Closed order from the server as history, not as an unknown status', async () => {
+    const listOrders = vi.fn(async (query?: { statuses?: string }) => {
+      // The board asks for 0,1,3,4,5,6; the history tab asks for 5,8.
+      if (query?.statuses?.split(',').includes('8')) {
+        return page([order({ orderId: 'closed', orderNumber: 'ORD-CLOSED', customerName: 'Omar', status: 8 })])
+      }
+      return page([])
+    })
+    const api = { listOrders, getOrderDetails: vi.fn(async () => { throw new Error('no details') }) } as unknown as Api
+    const user = userEvent.setup()
+
+    render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
+    await waitFor(() => expect(listOrders).toHaveBeenCalled())
+
+    // Nothing about it is "unknown": it is a known status that lives in history.
+    expect(screen.queryByText(t.liveOrders.unknownStatusWarning)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t.liveOrders.columns.unknown })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
+    const row = (await within(historySection).findByText('Omar')).closest('tr')!
+    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
   })
 
   it('keeps an order whose status code it does not know, and flags it', async () => {

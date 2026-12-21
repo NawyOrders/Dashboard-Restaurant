@@ -3,7 +3,7 @@ import type { Api } from './api'
 import type { AdminOrderListItem, ListOrdersQuery } from './api/types'
 import { listScopedOrdersPage } from './branches/scopedOrders'
 import type { Lang } from './i18n'
-import { BOARD_STATUS_CODES, mapAdminOrders, mapLiveOrder } from './orders'
+import { BOARD_STATUS_CODES, HISTORY_STATUS_CODES, mapAdminOrders, mapLiveOrder } from './orders'
 import type { OrderPlacedNotificationPayload, OrderPlacedSource } from './realtime/ordersHub'
 import type { LiveOrder, OrderRow } from './types'
 
@@ -72,8 +72,9 @@ const BOARD_MAX_PAGES = 10
  * on page one", then keeps paging as a safety net: a new order is in the data
  * whatever the restaurant's total order count is.
  */
-async function loadBoardOrders(
+async function loadStatusOrders(
   api: Api,
+  statuses: readonly number[],
   branchId: string | null | undefined,
   allowedBranchIds: readonly string[] | null | undefined,
   signal: AbortSignal,
@@ -85,7 +86,7 @@ async function loadBoardOrders(
       const query: ListOrdersQuery = {
         pageNumber,
         pageSize: BOARD_PAGE_SIZE,
-        ...(withStatusFilter ? { statuses: BOARD_STATUS_CODES.join(',') } : {}),
+        ...(withStatusFilter ? { statuses: statuses.join(',') } : {}),
       }
       const page = await listScopedOrdersPage(api, query, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
       items.push(...page.items)
@@ -128,7 +129,7 @@ export function useLiveOrders(
       setState('loading')
     }
     let hidden = 0
-    loadBoardOrders(api, branchId, allowedBranchIds, controller.signal, () => {
+    loadStatusOrders(api, BOARD_STATUS_CODES, branchId, allowedBranchIds, controller.signal, () => {
       hidden += 1
     })
       .then((items) => {
@@ -158,4 +159,48 @@ export function useLiveOrders(
   }, [live, onOrderPlaced])
 
   return { state, orders, hiddenBranchCount, reload: () => setNonce((value) => value + 1) }
+}
+
+export type RemoteHistoryOrders = {
+  state: OrdersLoadState
+  orders: LiveOrder[]
+  reload: () => void
+}
+
+/**
+ * The history tab asks for the statuses it shows - handed to the driver and
+ * received - while the live board never asks for a status it does not display.
+ */
+export function useHistoryOrders(
+  api: Api | null,
+  lang: Lang,
+  branchId?: string | null,
+  refreshKey = 0,
+  allowedBranchIds?: readonly string[] | null,
+): RemoteHistoryOrders {
+  const [state, setState] = useState<OrdersLoadState>(api ? 'loading' : 'ready')
+  const [orders, setOrders] = useState<LiveOrder[]>([])
+  const [nonce, setNonce] = useState(0)
+  const allowedKey = allowedBranchIds?.join(',') ?? '*'
+
+  useEffect(() => {
+    if (!api) return
+    const controller = new AbortController()
+    setState('loading')
+    loadStatusOrders(api, HISTORY_STATUS_CODES, branchId, allowedBranchIds, controller.signal, () => undefined)
+      .then((items) => {
+        if (controller.signal.aborted) return
+        setOrders(items.map((item) => mapLiveOrder(item, lang)))
+        setState('ready')
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setOrders([])
+        setState('error')
+      })
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, lang, nonce, branchId, allowedKey, refreshKey])
+
+  return { state, orders, reload: () => setNonce((value) => value + 1) }
 }

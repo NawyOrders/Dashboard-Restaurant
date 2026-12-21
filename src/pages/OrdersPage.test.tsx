@@ -25,19 +25,17 @@ describe('live orders board', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders the live columns up to customer received, and lists handed-over and received orders in the History tab table', async () => {
+  it('renders the live columns up to the driver handover, and lists handed-over and received orders in the History tab table', async () => {
     const { onToast, user } = setup()
     const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
     expect(await within(newColumn).findByRole('heading', { name: 'منى عبد الله' })).toBeInTheDocument()
     const preparingColumn = screen.getByRole('region', { name: t.liveOrders.columns.preparing })
     expect(within(preparingColumn).getByRole('heading', { name: 'Ahmed Hassan' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: t.liveOrders.columns.ready })).toBeInTheDocument()
-    // Delivered to the driver (5) and received by the customer (6) are separate columns
+    // The board stops at the driver handover: a received order is history, not a column.
     const outForDeliveryColumn = screen.getByRole('region', { name: t.liveOrders.columns.outForDelivery })
     expect(within(outForDeliveryColumn).getByRole('heading', { name: 'نور خالد' })).toBeInTheDocument()
-    const receivedColumn = screen.getByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
-    expect(within(receivedColumn).getByRole('heading', { name: 'عمر فتحي' })).toBeInTheDocument()
-    expect(within(receivedColumn).queryByRole('button', { name: t.liveOrders.customerReceived })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
 
@@ -63,7 +61,7 @@ describe('live orders board', () => {
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.history.exported)
   })
 
-  it('marks a handed-over order as received by the customer (5 -> 8, Closed) and moves it to the received column', async () => {
+  it('marks a handed-over order as received (5 -> 8, Closed), takes it off the board and leaves it in history', async () => {
     const { api, onToast, user } = setup()
     const transition = vi.spyOn(api, 'transitionOrderStatus')
 
@@ -76,8 +74,15 @@ describe('live orders board', () => {
     // A delivery order is Closed once the customer has it; Completed (6) is pickup.
     await waitFor(() => expect(transition).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000105', 8))
 
-    const receivedColumn = screen.getByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })
-    await waitFor(() => expect(within(receivedColumn).getByRole('heading', { name: 'نور خالد' })).toBeInTheDocument())
+    // It leaves the board entirely.
+    await waitFor(() => expect(within(outForDeliveryColumn).queryByRole('heading', { name: 'نور خالد' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('region', { name: t.liveOrders.columns.deliveredToCustomer })).not.toBeInTheDocument()
+
+    // And it is in the history tab, labelled as received.
+    await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
+    const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
+    const row = (await within(historySection).findByText('نور خالد')).closest('tr')!
+    expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
     expect(onToast).toHaveBeenCalledWith(t.liveOrders.moved)
   })
 
@@ -161,7 +166,7 @@ describe('live orders board', () => {
     const historySection = screen.getByRole('region', { name: t.liveOrders.tabHistory })
     const historyIdBtn = await within(historySection).findByRole('button', { name: '#ORD-2837' })
     const historyRow = historyIdBtn.closest('tr')!
-    expect(await within(historyRow).findByText(countNoun('ar', 'items', 1))).toBeInTheDocument()
+    expect(await within(historyRow).findByText(countNoun('ar', 'items', 2))).toBeInTheDocument()
     await user.click(historyIdBtn)
 
     dialog = await screen.findByRole('dialog')

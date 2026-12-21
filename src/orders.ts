@@ -18,9 +18,13 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   8: 'deliveredToCustomer',
 }
 
-// The statuses the board shows, so the request asks for them instead of hoping
-// they land on page one.
-export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5, 6, 8]
+// The statuses the live board shows. Closed (8) is deliberately absent: a
+// received order lives in the history tab, so the board does not ask for it.
+export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5, 6]
+
+// The history tab shows the orders that left the board: handed to the driver
+// (5) and received by the customer (Closed, 8).
+export const HISTORY_STATUS_CODES = [5, 8]
 
 // Rejected (2) and cancelled (7) orders leave the board. Anything else is
 // 'unknown': the order stays visible and is flagged, never dropped.

@@ -11,7 +11,7 @@ import type { LiveOrder, LiveOrderPayment, LiveOrderStatus } from '../types'
 import { formatOrderAge, formatOrderTotal, mapLiveOrderStatus, transitionCodeFor } from '../orders'
 import { countNoun } from '../plural'
 import { useOrdersHub, type OrdersHubConfig, type OrderPlacedNotificationPayload } from '../realtime/ordersHub'
-import { useLiveOrders } from '../useOrders'
+import { useHistoryOrders, useLiveOrders } from '../useOrders'
 import {
   BanknoteIcon,
   BellIcon,
@@ -48,7 +48,8 @@ function transitionErrorText(caught: unknown, t: T, _lang: Lang): string {
   return t.liveOrders.transitionError
 }
 
-const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery', 'deliveredToCustomer']
+// The live board stops at the driver handover. A received order is history.
+const COLUMNS: LiveOrderStatus[] = ['new', 'preparing', 'ready', 'outForDelivery']
 
 const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badge: string }> = {
   new: { dot: 'bg-brand-600', surface: 'bg-white/90', badge: 'bg-brand-50 text-brand-700' },
@@ -224,12 +225,30 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
   }, [unknownStatuses])
 
 
-  // The history tab lists everything that left the active board: orders handed
-  // to the driver and orders the customer received.
-  const historyOrders = useMemo(
-    () => [...grouped.outForDelivery, ...grouped.deliveredToCustomer],
-    [grouped],
-  )
+  // The history tab has its own fetch, because it shows statuses the board does
+  // not ask for any more: handed to the driver and received by the customer.
+  const remoteHistory = useHistoryOrders(api, lang, branchId, refreshKey, allowedBranchIds)
+  const historyOrders = useMemo(() => {
+    const seen = new Set<string>()
+    const rows: LiveOrder[] = []
+    for (const order of remoteHistory.orders) {
+      const statusCode = overrides[order.id] ?? order.statusCode ?? 0
+      const status = mapLiveOrderStatus(statusCode)
+      // A received order is history, not a board card; a rejected one is gone.
+      if (!status || status === 'new' || status === 'preparing' || status === 'ready' || status === 'unknown') continue
+      if (rejected.includes(order.id) || seen.has(order.id)) continue
+      seen.add(order.id)
+      rows.push({ ...order, statusCode, status })
+    }
+    // An order this session just marked received is in history straight away,
+    // even before the history fetch comes back with it.
+    for (const order of grouped.outForDelivery) {
+      if (rejected.includes(order.id) || seen.has(order.id)) continue
+      seen.add(order.id)
+      rows.push(order)
+    }
+    return rows
+  }, [remoteHistory.orders, overrides, rejected, grouped])
 
   // A rejection needs a reason, so it opens a dialog instead of a browser prompt.
   const [reasonRequest, setReasonRequest] = useState<{ kind: 'order' | 'proof'; order: LiveOrder } | null>(null)
