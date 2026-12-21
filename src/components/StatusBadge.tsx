@@ -1,9 +1,9 @@
-import { STATUS_STYLE } from '../statusTone'
+import { useStatusStyle } from '../useStatusStyle'
 import type { LiveOrderStatus } from '../types'
 
-// The one status badge in the app. Its colours come from STATUS_STYLE, the same
-// map the board and the history table read, so a status cannot be red in one
-// table and green in another.
+// The one status badge in the app. Its colours come from the shared status style,
+// the same one the board and the history table read, so a status cannot be red in
+// one table and green in another.
 type Props = {
   status: LiveOrderStatus
   label: string
@@ -11,7 +11,8 @@ type Props = {
 }
 
 export function StatusBadge({ status, label, size = 'sm' }: Props) {
-  const style = STATUS_STYLE[status] ?? STATUS_STYLE.unknown
+  const styleFor = useStatusStyle()
+  const style = styleFor(status)
   return (
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-semibold ${style.badge} ${
