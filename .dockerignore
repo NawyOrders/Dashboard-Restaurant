@@ -19,3 +19,10 @@ docker-compose*.yml
 deploy
 .github
 README.md
+
+# Test files stay out of the image build. The VPS tree is synced by extracting
+# over it, so a test file deleted from the repo survives there and the image's
+# `tsc -b` then compiles code that no longer exists. Tests are typechecked and
+# run by the verify job before any deploy, so the image does not need them.
+**/*.test.ts
+**/*.test.tsx
