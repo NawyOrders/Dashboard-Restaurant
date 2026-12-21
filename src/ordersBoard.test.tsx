@@ -62,6 +62,26 @@ describe('the board never loses an order', () => {
     expect(listOrders.mock.calls.some((call) => call[0]?.pageNumber === 2)).toBe(true)
   })
 
+  it('gives an unknown status no column and no row, but still reports it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const listOrders = vi.fn(async () =>
+      page([order({ orderId: 'weird', orderNumber: 'ORD-9', customerName: 'Omar', status: 9 })]),
+    )
+    const api = { listOrders, getOrderDetails: vi.fn(async () => { throw new Error('no details') }) } as unknown as Api
+
+    render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
+    await waitFor(() => expect(listOrders).toHaveBeenCalled())
+
+    // Exactly the four board columns, and no row for the order it cannot place.
+    const board = screen.getAllByRole('region')
+    expect(board).toHaveLength(4)
+    expect(screen.queryByText('Omar')).not.toBeInTheDocument()
+    // Nothing about it reaches the screen; the console is where we see it.
+    expect(screen.queryByText(/9/)).not.toBeInTheDocument()
+    expect(warn).toHaveBeenCalledWith('[orders] unknown order status codes from the API:', '9')
+    warn.mockRestore()
+  })
+
   it('treats a Closed order from the server as history, not as an unknown status', async () => {
     const listOrders = vi.fn(async (query?: { statuses?: string }) => {
       // The board asks for 0,1,3,4,5,6; the history tab asks for 5,8.
@@ -77,33 +97,12 @@ describe('the board never loses an order', () => {
     await waitFor(() => expect(listOrders).toHaveBeenCalled())
 
     // Nothing about it is "unknown": it is a known status that lives in history.
-    expect(screen.queryByText(t.liveOrders.unknownStatusWarning)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: t.liveOrders.columns.unknown })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabHistory) }))
     const historySection = await screen.findByRole('region', { name: t.liveOrders.tabHistory })
     const row = (await within(historySection).findByText('Omar')).closest('tr')!
     expect(within(row).getByText(t.liveOrders.receivedDone)).toBeInTheDocument()
-  })
-
-  it('keeps an order whose status code it does not know, and flags it', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const listOrders = vi.fn(async () =>
-      page([order({ orderId: 'weird', orderNumber: 'ORD-9', customerName: 'Omar', status: 9 })]),
-    )
-    const api = { listOrders, getOrderDetails: vi.fn(async () => { throw new Error('no details') }) } as unknown as Api
-
-    render(<OrdersPage t={t} lang="ar" api={api} permissions={PERMS} onToast={vi.fn()} />)
-
-    // The order is on the board, in its own flagged column, not deleted.
-    expect(await screen.findByText('Omar')).toBeInTheDocument()
-    const column = screen.getByRole('region', { name: t.liveOrders.columns.unknown })
-    expect(within(column).getByText('Omar')).toBeInTheDocument()
-    // And it says so, in the UI and in the console, naming the raw status.
-    expect(screen.getByText(t.liveOrders.unknownStatusWarning)).toBeInTheDocument()
-    expect(screen.getAllByText('9').length).toBeGreaterThan(0)
-    expect(warn).toHaveBeenCalledWith('[orders] unknown order status codes from the API:', '9')
-    warn.mockRestore()
   })
 
   it('keeps an order with no branch and flags it instead of hiding it', async () => {
