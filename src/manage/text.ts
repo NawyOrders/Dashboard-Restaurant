@@ -49,6 +49,7 @@ export type ManageCopy = {
     to: string
     nextDay: string
     days: Record<string, string>
+    today: string
     invalid: string
     delivery: string
     deliverySub: string
@@ -352,6 +353,7 @@ const ar: ManageCopy = {
     to: 'إلى',
     nextDay: 'اليوم التالي',
     days: { Sunday: 'الأحد', Monday: 'الاثنين', Tuesday: 'الثلاثاء', Wednesday: 'الأربعاء', Thursday: 'الخميس', Friday: 'الجمعة', Saturday: 'السبت' },
+    today: 'اليوم',
     invalid: 'تحقق من الحقول: الأسماء والعنوان وساعات العمل.',
     delivery: 'رسوم التوصيل',
     deliverySub: 'تنطبق على كل الفروع',
@@ -655,6 +657,7 @@ const en: ManageCopy = {
     to: 'To',
     nextDay: 'Next day',
     days: { Sunday: 'Sunday', Monday: 'Monday', Tuesday: 'Tuesday', Wednesday: 'Wednesday', Thursday: 'Thursday', Friday: 'Friday', Saturday: 'Saturday' },
+    today: 'Today',
     invalid: 'Check the fields: names, address and working hours.',
     delivery: 'Delivery fees',
     deliverySub: 'Applies to all branches',

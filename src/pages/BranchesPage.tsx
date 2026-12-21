@@ -224,11 +224,21 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
                                 key={hour.dayOfWeek}
                                 className={`flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 text-xs ${
                                   isToday
-                                    ? 'border-brand-300 bg-brand-50/75 text-brand-900'
+                                    ? 'border-line-strong bg-cream-200/70 text-ink-900'
                                     : 'border-line/70 bg-cream-50/40 text-ink-700'
                                 }`}
                               >
-                                <span className="font-bold">{b.days[hour.dayOfWeek]}</span>
+                                {/* "Today" is a fact, not a fault: the accent is neutral
+                                    because a red-branded tenant would otherwise paint it
+                                    in the same red the product uses for errors. */}
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="font-bold">{b.days[hour.dayOfWeek]}</span>
+                                  {isToday && (
+                                    <span className="rounded-md bg-ink-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                      {b.today}
+                                    </span>
+                                  )}
+                                </span>
                                 {hour.isClosed ? (
                                   <span className="w-fit rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-bold text-stone-500">
                                     {b.closed}
