@@ -74,6 +74,28 @@ const BOARD_MAX_PAGES = 10
  * on page one", then keeps paging as a safety net: a new order is in the data
  * whatever the restaurant's total order count is.
  */
+async function collectOrders(
+  api: Api,
+  statuses: readonly number[] | null,
+  branchId: string | null | undefined,
+  allowedBranchIds: readonly string[] | null | undefined,
+  signal: AbortSignal,
+  onHiddenBranchOrder: (order: AdminOrderListItem) => void,
+): Promise<AdminOrderListItem[]> {
+  const items: AdminOrderListItem[] = []
+  for (let pageNumber = 1; pageNumber <= BOARD_MAX_PAGES; pageNumber += 1) {
+    const query: ListOrdersQuery = {
+      pageNumber,
+      pageSize: BOARD_PAGE_SIZE,
+      ...(statuses ? { statuses: statuses.join(',') } : {}),
+    }
+    const page = await listScopedOrdersPage(api, query, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
+    items.push(...page.items)
+    if (!page.hasNextPage || page.items.length === 0) break
+  }
+  return items
+}
+
 async function loadStatusOrders(
   api: Api,
   statuses: readonly number[],
@@ -82,27 +104,13 @@ async function loadStatusOrders(
   signal: AbortSignal,
   onHiddenBranchOrder: (order: AdminOrderListItem) => void,
 ): Promise<AdminOrderListItem[]> {
-  const collect = async (withStatusFilter: boolean): Promise<AdminOrderListItem[]> => {
-    const items: AdminOrderListItem[] = []
-    for (let pageNumber = 1; pageNumber <= BOARD_MAX_PAGES; pageNumber += 1) {
-      const query: ListOrdersQuery = {
-        pageNumber,
-        pageSize: BOARD_PAGE_SIZE,
-        ...(withStatusFilter ? { statuses: statuses.join(',') } : {}),
-      }
-      const page = await listScopedOrdersPage(api, query, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
-      items.push(...page.items)
-      if (!page.hasNextPage || page.items.length === 0) break
-    }
-    return items
-  }
   try {
-    return await collect(true)
+    return await collectOrders(api, statuses, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
   } catch (error) {
     if (signal.aborted) throw error
     // A server that does not accept the statuses filter still gets a board,
     // just an unfiltered one; paging still protects the new orders.
-    return collect(false)
+    return collectOrders(api, null, branchId, allowedBranchIds, signal, onHiddenBranchOrder)
   }
 }
 
@@ -193,9 +201,16 @@ export function useHistoryOrders(
     const controller = new AbortController()
     setState('loading')
     loadStatusOrders(api, HISTORY_STATUS_CODES, branchId, allowedBranchIds, controller.signal, () => undefined)
-      .then((items) => {
+      .then(async (items) => {
+        // A server that applies the statuses filter more narrowly than it
+        // documents must not leave the history empty: ask once without the
+        // filter and keep every order that has left the board.
+        const settled = items.length > 0
+          ? items
+          : (await collectOrders(api, null, branchId, allowedBranchIds, controller.signal, () => undefined))
+              .filter((item) => HISTORY_STATUS_CODES.includes(item.status))
         if (controller.signal.aborted) return
-        setOrders(items.map((item) => mapLiveOrder(item, lang)))
+        setOrders(settled.map((item) => mapLiveOrder(item, lang)))
         setState('ready')
       })
       .catch(() => {

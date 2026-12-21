@@ -217,7 +217,18 @@ function parsePagedOrders(data: unknown): PagedResult<AdminOrderListItem> {
   if (!isRecord(data)) throw new ApiError('invalidResponse')
   const rawItems = data.items
   if (rawItems != null && !Array.isArray(rawItems)) throw new ApiError('invalidResponse')
-  const items = (rawItems ?? []).map(parseOrder)
+  // One order this build cannot read is skipped, not fatal: dropping the whole
+  // page is how a single unknown status emptied the history tab. A page where
+  // nothing at all parses is still a broken contract and stays an error.
+  const parsed = (rawItems ?? []).flatMap((value) => {
+    try {
+      return [parseOrder(value)]
+    } catch {
+      return []
+    }
+  })
+  if (parsed.length === 0 && (rawItems ?? []).length > 0) throw new ApiError('invalidResponse')
+  const items = parsed
 
   return {
     items,
@@ -241,6 +252,10 @@ const ORDER_STATUS_MAP: Record<string, number> = {
   delivered: 6,
   cancelled: 7,
   canceled: 7,
+  // The API's own name for a cancellation, and the one the history filter asks
+  // for. Without it a single cancelled order made the whole history page
+  // unparseable.
+  cancelledbyrestaurant: 7,
   closed: 8,
 }
 
@@ -267,8 +282,12 @@ const PAYMENT_STATUS_MAP: Record<string, number> = {
   confirmed: 3,
   paid: 3,
   verified: 3,
+  paymentconfirmed: 3,
   rejected: 4,
   proofrejected: 4,
+  refundrequired: 5,
+  refunded: 6,
+  voided: 7,
 }
 
 function parseEnumCode(value: unknown, map: Record<string, number>): number | null {

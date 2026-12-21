@@ -647,6 +647,15 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       const filtered = orders.filter((item) => {
         if (query.branchId && item.branchId !== query.branchId) return false
         if (query.status != null && item.status !== query.status) return false
+        if (query.statuses) {
+          const wanted = new Set(
+            query.statuses
+              .split(',')
+              .map((part) => Number(part.trim()))
+              .filter((code) => Number.isFinite(code)),
+          )
+          if (!wanted.has(item.status)) return false
+        }
         if (query.paymentMethod != null && item.paymentMethod !== query.paymentMethod) return false
         return withinRange(item.createdAtUtc, query.fromDate, query.toDate)
       })
