@@ -86,6 +86,8 @@ export type AdminOrderListItem = {
 export type ListOrdersQuery = {
   branchId?: string
   status?: number
+  /** Comma-separated status codes, the bounded set the board asks for. */
+  statuses?: string
   paymentMethod?: number
   fromDate?: string
   toDate?: string

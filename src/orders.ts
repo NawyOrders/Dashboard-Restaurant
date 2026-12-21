@@ -18,7 +18,12 @@ export const LIVE_STATUS_BY_CODE: Record<number, LiveOrderStatus> = {
   8: 'deliveredToCustomer',
 }
 
-// Rejected (2) and cancelled (7) orders leave the board.
+// The statuses the board shows, so the request asks for them instead of hoping
+// they land on page one.
+export const BOARD_STATUS_CODES = [0, 1, 3, 4, 5, 6, 8]
+
+// Rejected (2) and cancelled (7) orders leave the board. Anything else is
+// 'unknown': the order stays visible and is flagged, never dropped.
 export function mapLiveOrderStatus(code: number): LiveOrderStatus | null {
   return LIVE_STATUS_BY_CODE[code] ?? null
 }
@@ -133,7 +138,9 @@ export function mapLiveOrder(item: AdminOrderListItem, lang: Lang): LiveOrder {
     minutes,
     createdAtUtc: item.createdAtUtc,
     total: item.total,
-    status: mapLiveOrderStatus(item.status) ?? 'deliveredToCustomer',
+    status: mapLiveOrderStatus(item.status) ?? 'unknown',
+    statusRaw: item.status,
+    branchUnscoped: !item.branchId,
     payment: item.paymentMethod === 0 ? 'cash' : item.paymentMethod === 2 ? 'wallet' : 'instapay',
     paymentConfirmed: item.paymentStatus === 3,
     paymentStatus: item.paymentStatus ?? undefined,

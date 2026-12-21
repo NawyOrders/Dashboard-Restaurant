@@ -1,6 +1,8 @@
 export type OrderStatus = 'new' | 'preparing' | 'done'
 
-export type LiveOrderStatus = 'new' | 'preparing' | 'ready' | 'outForDelivery' | 'deliveredToCustomer'
+// 'unknown' is not a backend state: it is what the board shows for an order
+// whose status code this build does not recognise, instead of hiding the order.
+export type LiveOrderStatus = 'new' | 'preparing' | 'ready' | 'outForDelivery' | 'deliveredToCustomer' | 'unknown'
 
 export type LiveOrderPayment = 'cash' | 'instapay' | 'wallet'
 
@@ -23,6 +25,10 @@ export type LiveOrder = {
   createdAtUtc?: string
   total: number
   status: LiveOrderStatus
+  /** The status exactly as the API sent it, kept so an unknown one can be reported. */
+  statusRaw?: number | string | null
+  /** True when the order carries no branch, or a branch outside the viewer's list. */
+  branchUnscoped?: boolean
   payment: LiveOrderPayment
   paymentConfirmed?: boolean
   // PaymentStatus code: 0 CashDue, 1 AwaitingProof, 2 ProofSubmitted, 3 Confirmed, 4 ProofRejected, 5 RefundRequired, 6 Refunded, 7 Voided

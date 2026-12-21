@@ -56,6 +56,7 @@ const COLUMN_STYLE: Record<LiveOrderStatus, { dot: string; surface: string; badg
   ready: { dot: 'bg-mint-600', surface: 'bg-white/90', badge: 'bg-mint-100 text-[#176B4B]' },
   outForDelivery: { dot: 'bg-brand-400', surface: 'bg-white/90', badge: 'bg-brand-100 text-brand-700' },
   deliveredToCustomer: { dot: 'bg-stone-400', surface: 'bg-cream-50/70', badge: 'bg-cream-100 text-ink-500' },
+  unknown: { dot: 'bg-error-600', surface: 'bg-error-50/40', badge: 'bg-error-100 text-error-700' },
 }
 
 const PRIMARY_BUTTON = 'inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200'
@@ -88,7 +89,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     },
     [onToast, onOrdersChanged, t],
   )
-  const { state, orders: remoteOrders, reload } = useLiveOrders(
+  const remoteLive = useLiveOrders(
     api,
     lang,
     orderPlaced,
@@ -97,6 +98,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     refreshKey,
     allowedBranchIds,
   )
+  const { state, orders: remoteOrders, reload } = remoteLive
   const [overrides, setOverrides] = useState<Record<string, number>>({})
   const [rejected, setRejected] = useState<string[]>([])
   const [paymentOverrides, setPaymentOverrides] = useState<Record<string, number>>({})
@@ -166,8 +168,10 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     () =>
       remoteOrders.flatMap((order) => {
         const statusCode = overrides[order.id] ?? order.statusCode ?? 0
-        const status = mapLiveOrderStatus(statusCode)
-        if (!status || rejected.includes(order.id)) return []
+        // An unknown status keeps the order on the board, flagged, instead of
+        // deleting it. Only an explicit rejection in this session removes one.
+        const status = mapLiveOrderStatus(statusCode) ?? 'unknown'
+        if (rejected.includes(order.id)) return []
         const detail = details[order.id]
         const paymentStatus = paymentOverrides[order.id] ?? detail?.payment?.paymentStatus ?? order.paymentStatus
         const base = { ...order, statusCode, status, paymentStatus, paymentConfirmed: paymentStatus === 3 }
@@ -198,10 +202,27 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       ready: [],
       outForDelivery: [],
       deliveredToCustomer: [],
+      unknown: [],
     }
     for (const order of orders) groups[order.status].push(order)
     return groups
   }, [orders])
+
+  // The unknown-status column only exists while there is something in it.
+  const visibleColumns: LiveOrderStatus[] = grouped.unknown.length > 0 ? [...COLUMNS, 'unknown'] : COLUMNS
+  const unknownStatuses = useMemo(() => {
+    const raw = grouped.unknown.map((order) => String(order.statusRaw ?? '—'))
+    return [...new Set(raw)].sort()
+  }, [grouped])
+  const unscopedOrders = useMemo(() => orders.filter((order) => order.branchUnscoped), [orders])
+
+  // Say it out loud too: a status we do not know is a backend contract we have
+  // not caught up with, and the console is where the next developer looks.
+  useEffect(() => {
+    if (unknownStatuses.length === 0) return
+    console.warn('[orders] unknown order status codes from the API:', unknownStatuses.join(', '))
+  }, [unknownStatuses])
+
 
   // The history tab lists everything that left the active board: orders handed
   // to the driver and orders the customer received.
@@ -517,6 +538,24 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
         </div>
       )}
 
+      {unknownStatuses.length > 0 && (
+        <div role="status" className="mb-4 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
+          {t.liveOrders.unknownStatusWarning} <bdi className="font-bold">{unknownStatuses.join(', ')}</bdi>
+        </div>
+      )}
+
+      {remoteLive.hiddenBranchCount > 0 && (
+        <div role="status" className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm font-semibold text-gold-800">
+          <bdi className="font-bold">{remoteLive.hiddenBranchCount}</bdi> {t.liveOrders.hiddenBranchOrders}
+        </div>
+      )}
+
+      {unscopedOrders.length > 0 && (
+        <div role="status" className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm font-semibold text-gold-800">
+          {t.liveOrders.unknownBranchWarning} {unscopedOrders.length}
+        </div>
+      )}
+
       {state === 'error' && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm font-semibold text-error-700">
           <span>{t.liveOrders.loadError}</span>
@@ -536,8 +575,8 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
       )}
 
       {tab === 'live' ? (
-        <div className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:grid-cols-5 lg:overflow-visible">
-          {COLUMNS.map((status) => {
+        <div className={`-mx-1 flex gap-4 overflow-x-auto px-1 pb-3 lg:grid lg:overflow-visible ${visibleColumns.length === 6 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
+          {visibleColumns.map((status) => {
             const style = COLUMN_STYLE[status]
             const items = grouped[status]
             return (
