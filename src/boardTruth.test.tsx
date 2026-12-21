@@ -75,7 +75,7 @@ describe('the board shows what it holds', () => {
     expect(BOARD_STATUS_CODES).not.toContain(6)
   })
 
-  it('counts the live tab from the four columns, so the two tabs read alike', async () => {
+  it('counts the live tab from the new orders only, so it reads as a to-do', async () => {
     render(
       <OrdersPage
         t={t}
@@ -87,18 +87,13 @@ describe('the board shows what it holds', () => {
     )
 
     const liveTab = screen.getByRole('tab', { name: new RegExp(t.liveOrders.tabLive) })
-    await waitFor(() => expect(within(liveTab).getByText('3')).toBeInTheDocument())
+    await waitFor(() => expect(within(liveTab).getByText('2')).toBeInTheDocument())
 
     const newColumn = screen.getByRole('region', { name: t.liveOrders.columns.new })
-    const readyColumn = screen.getByRole('region', { name: t.liveOrders.columns.ready })
     expect(within(newColumn).getByText('2')).toBeInTheDocument()
-    expect(within(readyColumn).getByText('1')).toBeInTheDocument()
-
     const tabCount = Number(within(liveTab).getByText(/^\d+$/).textContent)
-    const columnTotal = [t.liveOrders.columns.new, t.liveOrders.columns.preparing, t.liveOrders.columns.ready, t.liveOrders.columns.outForDelivery]
-      .map((name) => screen.getByRole('region', { name }))
-      .map((region) => Number(within(region).getByText(/^\d+$/).textContent))
-      .reduce((sum, value) => sum + value, 0)
-    expect(tabCount).toBe(columnTotal)
+    const columnCount = Number(within(newColumn).getByText(/^\d+$/).textContent)
+    expect(tabCount).toBe(columnCount)
   })
+
 })

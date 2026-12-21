@@ -232,10 +232,10 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
     return groups
   }, [orders])
 
-  // Every number on this page is counted from the four columns themselves, so
-  // the counter can never disagree with what is on screen. An order whose status
-  // the board does not show is not on the board and is not counted here.
-  const boardCount = COLUMNS.reduce((sum, status) => sum + grouped[status].length, 0)
+  // The number beside the live tab is a to-do, not a tally: it counts the orders
+  // nobody has touched yet, the same ones the New column holds. When it reads
+  // zero there is nothing new to look at.
+  const newCount = grouped.new.length
 
   // The board has exactly four columns and no others. An order whose status this
   // build does not know gets no column: it is counted in the warning line and its
@@ -602,7 +602,7 @@ export default function OrdersPage({ t, lang, api, onToast, ordersHub = null, pr
               tab === 'live' ? 'bg-white/20 text-white' : 'bg-cream-100 text-ink-700'
             }`}
           >
-            {boardCount}
+            {newCount}
           </span>
         </button>
         <button
