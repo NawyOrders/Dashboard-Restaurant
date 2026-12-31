@@ -272,7 +272,7 @@ export default function MenuPage({
   if (!canView) {
     return (
       <div>
-        <PageHeading title={t.menuPage.pageTitle} subtitle={t.menuPage.previewNote} />
+        <PageHeading title={t.menuPage.pageTitle} />
         <EmptyPanel text={copy.noAccess} />
       </div>
     )
@@ -324,10 +324,6 @@ export default function MenuPage({
 
       {section === 'items' && (
         <div>
-          <p className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-3 py-2 text-xs font-semibold text-gold-800">
-            {t.menuPage.previewNote}
-          </p>
-
           <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
             <aside className="dashboard-panel h-fit p-4">
               <div className="mb-3 flex items-center justify-between gap-2">

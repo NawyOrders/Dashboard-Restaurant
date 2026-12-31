@@ -37,7 +37,7 @@ describe('menu categories screen', () => {
     expect(screen.queryByRole('button', { name: k.add })).not.toBeInTheDocument()
   })
 
-  it('validates, creates a category and a subcategory, then reorders', async () => {
+  it('validates, creates categories, then reorders', async () => {
     const { api, user } = setup()
     await user.click(await screen.findByRole('button', { name: k.add }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: manageCopy.en.save }))
@@ -48,13 +48,9 @@ describe('menu categories screen', () => {
     await addCategory(user, k.add, 'مشروبات', 'Drinks')
     const grills = (await screen.findByText('Grills', { selector: 'h3' })).closest('li')!
     expect(await screen.findByText('Drinks', { selector: 'h3' })).toBeInTheDocument()
-
-    await user.click(within(grills).getByRole('button', { name: k.addSub }))
-    const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(k.nameAr), 'دجاج')
-    await user.type(within(dialog).getByLabelText(k.nameEn), 'Chicken')
-    await user.click(within(dialog).getByRole('button', { name: manageCopy.en.save }))
-    await waitFor(async () => expect((await api.listSubcategories((await api.listRootCategories())[0].id)).length).toBe(1))
+    // Subcategory actions are gone from the rows; only edit and the reorder arrows remain
+    expect(within(grills).queryByRole('button', { name: k.addSub })).toBeNull()
+    expect(within(grills).queryByRole('button', { name: k.subcategories })).toBeNull()
 
     const reorder = vi.spyOn(api, 'reorderCategories')
     const drinks = screen.getByText('Drinks', { selector: 'h3' }).closest('li')!

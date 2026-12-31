@@ -24,7 +24,6 @@ describe('menu management', () => {
       onToast={onToast}
     />)
 
-    expect(screen.getByText(t.menuPage.previewNote)).toBeInTheDocument()
     // With every branch in scope the card offers the all-branches control, not a switch
     expect(screen.queryByRole('switch', { name: 'ريش غنم مشوية' })).toBeNull()
     const control = await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` })
