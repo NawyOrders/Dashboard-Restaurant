@@ -5,12 +5,13 @@ import { MenuSectionTabs, MENU_SECTION_PATHS } from './components/MenuSectionTab
 import { Sidebar } from './components/Sidebar'
 import { translations } from './i18n'
 import { canOpenModule, MANAGE_MODULES } from './manage/modules'
+import { canOpenPage } from './pageAccess'
 
 afterEach(cleanup)
 
 const ALL = Object.values(PERMISSIONS) as string[]
 
-// Every permission any module looks at, so the matrix covers real gates.
+// Every permission the sidebar entries are gated on, so the matrix covers real gates.
 const RELEVANT = [...new Set(MANAGE_MODULES.flatMap((m) => m.permissions))] as string[]
 
 function subsets<T>(items: T[]): T[][] {
@@ -59,7 +60,8 @@ describe('permission matrix: a sidebar management link is visible exactly when t
 
   it('sidebar management links show one item per module the user holds, for every single permission', () => {
     for (const permission of RELEVANT) {
-      const expected = MANAGE_MODULES.filter((m) => canAny([permission], ...m.permissions)).length
+      // The entry follows the page's own access row, not a separate permission list
+      const expected = MANAGE_MODULES.filter((m) => canOpenPage(m.page, [permission])).length
       const { unmount } = renderSidebarModules([permission])
       const nav = screen.queryByRole('navigation', { name: 'Manage' })
       expect(nav ? nav.querySelectorAll('button') : []).toHaveLength(expected)

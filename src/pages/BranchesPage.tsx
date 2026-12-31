@@ -3,6 +3,7 @@ import type { Api } from '../api'
 import type { BranchDetails, BranchStatus, BranchWorkingHour, DeliverySettings } from '../api/branches'
 import { BRANCH_STATUSES, DAYS_OF_WEEK } from '../api/branches'
 import { can, PERMISSIONS } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
@@ -70,7 +71,7 @@ export default function BranchesPage({ t, lang, api, permissions, timeZoneId = n
   const allowedBranchIds = branchScope?.allowedBranchIds ?? null
   const allowedKey = allowedBranchIds?.join(',') ?? '*'
   const canManage = can(permissions, PERMISSIONS.branchesManage)
-  const canView = canManage || can(permissions, PERMISSIONS.branchesView)
+  const canView = canOpenPage('branches', permissions)
   const [branches, setBranches] = useState<BranchDetails[]>([])
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')

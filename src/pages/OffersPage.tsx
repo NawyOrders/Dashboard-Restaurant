@@ -5,6 +5,7 @@ import type { MenuItem } from '../api/types'
 import type { CreateOfferInput, OfferKind, OfferStatus, PromotionalOffer, UpdateOfferInput } from '../api/offers'
 import { OFFER_IMAGE_MAX_BYTES, OFFER_IMAGE_TYPES, OFFER_KINDS, OFFER_STATUSES } from '../api/offers'
 import { can, PERMISSIONS } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
@@ -121,7 +122,7 @@ function OffersSection({ t, lang, api, permissions, uploadsEnabled, onToast, emb
   const c = manageCopy[lang]
   const o = c.offers
   const canManage = can(permissions, PERMISSIONS.offersManage)
-  const canView = canManage || can(permissions, PERMISSIONS.offersView)
+  const canView = canOpenPage('offers', permissions)
   const [offers, setOffers] = useState<PromotionalOffer[]>([])
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -341,8 +342,8 @@ export default function OffersPage({
       <SectionTabs
         lang={rest.lang}
         tabs={[
-          { id: 'offers', title: o.title },
-          { id: 'daily', title: d.title },
+          ...(canOpenPage('offers', rest.permissions) ? [{ id: 'offers', title: o.title }] : []),
+          ...(can(rest.permissions, PERMISSIONS.offersManage) ? [{ id: 'daily', title: d.title }] : []),
         ]}
         current={tab}
         label={o.sections}

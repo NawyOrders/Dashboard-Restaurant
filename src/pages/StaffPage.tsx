@@ -4,7 +4,7 @@ import { ApiError } from '../api/types'
 import type { BranchDetails } from '../api/branches'
 import type { RoleSummary } from '../api/roles'
 import type { InvitationStatus, StaffInvitation, StaffStatus, StaffUser } from '../api/staff'
-import { isOwner } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import { extractKnownErrorCode, getApiErrorMessage } from '../errorMessages'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
@@ -77,7 +77,7 @@ function resolveStaffError(
 export default function StaffPage({ t, lang, api, roles, currentUserId, onToast }: StaffPageProps) {
   const c = manageCopy[lang]
   const s = c.staff
-  const owner = isOwner(roles)
+  const owner = canOpenPage('staff', null, roles)
   const [tab, setTab] = useState<Tab>('staff')
   const [data, setData] = useState<Data>({ staff: [], invitations: [], roles: [], branches: [] })
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')

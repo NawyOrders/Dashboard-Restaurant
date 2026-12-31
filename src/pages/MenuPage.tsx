@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import type { Api } from '../api'
 import type { BranchDetails, MenuCategory, MenuItem } from '../api/types'
 import { can, PERMISSIONS } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import { useOptionalBranchScope } from '../branches/BranchScopeProvider'
 import { BrandContext } from '../brandContext'
 import type { Lang, T } from '../i18n'
@@ -94,7 +95,7 @@ export default function MenuPage({
   const allowedBranchIds = scope?.allowedBranchIds ?? null
   const allowedKey = allowedBranchIds?.join(',') ?? '*'
 
-  const canView = can(permissions, PERMISSIONS.menuView) || can(permissions, PERMISSIONS.menuEdit)
+  const canView = canOpenPage('menu', permissions)
   const canEdit = can(permissions, PERMISSIONS.menuEdit)
   const canToggleAvailability = can(permissions, PERMISSIONS.menuAvailability) || canEdit
 
