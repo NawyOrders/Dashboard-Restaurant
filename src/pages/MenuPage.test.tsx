@@ -13,22 +13,32 @@ describe('menu management', () => {
     const onToast = vi.fn()
     const user = userEvent.setup()
 
-    render(<MenuPage t={t} lang="ar" api={api} onToast={onToast} />)
+    render(<MenuPage
+      t={t}
+      lang="ar"
+      api={api}
+      permissions={['menu.view', 'menu.edit', 'menu.availability']}
+      uploadsEnabled={false}
+      section="items"
+      onSectionChange={vi.fn()}
+      onToast={onToast}
+    />)
 
     expect(screen.getByText(t.menuPage.previewNote)).toBeInTheDocument()
-    const toggle = await screen.findByRole('switch', { name: 'ريش غنم مشوية' })
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-
-    await user.click(toggle)
+    // With every branch in scope the card offers the all-branches control, not a switch
+    expect(screen.queryByRole('switch', { name: 'ريش غنم مشوية' })).toBeNull()
+    const control = await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` })
+    await user.click(control)
+    await user.click(screen.getByRole('button', { name: t.menuPage.makeAllAvailable }))
 
     await waitFor(() => expect(update).toHaveBeenCalledWith('m1', '00000000-0000-7000-8000-0000000000b1', true))
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
-    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.available}`)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.available} ${t.menuPage.inAllBranches}`)
   })
 })
 
 describe('menu page branch control', () => {
-  it('does not repeat the branch selector and toggles against the primary branch', async () => {
+  it('forces the state on every branch when all branches are in scope', async () => {
     const t = translations.ar
     const api = createMockApi({ latencyMs: 0 })
     const firstPage = await api.listBranches({ pageSize: 100 })
@@ -39,15 +49,29 @@ describe('menu page branch control', () => {
       totalCount: 2,
     })
     const update = vi.spyOn(api, 'updateMenuItemAvailability')
+    const onToast = vi.fn()
     const user = userEvent.setup()
 
-    render(<MenuPage t={t} lang="ar" api={api} onToast={vi.fn()} />)
+    render(<MenuPage
+      t={t}
+      lang="ar"
+      api={api}
+      permissions={['menu.view', 'menu.edit', 'menu.availability']}
+      uploadsEnabled={false}
+      section="items"
+      onSectionChange={vi.fn()}
+      onToast={onToast}
+    />)
 
-    const toggle = await screen.findByRole('switch', { name: 'ريش غنم مشوية' })
     // The branch is picked in the dashboard header only; the page has no dropdown of its own.
     expect(screen.queryByRole('combobox')).toBeNull()
 
-    await user.click(toggle)
-    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', primary.id, true))
+    await user.click(await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` }))
+    await user.click(screen.getByRole('button', { name: t.menuPage.makeAllUnavailable }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', primary.id, false))
+    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', '00000000-0000-7000-8000-0000000000b2', false))
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.unavailable} ${t.menuPage.inAllBranches}`)
   })
 })

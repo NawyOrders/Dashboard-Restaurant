@@ -26,9 +26,23 @@ export type MenuItemsPageProps = {
   branchId?: string | null
 }
 
-type CategoryChoice = { id: string; label: string }
+export type CategoryChoice = { id: string; label: string }
 type SizeDraft = { nameAr: string; nameEn: string; price: string; isDefault: boolean }
 type AddOnDraft = { id: string | null; nameAr: string; nameEn: string; price: string; isActive: boolean }
+
+// Categories (and their subcategories) an item can be filed under
+export async function loadItemChoices(api: Api, lang: Lang): Promise<CategoryChoice[]> {
+  const name = (category: CategorySummary) => (lang === 'ar' ? category.nameAr : category.nameEn)
+  const roots = await api.listRootCategories()
+  const out: CategoryChoice[] = []
+  for (const root of roots) {
+    out.push({ id: root.id, label: name(root) })
+    if (root.hasSubCategories) {
+      for (const child of await api.listSubcategories(root.id)) out.push({ id: child.id, label: `${name(root)} / ${name(child)}` })
+    }
+  }
+  return out
+}
 
 // Menu items
 export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnabled, onToast, branchId = null }: MenuItemsPageProps) {
@@ -52,19 +66,9 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
     if (!canView) return
     let cancelled = false
     setState('loading')
-    const name = (category: CategorySummary) => (lang === 'ar' ? category.nameAr : category.nameEn)
     Promise.all([
       api.listMenu(undefined, branchId),
-      api.listRootCategories().then(async (roots) => {
-        const out: CategoryChoice[] = []
-        for (const root of roots) {
-          out.push({ id: root.id, label: name(root) })
-          if (root.hasSubCategories) {
-            for (const child of await api.listSubcategories(root.id)) out.push({ id: child.id, label: `${name(root)} / ${name(child)}` })
-          }
-        }
-        return out
-      }),
+      loadItemChoices(api, lang),
     ])
       .then(([menu, options]) => {
         if (cancelled) return
@@ -191,7 +195,7 @@ export default function MenuItemsPage({ t, lang, api, permissions, uploadsEnable
   )
 }
 
-function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone }: {
+export function ItemForm({ t, lang, api, item, choices, uploadsEnabled, onClose, onDone }: {
   t: T
   lang: Lang
   api: Api
