@@ -89,3 +89,21 @@ export const MANAGE_MODULES: ManageModule[] = [
     permissions: [PERMISSIONS.rolesView, PERMISSIONS.rolesManage],
   },
 ]
+
+// Which pages the sidebar may offer, from the same permission keys each page
+// checks for itself. An empty list means the page needs no permission.
+export const SECTION_PERMISSIONS: Record<'home' | 'orders' | 'menu' | 'reports' | 'settings', PermissionKey[]> = {
+  home: [],
+  orders: [PERMISSIONS.ordersView],
+  menu: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
+  reports: [PERMISSIONS.reportsFinancialView, PERMISSIONS.reportsBranchView, PERMISSIONS.reportsOperationalView],
+  settings: [PERMISSIONS.restaurantSettingsView, PERMISSIONS.restaurantSettingsManage],
+}
+
+export function canOpenSection(
+  section: 'home' | 'orders' | 'menu' | 'reports' | 'settings',
+  permissions: readonly string[],
+): boolean {
+  const required = SECTION_PERMISSIONS[section]
+  return required.length === 0 || canAny(permissions, ...required)
+}
