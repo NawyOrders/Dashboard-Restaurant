@@ -43,8 +43,12 @@ export function historyWindow(days: HistoryDaysFilter, now: Date = new Date()): 
   return { from, to: now }
 }
 
-export function historyQueryFor(filters: HistoryFilters, allCodes: readonly number[]): { statuses: string; fromDate?: string; toDate?: string; search?: string } {
-  const window = historyWindow(filters.days)
+export function historyQueryFor(
+  filters: HistoryFilters,
+  allCodes: readonly number[],
+  now: Date = new Date(),
+): { statuses: string; fromDate?: string; toDate?: string; search?: string } {
+  const window = historyWindow(filters.days, now)
   const search = filters.query.trim()
   return {
     statuses: statusCodesFor(filters.status, allCodes).join(','),
