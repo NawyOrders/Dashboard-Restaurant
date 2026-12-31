@@ -17,6 +17,8 @@ export type CategoriesPageProps = {
   api: Api
   permissions: readonly string[]
   onToast: (message: string, kind?: 'success' | 'error') => void
+  // Rendered inside the merged menu page, which owns the page heading
+  embedded?: boolean
 }
 
 type Editing = { category: CategorySummary | null; parentId: string | null }
@@ -24,7 +26,7 @@ type Editing = { category: CategorySummary | null; parentId: string | null }
 const CATEGORY_INPUT = `${INPUT} !h-11 !text-[15px]`
 
 // Menu categories (one level of subcategories)
-export default function CategoriesPage({ t, lang, api, permissions, onToast }: CategoriesPageProps) {
+export default function CategoriesPage({ t, lang, api, permissions, onToast, embedded = false }: CategoriesPageProps) {
   const c = manageCopy[lang]
   const k = c.categories
   const canView = can(permissions, PERMISSIONS.menuView) || can(permissions, PERMISSIONS.menuEdit)
@@ -125,18 +127,31 @@ export default function CategoriesPage({ t, lang, api, permissions, onToast }: C
 
   return (
     <div className="text-[15px] [&_label]:!text-sm [&_span.inline-flex]:!text-xs">
-      <PageHeading
-        title={k.title}
-        subtitle={k.subtitle}
-        action={
-          canEdit ? (
+      {/* Inside the merged menu page the page heading belongs to the shell, so the
+          section keeps only its add button. */}
+      {embedded ? (
+        canEdit && (
+          <div className="mb-4 flex justify-end">
             <button type="button" onClick={() => setEditing({ category: null, parentId: null })} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
               <PlusIcon className="h-4 w-4" />
               {k.add}
             </button>
-          ) : undefined
-        }
-      />
+          </div>
+        )
+      ) : (
+        <PageHeading
+          title={k.title}
+          subtitle={k.subtitle}
+          action={
+            canEdit ? (
+              <button type="button" onClick={() => setEditing({ category: null, parentId: null })} className={`${BTN_PRIMARY} min-h-11 text-sm`}>
+                <PlusIcon className="h-4 w-4" />
+                {k.add}
+              </button>
+            ) : undefined
+          }
+        />
+      )}
       {state === 'loading' && <LoadingPanel text={c.loading} />}
       {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
       {state === 'ready' && (

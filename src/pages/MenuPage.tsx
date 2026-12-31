@@ -269,9 +269,11 @@ export default function MenuPage({
         }
       />
 
-      <p className="mb-4 -mt-1 text-xs font-semibold text-ink-500">
-        {branchId ? t.menuPage.availabilityBranchHint(branchLabel) : t.menuPage.availabilityAllHint}
-      </p>
+      {section === 'items' && (
+        <p className="mb-4 -mt-1 text-xs font-semibold text-ink-500">
+          {branchId ? t.menuPage.availabilityBranchHint(branchLabel) : t.menuPage.availabilityAllHint}
+        </p>
+      )}
 
       <MenuSectionTabs
         lang={lang}
@@ -370,8 +372,8 @@ export default function MenuPage({
               {state === 'ready' && visibleCategory && (
                 <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {visibleCategory.items.map((item) => (
-                    <li key={item.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-                      <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-gold-50">
+                    <li key={item.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-white shadow-card">
+                      <div className="relative aspect-[4/3] shrink-0 overflow-hidden rounded-t-2xl bg-gold-50">
                         {item.imageUrl ? (
                           <img src={item.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
                         ) : (
@@ -400,7 +402,7 @@ export default function MenuPage({
                         </h3>
                         <p className="mt-1 min-h-5 text-sm font-extrabold tabular-nums text-brand-600">{formatOrderTotal(item.price, lang)}</p>
 
-                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
+                        <div className="relative mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                           <span className={`text-[11px] font-bold ${item.available ? 'text-mint-600' : 'text-stone-400'}`}>
                             {item.available ? t.menuPage.available : t.menuPage.unavailable}
                           </span>
@@ -429,26 +431,31 @@ export default function MenuPage({
                               {t.menuPage.controlAll}
                             </button>
                           )}
+                        {canToggleAvailability && !branchId && allMenuFor === item.id && (
+                            <div
+                              role="group"
+                              aria-label={t.menuPage.controlAll}
+                              className="absolute bottom-full end-0 z-20 mb-2 flex w-52 flex-col gap-1.5 rounded-xl border border-line bg-white p-1.5 shadow-soft"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => void setAvailability(item, true)}
+                                className="min-h-9 rounded-lg bg-white px-2.5 text-[11px] font-bold text-mint-600 shadow-sm transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                              >
+                                {t.menuPage.makeAllAvailable}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void setAvailability(item, false)}
+                                className="min-h-9 rounded-lg bg-white px-2.5 text-[11px] font-bold text-stone-600 shadow-sm transition-colors hover:bg-cream-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                              >
+                                {t.menuPage.makeAllUnavailable}
+                              </button>
+                            </div>
+                          )}
                         </div>
 
-                        {canToggleAvailability && !branchId && allMenuFor === item.id && (
-                          <div role="group" aria-label={t.menuPage.controlAll} className="mt-2 flex flex-col gap-1.5 rounded-xl border border-line bg-cream-50 p-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void setAvailability(item, true)}
-                              className="min-h-9 rounded-lg bg-white px-2.5 text-[11px] font-bold text-mint-600 shadow-sm transition-colors hover:bg-mint-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-                            >
-                              {t.menuPage.makeAllAvailable}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void setAvailability(item, false)}
-                              className="min-h-9 rounded-lg bg-white px-2.5 text-[11px] font-bold text-stone-600 shadow-sm transition-colors hover:bg-cream-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-                            >
-                              {t.menuPage.makeAllUnavailable}
-                            </button>
-                          </div>
-                        )}
+
 
                         {canEdit && (
                           <button
@@ -475,10 +482,10 @@ export default function MenuPage({
       )}
 
       {section === 'categories' && (
-        <CategoriesPage t={t} lang={lang} api={api} permissions={permissions} onToast={onToast} />
+        <CategoriesPage t={t} lang={lang} api={api} permissions={permissions} onToast={onToast} embedded />
       )}
       {section === 'addons' && (
-        <AddOnsPage t={t} lang={lang} api={api} permissions={permissions} onToast={onToast} />
+        <AddOnsPage t={t} lang={lang} api={api} permissions={permissions} onToast={onToast} embedded />
       )}
 
       {editing && choices && (
