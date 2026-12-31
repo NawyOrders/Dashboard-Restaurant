@@ -240,7 +240,14 @@ describe('authentication lifecycle', () => {
       return new Response(JSON.stringify({}), { status: 404 })
     })
     mount()
-    await signIn()
+    // The orders entry is only offered to an account that may open orders
+    const body = staffLoginResponse('Owner')
+    body.data.permissions = [PERMISSIONS.ordersView]
+    rememberLogin(body)
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body)))
+    fireEvent.change(screen.getByLabelText(ar.auth.email), { target: { value: 'staff@example.test' } })
+    fireEvent.change(screen.getByLabelText(ar.auth.password), { target: { value: 'test-only' } })
+    fireEvent.click(screen.getByRole('button', { name: ar.auth.submit }))
     // Two of the four orders are New (status 0); the badge must show 2, not 3
     expect(await screen.findByRole('button', { name: /الطلبات\s*2/ })).toBeInTheDocument()
   })
@@ -534,6 +541,35 @@ describe('sidebar management shortcuts', () => {
     expect(nav.textContent).not.toContain(manageCopy.ar.menu.title)
     expect(nav.textContent).toContain(manageCopy.ar.offers.title)
     expect(nav.textContent).not.toContain(manageCopy.ar.staff.title)
+  })
+
+  it('offers only the pages the account can open, and hides empty groups', async () => {
+    mount()
+    await signInWith([PERMISSIONS.ordersView], 'BranchManager')
+    const main = screen.getAllByRole('navigation', { name: ar.nav.label })[0]
+    const labels = Array.from(main.querySelectorAll('button')).map((b) => b.textContent?.trim())
+    expect(labels.some((label) => label?.includes(ar.nav.orders))).toBe(true)
+    expect(labels.some((label) => label?.includes(ar.nav.menu))).toBe(false)
+    expect(labels.some((label) => label?.includes(ar.nav.reports))).toBe(false)
+    // No management entries, so the whole management group goes away
+    expect(screen.queryAllByRole('navigation', { name: manageCopy.ar.hubTitle })).toHaveLength(0)
+    // Settings needs restaurant settings permission
+    expect(screen.queryByRole('button', { name: new RegExp(ar.nav.settings) })).toBeNull()
+  })
+
+  it('keeps every entry for an owner', async () => {
+    mount()
+    await signInWith([
+      PERMISSIONS.ordersView, PERMISSIONS.menuView, PERMISSIONS.reportsFinancialView,
+      PERMISSIONS.restaurantSettingsView, PERMISSIONS.offersView, PERMISSIONS.branchesView,
+      PERMISSIONS.rolesView, PERMISSIONS.staffView, PERMISSIONS.couponsView,
+    ], 'Owner')
+    const main = screen.getAllByRole('navigation', { name: ar.nav.label })[0]
+    const labels = Array.from(main.querySelectorAll('button')).map((b) => b.textContent?.trim())
+    for (const key of ['home', 'orders', 'menu', 'reports'] as const) {
+      expect(labels.some((label) => label?.includes(ar.nav[key]))).toBe(true)
+    }
+    expect(screen.getByRole('button', { name: new RegExp(ar.nav.settings) })).toBeInTheDocument()
   })
 
   it('hides shortcuts the role has no permission for', async () => {

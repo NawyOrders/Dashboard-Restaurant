@@ -43,6 +43,8 @@ type Props = {
   quickLinksLabel?: string
   currentPath?: string
   onNavigatePath?: (path: string) => void
+  // Sections the signed-in account may open; anything else is not offered
+  sections?: readonly SectionKey[]
 }
 
 export type QuickLink = { path: string; label: string; alsoActiveOn?: readonly string[] }
@@ -143,11 +145,14 @@ function SidebarBody({
   onNavigatePath,
   collapsed = false,
   onToggleCollapse,
+  sections,
 }: Props & { onClose?: () => void; collapsed?: boolean; onToggleCollapse?: () => void }) {
   const activeQuickPath = quickLinks.find((link) =>
     [link.path, ...(link.alsoActiveOn ?? [])].some((path) => currentPath === path || currentPath.startsWith(`${path}/`)),
   )?.path
   const settingsActive = active === 'settings' && !activeQuickPath
+  const navItems = sections ? NAV_ITEMS.filter((item) => sections.includes(item.key)) : NAV_ITEMS
+  const showSettings = !sections || sections.includes('settings')
 
   const itemClass = (isActive: boolean) =>
     `group relative flex h-10 w-full items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'} rounded-xl text-[13.5px] transition-all motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
@@ -221,11 +226,12 @@ function SidebarBody({
           </div>
         ))}
 
+      {navItems.length > 0 && (
       <nav className="flex flex-col gap-1" aria-label={t.nav.label}>
         {!collapsed && (
           <p className="mb-1 px-3 text-[10.5px] font-bold tracking-wider text-white/40">{t.nav.label}</p>
         )}
-        {NAV_ITEMS.map(({ key, icon: Icon }) => {
+        {navItems.map(({ key, icon: Icon }) => {
           const isActive = active === key
           const badge = key === 'orders' ? orderBadge : undefined
           return (
@@ -259,6 +265,7 @@ function SidebarBody({
           )
         })}
       </nav>
+      )}
 
       {quickLinks.length > 0 && onNavigatePath && (
         <nav className="flex flex-col gap-1 border-t border-white/10 pt-3" aria-label={quickLinksLabel}>
@@ -295,6 +302,7 @@ function SidebarBody({
         </nav>
       )}
 
+      {showSettings && (
       <div className="mt-auto flex flex-col gap-2 border-t border-white/10 pt-3">
         <button
           type="button"
@@ -330,6 +338,7 @@ function SidebarBody({
           )}
         </button>
       </div>
+      )}
     </>
   )
 }
