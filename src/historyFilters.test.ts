@@ -46,7 +46,7 @@ describe('history filters', () => {
     expect(historyWindow('7', NOW).from?.getDate()).toBe(15)
     expect(historyWindow('30', NOW).from?.getDate()).toBe(22)
 
-    const query = historyQueryFor({ ...DEFAULT_HISTORY_FILTERS, days: '7', status: 'received', query: ' ORD-1 ' }, [2, 5, 6, 7, 8])
+    const query = historyQueryFor({ ...DEFAULT_HISTORY_FILTERS, days: '7', status: 'received', query: ' ORD-1 ' }, [2, 5, 6, 7, 8], NOW)
     expect(query.statuses).toBe('6,8')
     expect(query.search).toBe('ORD-1')
     expect(query.fromDate).toBe(new Date(2026, 11, 15, 0, 0, 0, 0).toISOString())
