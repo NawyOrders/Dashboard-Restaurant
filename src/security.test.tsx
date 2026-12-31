@@ -206,7 +206,16 @@ describe('markup injection resistance', () => {
       updateMenuItemAvailability: vi.fn(async () => {}),
     } as unknown as Api
 
-    render(<MenuPage t={translations.ar} lang="ar" api={api} onToast={vi.fn()} />)
+    render(<MenuPage
+      t={translations.ar}
+      lang="ar"
+      api={api}
+      permissions={['menu.view', 'menu.edit']}
+      uploadsEnabled={false}
+      section="items"
+      onSectionChange={vi.fn()}
+      onToast={vi.fn()}
+    />)
 
     const rendered = await screen.findAllByText(evil)
     expect(rendered.length).toBeGreaterThan(0)
