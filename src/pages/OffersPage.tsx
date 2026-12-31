@@ -9,10 +9,15 @@ import type { Lang, T } from '../i18n'
 import { formatOrderTotal } from '../orders'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
+import { SectionTabs } from '../components/SectionTabs'
+import DailyOffersPage from './DailyOffersPage'
+import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { EditIcon, MegaphoneIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_GOLD, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { manageCopy } from '../manage/text'
 import { describeLoadError } from '../loadError'
+
+export type OfferTab = 'offers' | 'daily'
 
 export type OffersPageProps = {
   t: T
@@ -22,6 +27,9 @@ export type OffersPageProps = {
   // True when the API is the real backend: banner bytes are PUT to the signed URL
   uploadsEnabled: boolean
   onToast: (message: string, kind?: 'success' | 'error') => void
+  // The page groups the general offers and the daily happy hour offers
+  tab?: OfferTab
+  onTabChange?: (tab: OfferTab) => void
 }
 
 const TONES: Record<OfferStatus, 'good' | 'gold' | 'muted' | 'bad'> = {
@@ -109,7 +117,7 @@ function draftFromOffer(offer: PromotionalOffer): Draft {
   }
 }
 
-export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, onToast }: OffersPageProps) {
+function OffersSection({ t, lang, api, permissions, uploadsEnabled, onToast, embedded = false }: OffersPageProps & { embedded?: boolean }) {
   const c = manageCopy[lang]
   const o = c.offers
   const canManage = can(permissions, PERMISSIONS.offersManage)
@@ -195,18 +203,30 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
 
   return (
     <div>
-      <PageHeading
-        title={o.title}
-        subtitle={o.subtitle}
-        action={
-          canManage && (
+      {/* Inside the merged offers page the shell owns the heading. */}
+      {embedded ? (
+        canManage && (
+          <div className="mb-4 flex justify-end">
             <button type="button" onClick={() => setEditing({ offer: null })} className={BTN_PRIMARY}>
               <PlusIcon className="h-4 w-4" />
               {o.add}
             </button>
-          )
-        }
-      />
+          </div>
+        )
+      ) : (
+        <PageHeading
+          title={o.title}
+          subtitle={o.subtitle}
+          action={
+            canManage && (
+              <button type="button" onClick={() => setEditing({ offer: null })} className={BTN_PRIMARY}>
+                <PlusIcon className="h-4 w-4" />
+                {o.add}
+              </button>
+            )
+          }
+        />
+      )}
 
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="w-44">
@@ -234,16 +254,25 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {offers.map((offer) => (
             <li key={offer.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-              <div className="relative aspect-[16/9] bg-gold-50">
-                {uploadsEnabled && offer.imageUrl && <img src={offer.imageUrl} alt="" className="h-full w-full object-cover" />}
+              <div className="relative aspect-[16/9] shrink-0 overflow-hidden bg-gold-50">
+                {uploadsEnabled && offer.imageUrl && (
+                  <img src={offer.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                )}
                 <span className="absolute start-3 top-3"><Pill tone={TONES[offer.status]}>{o.statuses[offer.status]}</Pill></span>
               </div>
               <div className="flex flex-1 flex-col p-4">
-                <h3 className="break-words text-sm font-extrabold leading-6 text-stone-800">{name(offer.titleEn, offer.titleAr)}</h3>
-                <p className="mt-0.5 text-xs text-stone-500">
+                {/* Fixed slots, same treatment as the menu cards: two lines for the title,
+                    one for the contents line and one for the prices, so a row lines up. */}
+                <h3
+                  title={name(offer.titleEn, offer.titleAr)}
+                  className="line-clamp-2 min-h-[3rem] break-words text-sm font-extrabold leading-6 text-stone-800"
+                >
+                  {name(offer.titleEn, offer.titleAr)}
+                </h3>
+                <p className="mt-0.5 line-clamp-1 min-h-4 text-xs text-stone-500">
                   {o.kinds[offer.kind]} • {offer.items.map((item) => `${item.quantity}× ${itemName(item)}`).join('، ')}
                 </p>
-                <p className="mt-2 flex flex-wrap items-baseline gap-2 text-sm tabular-nums">
+                <p className="mt-2 flex min-h-5 flex-wrap items-baseline gap-2 text-sm tabular-nums">
                   <span className="font-extrabold text-brand-600">{formatOrderTotal(offer.offerPrice, lang)}</span>
                   <span className="text-xs text-stone-400 line-through">{formatOrderTotal(offer.originalPrice, lang)}</span>
                   <span className="text-xs font-bold text-mint-600">-{offer.discountPercentage}%</span>
@@ -293,6 +322,33 @@ export default function OffersPage({ t, lang, api, permissions, uploadsEnabled, 
           }}
         />
       )}
+    </div>
+  )
+}
+
+// The offers page: the general offers and the daily happy hour offers behind one
+// navigation entry, the same way the menu page groups its sections.
+export default function OffersPage({
+  tab = 'offers',
+  onTabChange,
+  ...rest
+}: OffersPageProps) {
+  const o = manageCopy[rest.lang].offers
+  const d = dailyOffersCopy[rest.lang]
+  return (
+    <div>
+      <PageHeading title={o.title} subtitle={o.subtitle} />
+      <SectionTabs
+        lang={rest.lang}
+        tabs={[
+          { id: 'offers', title: o.title },
+          { id: 'daily', title: d.title },
+        ]}
+        current={tab}
+        label={o.sections}
+        onSelect={(id) => onTabChange?.(id === 'daily' ? 'daily' : 'offers')}
+      />
+      {tab === 'daily' ? <DailyOffersPage {...rest} embedded /> : <OffersSection {...rest} embedded />}
     </div>
   )
 }

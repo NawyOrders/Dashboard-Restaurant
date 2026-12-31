@@ -21,6 +21,7 @@ import type { SectionKey } from './types'
 import { mapLiveOrder } from './orders'
 import { MobileDrawer, MobileHeader, Sidebar } from './components/Sidebar'
 import { isMenuSection, type MenuSection } from './pages/MenuPage'
+import type { OfferTab } from './pages/OffersPage'
 import { Topbar } from './components/Topbar'
 import { usePresence, useStatusBranch } from './notifications/usePresence'
 import { buildOpenBranchNowPatch, isBranchOpenNow, resolveBranchTimeZone } from './notifications/branchHours'
@@ -50,7 +51,6 @@ const MenuPage = lazy(() => import('./pages/MenuPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
-const DailyOffersPage = lazy(() => import('./pages/DailyOffersPage'))
 const LoyaltyPage = lazy(() => import('./pages/LoyaltyPage'))
 const CouponsPage = lazy(() => import('./pages/CouponsPage'))
 const BranchesPage = lazy(() => import('./pages/BranchesPage'))
@@ -555,6 +555,13 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
 
   // The menu page owns its section tabs; the branch picked at the top of it
   // drives per-branch item availability.
+  // The offers page groups the general offers and the daily happy hour offers
+  const offerTab: OfferTab = new URLSearchParams(location.search).get('tab') === 'daily' ? 'daily' : 'offers'
+  const openOfferTab = (next: OfferTab) => {
+    navigate(`/manage/offers?tab=${next}`, { replace: true })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const menuSectionParam = new URLSearchParams(location.search).get('section')
   const menuSection: MenuSection = isMenuSection(menuSectionParam) ? menuSectionParam : 'items'
   const openMenuSection = (next: MenuSection) => {
@@ -720,8 +727,23 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                 />
                 <Route path="/manage/coupons" element={<CouponsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/loyalty" element={<LoyaltyPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
-                <Route path="/manage/daily-offers" element={<DailyOffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
-                <Route path="/manage/offers" element={<OffersPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} uploadsEnabled={Boolean(remoteApi)} onToast={showToast} />} />
+                {/* The daily happy hour offers are a tab of the offers page now. */}
+                <Route path="/manage/daily-offers" element={<Navigate to="/manage/offers?tab=daily" replace />} />
+                <Route
+                  path="/manage/offers"
+                  element={
+                    <OffersPage
+                      t={t}
+                      lang={lang}
+                      api={remoteApi ?? featureApi}
+                      permissions={permissions}
+                      uploadsEnabled={Boolean(remoteApi)}
+                      onToast={showToast}
+                      tab={offerTab}
+                      onTabChange={openOfferTab}
+                    />
+                  }
+                />
                 <Route
                   path="/manage/branches"
                   element={

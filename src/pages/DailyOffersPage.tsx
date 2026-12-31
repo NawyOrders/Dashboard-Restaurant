@@ -20,6 +20,8 @@ export type DailyOffersPageProps = {
   api: Api
   permissions: readonly string[]
   onToast: (message: string, kind?: 'success' | 'error') => void
+  // Rendered inside the merged offers page, which owns the page heading
+  embedded?: boolean
 }
 
 const TONES = { Disabled: 'muted', Scheduled: 'gold', ActiveNow: 'good', OutsideDailyWindow: 'gold', Expired: 'bad' } as const
@@ -84,7 +86,7 @@ function ItemRows({ rows, setRows, choices, lang, showPrice, labels }: {
   )
 }
 
-export default function DailyOffersPage({ t, lang, api, permissions, onToast }: DailyOffersPageProps) {
+export default function DailyOffersPage({ t, lang, api, permissions, onToast , embedded = false }: DailyOffersPageProps) {
   const c = manageCopy[lang]
   const d = dailyOffersCopy[lang]
   const canManage = can(permissions, PERMISSIONS.offersManage)
@@ -133,16 +135,26 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast }: 
 
   return (
     <div>
-      <PageHeading
-        title={d.title}
-        subtitle={d.subtitle}
-        action={
+      {/* Inside the merged offers page the page heading belongs to the shell. */}
+      {embedded ? (
+        <div className="mb-4 flex justify-end">
           <button type="button" disabled={!ready || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
             <PlusIcon className="h-4 w-4" />
             {d.add}
           </button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeading
+          title={d.title}
+          subtitle={d.subtitle}
+          action={
+            <button type="button" disabled={!ready || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
+              <PlusIcon className="h-4 w-4" />
+              {d.add}
+            </button>
+          }
+        />
+      )}
       <p className="mb-4 text-xs font-semibold text-stone-500">{d.sessionNote}</p>
       {!ready && <LoadingPanel text={c.loading} />}
       {ready && offers.length === 0 && <EmptyPanel text={d.empty} />}
