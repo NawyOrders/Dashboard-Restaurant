@@ -32,7 +32,7 @@ export const PAGE_ACCESS: Record<PageKey, PageAccess> = {
   branches: { permissions: [PERMISSIONS.branchesView, PERMISSIONS.branchesManage] },
   // Payment methods are read and written through the restaurant settings
   // endpoints. The live API answers 403 to a manager holding only
-  // restaurant.settings.view (verified against pablo), so manage is the key that
+  // restaurant.settings.view (verified against the live tenant), so manage is the key that
   // matches the server; view alone would offer a page that cannot load.
   payments: { permissions: [PERMISSIONS.restaurantSettingsManage] },
   staff: { permissions: [], ownerOnly: true },
