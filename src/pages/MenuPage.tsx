@@ -57,12 +57,7 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
   const [loadFailure, setLoadFailure] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
-  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(scopedBranchId)
   const [pending, setPending] = useState<Record<string, boolean>>({})
-
-  useEffect(() => {
-    if (scopedBranchId) setSelectedBranchId(scopedBranchId)
-  }, [scopedBranchId])
 
   useEffect(() => {
     let cancelled = false
@@ -102,7 +97,10 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, allowedKey])
 
-  const activeBranch = branches.find((branch) => branch.id === selectedBranchId)
+  // The branch is chosen once, in the dashboard's branch selector. The menu page
+  // used to repeat that control above the category list; the selected branch is
+  // read from the shared scope so availability still resolves per branch.
+  const activeBranch = branches.find((branch) => branch.id === scopedBranchId)
     ?? branches.find((branch) => branch.isPrimary && branch.isActive)
     ?? branches.find((branch) => branch.isActive)
     ?? null
@@ -192,24 +190,6 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
         {t.menuPage.previewNote}
       </p>
 
-      {branches.length > 1 && (
-        <div className="mb-4 flex items-center gap-2">
-          <label htmlFor="branch-select" className="text-sm font-bold text-stone-600">{t.menuPage.branch}</label>
-          <select
-            id="branch-select"
-            value={activeBranch?.id ?? ''}
-            onChange={(event) => setSelectedBranchId(event.target.value)}
-            className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
-          >
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {lang === 'ar' ? branch.nameAr : branch.nameEn}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="dashboard-panel h-fit p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -291,9 +271,9 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {activeCategory.items.map((item) => (
                 <li key={item.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-                  <div className="relative aspect-[4/3] bg-gold-50">
+                  <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-gold-50">
                     {item.imageUrl ? (
-                      <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+                      <img src={item.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
                     ) : (
                       <span
                         className="absolute inset-0 grid place-items-center bg-gradient-to-br from-gold-50 via-cream-50 to-cream-100"
@@ -310,8 +290,15 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
                   </div>
 
                   <div className="flex flex-1 flex-col p-4">
-                    <h3 className="break-words text-sm font-extrabold leading-6 text-stone-800">{itemName(item, lang)}</h3>
-                    <p className="mt-1 text-sm font-extrabold tabular-nums text-brand-600">{formatOrderTotal(item.price, lang)}</p>
+                    {/* Fixed slots: every card reserves two lines for the name and one for the price,
+                        so names of different lengths never shift the price or the footer. */}
+                    <h3
+                      title={itemName(item, lang)}
+                      className="line-clamp-2 min-h-[3rem] break-words text-sm font-extrabold leading-6 text-stone-800"
+                    >
+                      {itemName(item, lang)}
+                    </h3>
+                    <p className="mt-1 min-h-5 text-sm font-extrabold tabular-nums text-brand-600">{formatOrderTotal(item.price, lang)}</p>
 
                     <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                       <span className={`text-[11px] font-bold ${availabilityOf(item) ? 'text-mint-600' : 'text-stone-400'}`}>
@@ -324,7 +311,7 @@ export default function MenuPage({ t, lang, api, onToast, onAddItem, onAddCatego
                         aria-label={itemName(item, lang)}
                         onClick={() => void toggleAvailability(item)}
                         disabled={Boolean(pending[item.id])}
-                        className={`relative h-6 w-11 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60 ${availabilityOf(item) ? 'bg-gold-400' : 'bg-stone-300'}`}
+                        className={`relative h-6 w-11 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:opacity-60 ${availabilityOf(item) ? 'bg-mint-600' : 'bg-stone-300'}`}
                       >
                         <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${availabilityOf(item) ? 'start-6' : 'start-1'}`} />
                       </button>
