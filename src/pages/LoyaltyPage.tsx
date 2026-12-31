@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { canOpenPage } from '../pageAccess'
 import type { Api } from '../api'
 import { ApiError } from '../api/types'
 import type { MenuItem } from '../api/types'
 import {
   configToInput,
-  isLoyaltyOwner,
   LOYALTY_IMAGE_MAX_BYTES,
   LOYALTY_IMAGE_TYPES,
   LOYALTY_REWARD_TYPES,
@@ -60,7 +60,7 @@ function numberOr(value: string, fallback: number): number {
 export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToast }: LoyaltyPageProps) {
   const c = manageCopy[lang]
   const l = loyaltyCopy[lang]
-  const owner = isLoyaltyOwner(roles)
+  const owner = canOpenPage('loyalty', null, roles)
   const [tab, setTab] = useState<Tab>('program')
   const [config, setConfig] = useState<LoyaltyConfig | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')

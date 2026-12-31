@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Api } from '../api'
 import type { PaymentMethodName, RestaurantPaymentMethodConfig } from '../api/types'
 import { can, PERMISSIONS } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import type { Lang, T } from '../i18n'
 import { PageHeading } from '../components/PageHeading'
 import { BanknoteIcon, CreditCardIcon, SpinnerIcon, WalletIcon } from '../icons'
@@ -23,7 +24,8 @@ export default function PaymentsPage({ lang, api, permissions, onToast }: Paymen
   const c = manageCopy[lang]
   const p = c.payments
   const canManage = can(permissions, PERMISSIONS.restaurantSettingsManage)
-  const canView = canManage || can(permissions, PERMISSIONS.restaurantSettingsView)
+  // Same access row the sidebar uses, so the entry and the page cannot disagree
+  const canView = canOpenPage('payments', permissions)
   const [methods, setMethods] = useState<RestaurantPaymentMethodConfig[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadFailure, setLoadFailure] = useState<unknown>(null)

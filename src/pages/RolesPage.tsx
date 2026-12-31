@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Api } from '../api'
 import type { PermissionInfo, RoleSummary, RoleTemplate } from '../api/roles'
-import { can, canAny, PERMISSIONS } from '../authz'
+import { can, PERMISSIONS } from '../authz'
+import { canOpenPage } from '../pageAccess'
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
@@ -41,7 +42,7 @@ const ROLE_INPUT = `${INPUT} !min-h-11 !text-[15px]`
 export default function RolesPage({ t, lang, api, permissions, onToast }: RolesPageProps) {
   const c = manageCopy[lang]
   const r = c.roles
-  const canView = canAny(permissions, PERMISSIONS.rolesView, PERMISSIONS.rolesManage)
+  const canView = canOpenPage('roles', permissions)
   const canManage = can(permissions, PERMISSIONS.rolesManage)
   const [roles, setRoles] = useState<RoleSummary[]>([])
   const [catalog, setCatalog] = useState<PermissionInfo[]>([])

@@ -24,11 +24,18 @@ describe('payment methods screen', () => {
     expect(await screen.findByText(manageCopy.en.noAccess)).toBeInTheDocument()
   })
 
-  it('lists the three methods and is read only for view users', async () => {
+  it('refuses a view-only account, which the API also refuses', async () => {
+    // Verified against the live tenant: restaurant.settings.view gets 403 from
+    // /admin/payment-methods, so the page must not pretend it can be opened.
     setup([PERMISSIONS.restaurantSettingsView])
+    expect(await screen.findByText(manageCopy.en.noAccess)).toBeInTheDocument()
+    expect(screen.queryByText(p.methods.InstaPay)).toBeNull()
+  })
+
+  it('lists the three methods for an account that may manage settings', async () => {
+    setup([PERMISSIONS.restaurantSettingsManage])
     expect(await screen.findByText(p.methods.InstaPay)).toBeInTheDocument()
     expect(screen.getByText(p.methods.MobileWallet)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: p.save })).toBeNull()
   })
 
   it('keeps cash on and saves InstaPay with the method name', async () => {

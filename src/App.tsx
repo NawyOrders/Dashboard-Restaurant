@@ -5,7 +5,7 @@ import { translations } from './i18n'
 import { can, PERMISSIONS } from './authz'
 import type { Session } from './auth'
 import type { BranchDetails } from './api/branches'
-import { canOpenModule, MANAGE_MODULES } from './manage/modules'
+import { canOpenModule, canOpenSection, MANAGE_MODULES } from './manage/modules'
 import { manageCopy } from './manage/text'
 import { API_BASE_URL, clearLegacySession, clearStoredSession, loadStoredSession, refreshSession, revokeSession, saveStoredSession } from './auth'
 import { AuthProvider, useAuth } from './authContext'
@@ -541,6 +541,11 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [navigate])
 
+  // Only the pages this account can open are offered in the sidebar; the group
+  // headers disappear with their last entry.
+  const visibleSections = (['home', 'orders', 'menu', 'reports', 'settings'] as const)
+    .filter((key) => canOpenSection(key, permissions))
+
   const quickLinks = MANAGE_MODULES.flatMap((module) =>
     !module.hidden && canOpenModule(module, permissions, roles)
       ? [{ path: module.path, label: module.title(lang) }]
@@ -610,6 +615,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
         <Sidebar
           t={t}
           active={section}
+          sections={visibleSections}
           isOpen={isOpen}
           showOpenToggle={showOpenToggle}
           canToggleOpen={canToggleOpen}
@@ -641,6 +647,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
             <MobileHeader
               t={t}
               active={section}
+              sections={visibleSections}
               isOpen={isOpen}
               showOpenToggle={showOpenToggle}
               canToggleOpen={canToggleOpen}
@@ -781,6 +788,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
         open={drawerOpen}
         onClose={closeDrawer}
         t={t}
+        sections={visibleSections}
         active={section}
         isOpen={isOpen}
         showOpenToggle={showOpenToggle}
