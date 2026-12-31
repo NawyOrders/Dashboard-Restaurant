@@ -17,13 +17,15 @@ export type AddOnsPageProps = {
   api: Api
   permissions: readonly string[]
   onToast: (message: string, kind?: 'success' | 'error') => void
+  // Rendered inside the merged menu page, which owns the page heading
+  embedded?: boolean
 }
 
 type ItemChoice = { id: string; label: string }
 const PAGE_SIZE = 20
 
 // Menu add-ons
-export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOnsPageProps) {
+export default function AddOnsPage({ t, lang, api, permissions, onToast, embedded = false }: AddOnsPageProps) {
   const c = manageCopy[lang]
   const a = c.addons
   const allowed = can(permissions, PERMISSIONS.menuEdit)
@@ -66,16 +68,26 @@ export default function AddOnsPage({ t, lang, api, permissions, onToast }: AddOn
 
   return (
     <div>
-      <PageHeading
-        title={a.title}
-        subtitle={a.subtitle}
-        action={
+      {/* Inside the merged menu page the page heading belongs to the shell. */}
+      {embedded ? (
+        <div className="mb-4 flex justify-end">
           <button type="button" onClick={() => setEditing({ addOn: null })} className={BTN_PRIMARY}>
             <PlusIcon className="h-4 w-4" />
             {a.add}
           </button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeading
+          title={a.title}
+          subtitle={a.subtitle}
+          action={
+            <button type="button" onClick={() => setEditing({ addOn: null })} className={BTN_PRIMARY}>
+              <PlusIcon className="h-4 w-4" />
+              {a.add}
+            </button>
+          }
+        />
+      )}
       <div className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2">
         <Switch checked={onlyActive} onChange={() => { setPage(1); setOnlyActive((value) => !value) }} label={a.onlyActive} />
         <span className="text-sm font-bold text-stone-700">{a.onlyActive}</span>
