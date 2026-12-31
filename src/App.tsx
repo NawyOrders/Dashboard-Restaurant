@@ -20,7 +20,7 @@ import { SetPassword, SET_PASSWORD_PATH } from './components/SetPassword'
 import type { SectionKey } from './types'
 import { mapLiveOrder } from './orders'
 import { MobileDrawer, MobileHeader, Sidebar } from './components/Sidebar'
-import { isMenuSection, type MenuSection } from './pages/MenuManagePage'
+import { isMenuSection, type MenuSection } from './pages/MenuPage'
 import { Topbar } from './components/Topbar'
 import { usePresence, useStatusBranch } from './notifications/usePresence'
 import { buildOpenBranchNowPatch, isBranchOpenNow, resolveBranchTimeZone } from './notifications/branchHours'
@@ -57,7 +57,6 @@ const BranchesPage = lazy(() => import('./pages/BranchesPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
 const StaffPage = lazy(() => import('./pages/StaffPage'))
 const RolesPage = lazy(() => import('./pages/RolesPage'))
-const MenuManagePage = lazy(() => import('./pages/MenuManagePage'))
 
 const PATH_BY_SECTION: Record<SectionKey, string> = {
   home: '/',
@@ -559,7 +558,7 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
   const menuSectionParam = new URLSearchParams(location.search).get('section')
   const menuSection: MenuSection = isMenuSection(menuSectionParam) ? menuSectionParam : 'items'
   const openMenuSection = (next: MenuSection) => {
-    navigate(`/manage/menu?section=${next}`, { replace: true })
+    navigate(`/menu?section=${next}`, { replace: true })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -687,9 +686,11 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                       t={t}
                       lang={lang}
                       api={remoteApi ?? featureApi}
+                      permissions={permissions}
+                      uploadsEnabled={Boolean(remoteApi)}
                       onToast={showToast}
-                      onAddItem={() => openMenuSection('items')}
-                      onAddCategory={() => openMenuSection('categories')}
+                      section={menuSection}
+                      onSectionChange={openMenuSection}
                     />
                   }
                 />
@@ -741,24 +742,11 @@ function Dashboard({ session, getAccessToken, onUnauthorized, lang, setLang, onL
                 <Route path="/manage/payments" element={<PaymentsPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
                 <Route path="/manage/staff" element={<StaffPage t={t} lang={lang} api={remoteApi ?? featureApi} roles={roles} currentUserId={session.user.id} onToast={showToast} />} />
                 <Route path="/manage/roles" element={<RolesPage t={t} lang={lang} api={remoteApi ?? featureApi} permissions={permissions} onToast={showToast} />} />
-                <Route
-                  path="/manage/menu"
-                  element={
-                    <MenuManagePage
-                      t={t}
-                      lang={lang}
-                      api={remoteApi ?? featureApi}
-                      permissions={permissions}
-                      uploadsEnabled={Boolean(remoteApi)}
-                      onToast={showToast}
-                      section={menuSection}
-                      onSectionChange={openMenuSection}
-                    />
-                  }
-                />
-                <Route path="/manage/menu-items" element={<Navigate to="/manage/menu?section=items" replace />} />
-                <Route path="/manage/categories" element={<Navigate to="/manage/menu?section=categories" replace />} />
-                <Route path="/manage/addons" element={<Navigate to="/manage/menu?section=addons" replace />} />
+                {/* The menu sections live on the menu page now; the old paths forward there. */}
+                <Route path="/manage/menu" element={<Navigate to={`/menu?section=${menuSection}`} replace />} />
+                <Route path="/manage/menu-items" element={<Navigate to="/menu?section=items" replace />} />
+                <Route path="/manage/categories" element={<Navigate to="/menu?section=categories" replace />} />
+                <Route path="/manage/addons" element={<Navigate to="/menu?section=addons" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>

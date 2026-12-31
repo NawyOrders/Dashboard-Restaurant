@@ -22,13 +22,8 @@ export function canOpenModule(module: ManageModule, permissions: readonly string
 
 // Ordered by operational priority for the sidebar management navigation.
 export const MANAGE_MODULES: ManageModule[] = [
-  // One menu entry: items, categories and add-ons are sections of this page
-  {
-    path: '/manage/menu',
-    title: (lang) => manageCopy[lang].menu.title,
-    subtitle: (lang) => manageCopy[lang].menu.subtitle,
-    permissions: [PERMISSIONS.menuView, PERMISSIONS.menuEdit],
-  },
+  // Menu management is the menu page itself now (items, categories, add-ons tabs),
+  // so only the hidden section entries below remain for the tab bar.
   {
     path: '/manage/menu-items',
     title: (lang) => manageCopy[lang].items.title,

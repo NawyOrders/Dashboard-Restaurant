@@ -529,9 +529,9 @@ describe('sidebar management shortcuts', () => {
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.offersView, PERMISSIONS.staffView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    // One menu entry (items, categories and add-ons merged) plus offers
-    expect(nav.querySelectorAll('button')).toHaveLength(2)
-    expect(nav.textContent).toContain(manageCopy.ar.menu.title)
+    // Menu management is the menu page itself, so the management list is offers only
+    expect(nav.querySelectorAll('button')).toHaveLength(1)
+    expect(nav.textContent).not.toContain(manageCopy.ar.menu.title)
     expect(nav.textContent).toContain(manageCopy.ar.offers.title)
     expect(nav.textContent).not.toContain(manageCopy.ar.staff.title)
   })
@@ -568,19 +568,15 @@ describe('sidebar management shortcuts', () => {
     window.history.pushState({}, '', '/')
   })
 
-  it('lists one menu entry in the sidebar and opens the categories section from its old path', async () => {
+  it('has no separate menu management entry and forwards its old paths to the menu page', async () => {
     window.history.pushState({}, '', '/manage/categories')
     mount()
     await signInWith([PERMISSIONS.menuView, PERMISSIONS.menuEdit, PERMISSIONS.branchesView])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    // The old category path lands on the merged page with its section selected
-    await waitFor(() => expect(window.location.pathname).toBe('/manage/menu'))
+    // The old management paths land on the menu page with their section selected
+    await waitFor(() => expect(window.location.pathname).toBe('/menu'))
     expect(window.location.search).toBe('?section=categories')
-    await waitFor(() => {
-      const current = nav.querySelector('button[aria-current="page"]')
-      expect(current).not.toBeNull()
-      expect(current?.textContent).toContain(manageCopy.ar.menu.title)
-    })
+    expect(nav.textContent).not.toContain(manageCopy.ar.menu.title)
     window.history.pushState({}, '', '/')
   })
 
