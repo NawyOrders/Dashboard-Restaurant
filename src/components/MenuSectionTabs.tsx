@@ -1,6 +1,7 @@
 import { canAny } from '../authz'
 import type { Lang } from '../i18n'
 import { MANAGE_MODULES } from '../manage/modules'
+import { SectionTabs } from './SectionTabs'
 
 // The three pages that make up menu management
 export const MENU_SECTION_PATHS = ['/manage/menu-items', '/manage/categories', '/manage/addons'] as const
@@ -16,29 +17,7 @@ type Props = {
 export function MenuSectionTabs({ lang, permissions, currentPath, onNavigate, label }: Props) {
   const tabs = MENU_SECTION_PATHS.flatMap((path) => {
     const module = MANAGE_MODULES.find((item) => item.path === path)
-    return module && canAny(permissions, ...module.permissions) ? [{ path, title: module.title(lang) }] : []
+    return module && canAny(permissions, ...module.permissions) ? [{ id: path, title: module.title(lang) }] : []
   })
-  if (tabs.length < 2) return null
-  return (
-    <nav aria-label={label} className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-white p-1 shadow-card">
-      {tabs.map((tab) => {
-        const isActive = currentPath === tab.path
-        return (
-          <button
-            key={tab.path}
-            type="button"
-            onClick={() => onNavigate(tab.path)}
-            aria-current={isActive ? 'page' : undefined}
-            className={`min-h-9 rounded-lg px-4 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
-              isActive
-                ? 'bg-brand-600 text-white shadow-sm'
-                : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
-            }`}
-          >
-            {tab.title}
-          </button>
-        )
-      })}
-    </nav>
-  )
+  return <SectionTabs lang={lang} tabs={tabs} current={currentPath} label={label} onSelect={onNavigate} />
 }

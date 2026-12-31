@@ -543,12 +543,23 @@ describe('sidebar management shortcuts', () => {
     expect(nav.querySelectorAll('button')).toHaveLength(1)
   })
 
-  it('shows Coupons and Daily Offers directly in the sidebar with offers manage permission', async () => {
+  it('shows Coupons and the single Offers entry in the sidebar with offers manage permission', async () => {
     mount()
     await signInWith([PERMISSIONS.offersView, PERMISSIONS.offersManage])
     const nav = screen.getAllByRole('navigation', { name: 'الإدارة' })[0]
-    expect(nav.querySelectorAll('button')).toHaveLength(3)
+    // Offers (with the daily happy hour tab inside) plus coupons; no separate daily offers entry
+    expect(nav.querySelectorAll('button')).toHaveLength(2)
     expect(nav.textContent).toContain(manageCopy.ar.coupons.title)
+    expect(nav.textContent).toContain(manageCopy.ar.offers.title)
+  })
+
+  it('forwards the old daily offers path to the daily tab of the offers page', async () => {
+    window.history.pushState({}, '', '/manage/daily-offers')
+    mount()
+    await signInWith([PERMISSIONS.offersView, PERMISSIONS.offersManage])
+    await waitFor(() => expect(window.location.pathname).toBe('/manage/offers'))
+    expect(window.location.search).toBe('?tab=daily')
+    window.history.pushState({}, '', '/')
   })
 
   it('shows no management section without any management permission', async () => {

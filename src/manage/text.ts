@@ -229,6 +229,7 @@ export type ManageCopy = {
   offers: {
     title: string
     subtitle: string
+    sections: string
     add: string
     edit: string
     empty: string
@@ -533,6 +534,7 @@ const ar: ManageCopy = {
   offers: {
     title: 'العروض',
     subtitle: 'عروض الأصناف والكومبو',
+    sections: 'أقسام العروض',
     add: 'إضافة عرض',
     edit: 'تعديل العرض',
     empty: 'لا توجد عروض بعد.',
@@ -836,6 +838,7 @@ const en: ManageCopy = {
   },
   offers: {
     title: 'Offers',
+    sections: 'Offer sections',
     subtitle: 'Single-item offers and combos',
     add: 'Add offer',
     edit: 'Edit offer',
