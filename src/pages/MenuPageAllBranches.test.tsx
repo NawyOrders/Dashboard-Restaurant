@@ -92,9 +92,26 @@ describe('all-branches availability', () => {
     expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.unavailable} ${t.menuPage.inAllBranches}`)
   })
 
-  it('reports a failure and leaves the card as it was when the PUT is rejected', async () => {
+  it('falls back to per-branch writes when the PUT is rejected, and counts what changed', async () => {
     const t = translations.ar
     const api = stubApi(async () => { throw new ApiError('notFound') })
+    const onToast = vi.fn()
+    const user = userEvent.setup()
+    renderPage(api, onToast)
+
+    await user.click(await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` }))
+    await user.click(screen.getByRole('button', { name: t.menuPage.makeAllUnavailable }))
+
+    await waitFor(() => expect(api.updateMenuItemAvailability).toHaveBeenCalledTimes(2))
+    expect(api.updateMenuItemAvailability).toHaveBeenCalledWith('i1', BRANCH_A, false)
+    expect(api.updateMenuItemAvailability).toHaveBeenCalledWith('i1', BRANCH_B, false)
+    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.unavailable} ${t.menuPage.inAllBranches}`)
+  })
+
+  it('reports a failure and leaves the card as it was when every write fails', async () => {
+    const t = translations.ar
+    const api = stubApi(async () => { throw new ApiError('notFound') })
+    api.updateMenuItemAvailability.mockRejectedValue(new ApiError('notFound'))
     const onToast = vi.fn()
     const user = userEvent.setup()
     renderPage(api, onToast)
@@ -107,7 +124,6 @@ describe('all-branches availability', () => {
 
     await waitFor(() => expect(onToast).toHaveBeenCalledWith(t.menuPage.allBranchesError, 'error'))
     expect(onToast).not.toHaveBeenCalledWith(expect.stringContaining(t.menuPage.inAllBranches))
-    // Optimistic flip rolled back: the card still reads available
     expect(card.textContent).toContain(t.menuPage.available)
     expect(card.textContent).not.toContain(t.menuPage.unavailable)
   })

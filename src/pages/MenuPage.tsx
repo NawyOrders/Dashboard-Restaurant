@@ -193,13 +193,14 @@ export default function MenuPage({
   // branches the item is linked to (the backend reports the rest as not found).
   const setAvailability = async (item: MenuItem, next: boolean) => {
     if (pending[item.id]) return
-    // The item's own branch list is the right source. The public menu read resolves
-    // availability for a single branch and may not return branchAvailabilities at
-    // all, so when the array is missing we fall back to the branches this page
-    // loaded: one atomic PUT either applies everywhere or changes nothing.
+    // The public menu read does not return branchAvailabilities, so the linked
+    // branches cannot be read up front. Active branches are the best list we have:
+    // one PUT carries them all, and if the API rejects a branch the item is not
+    // linked to, the fallback writes each branch on its own and counts what
+    // really changed before saying anything.
     const linked = item.branchAvailabilities && item.branchAvailabilities.length > 0
       ? item.branchAvailabilities.map((entry) => entry.branchId)
-      : branches.map((branch) => branch.id)
+      : branches.filter((branch) => branch.isActive).map((branch) => branch.id)
     if (!branchId && linked.length === 0) {
       onToast(t.menuPage.noLinkedBranches, 'error')
       return
@@ -220,14 +221,12 @@ export default function MenuPage({
     setPending((current) => ({ ...current, [item.id]: true }))
     apply(next)
 
+    let changed: number | null = null
     try {
       if (branchId) {
         await api.updateMenuItemAvailability(item.id, branchId, next)
       } else {
-        // The same editable fields the item form sends on save, with the image,
-        // sizes and add-ons left null so they are kept, plus one availability
-        // entry per branch the item is linked to.
-        await api.updateMenuItem(item.id, {
+        const put = () => api.updateMenuItem(item.id, {
           categoryId: item.categoryId,
           nameAr: item.nameAr,
           nameEn: item.nameEn,
@@ -238,11 +237,26 @@ export default function MenuPage({
           addOns: null,
           branchAvailabilities: linked.map((branchIdToSet) => ({ branchId: branchIdToSet, isAvailable: next })),
         })
+        try {
+          await put()
+        } catch {
+          // A branch the item is not linked to rejects the whole PUT (404). Write
+          // each branch on its own and report only the branches that accepted it.
+          const results = await Promise.allSettled(
+            linked.map((target) => api.updateMenuItemAvailability(item.id, target, next)),
+          )
+          const accepted = results.filter((result) => result.status === 'fulfilled').length
+          if (accepted === 0) throw new Error('none')
+          changed = accepted
+        }
       }
-      const where = branchId ? t.menuPage.inBranch(branchLabel) : t.menuPage.inAllBranches
+      const where = branchId
+        ? t.menuPage.inBranch(branchLabel)
+        : changed === null || changed === linked.length
+          ? t.menuPage.inAllBranches
+          : t.menuPage.inBranchCount(changed, linked.length)
       onToast(`${name} — ${next ? t.menuPage.available : t.menuPage.unavailable} ${where}`)
     } catch {
-      // Nothing is reported as done unless the API accepted it.
       apply(previous)
       onToast(branchId ? t.menuPage.toggleError : t.menuPage.allBranchesError, 'error')
     } finally {
@@ -253,6 +267,7 @@ export default function MenuPage({
       })
     }
   }
+
 
   if (!canView) {
     return (
