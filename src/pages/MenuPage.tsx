@@ -161,7 +161,6 @@ export default function MenuPage({
     : scopeBranch
       ? (lang === 'ar' ? scopeBranch.nameAr : scopeBranch.nameEn) || scopeBranch.nameAr || t.menuPage.selectedBranch
       : t.menuPage.selectedBranch
-  const targets = branchId ? [branchId] : branches.map((branch) => branch.id)
   const activeId = selected ?? categories?.[0]?.id ?? null
   const activeCategory = categories?.find((category) => category.id === activeId) ?? categories?.[0] ?? null
   const Chevron = t.dir === 'rtl' ? ChevronLeftIcon : ChevronRightIcon
@@ -189,13 +188,20 @@ export default function MenuPage({
     [api, choices, copy.loadError, lang, onToast],
   )
 
-  // Writes the same state to one branch, or forces it on every branch when the
-  // dashboard is scoped to all of them: the per-branch PATCH overrides whatever
-  // that branch had before.
+  // One branch: the per-branch PATCH. Every branch: a single item PUT carrying the
+  // item's own branchAvailabilities, because the PATCH endpoint only accepts
+  // branches the item is linked to (the backend reports the rest as not found).
   const setAvailability = async (item: MenuItem, next: boolean) => {
     if (pending[item.id]) return
-    if (targets.length === 0) {
-      onToast(t.menuPage.noBranch, 'error')
+    // The item's own branch list is the right source. The public menu read resolves
+    // availability for a single branch and may not return branchAvailabilities at
+    // all, so when the array is missing we fall back to the branches this page
+    // loaded: one atomic PUT either applies everywhere or changes nothing.
+    const linked = item.branchAvailabilities && item.branchAvailabilities.length > 0
+      ? item.branchAvailabilities.map((entry) => entry.branchId)
+      : branches.map((branch) => branch.id)
+    if (!branchId && linked.length === 0) {
+      onToast(t.menuPage.noLinkedBranches, 'error')
       return
     }
     setAllMenuFor(null)
@@ -215,15 +221,30 @@ export default function MenuPage({
     apply(next)
 
     try {
-      const results = await Promise.allSettled(
-        targets.map((target) => api.updateMenuItemAvailability(item.id, target, next)),
-      )
-      if (results.some((result) => result.status === 'rejected')) throw new Error('partial')
+      if (branchId) {
+        await api.updateMenuItemAvailability(item.id, branchId, next)
+      } else {
+        // The same editable fields the item form sends on save, with the image,
+        // sizes and add-ons left null so they are kept, plus one availability
+        // entry per branch the item is linked to.
+        await api.updateMenuItem(item.id, {
+          categoryId: item.categoryId,
+          nameAr: item.nameAr,
+          nameEn: item.nameEn,
+          basePrice: item.price,
+          sortOrder: 0,
+          imageKey: null,
+          sizes: null,
+          addOns: null,
+          branchAvailabilities: linked.map((branchIdToSet) => ({ branchId: branchIdToSet, isAvailable: next })),
+        })
+      }
       const where = branchId ? t.menuPage.inBranch(branchLabel) : t.menuPage.inAllBranches
       onToast(`${name} — ${next ? t.menuPage.available : t.menuPage.unavailable} ${where}`)
     } catch {
+      // Nothing is reported as done unless the API accepted it.
       apply(previous)
-      onToast(t.menuPage.toggleError, 'error')
+      onToast(branchId ? t.menuPage.toggleError : t.menuPage.allBranchesError, 'error')
     } finally {
       setPending((current) => {
         const updated = { ...current }
