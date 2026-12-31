@@ -161,7 +161,6 @@ export default function MenuPage({
     : scopeBranch
       ? (lang === 'ar' ? scopeBranch.nameAr : scopeBranch.nameEn) || scopeBranch.nameAr || t.menuPage.selectedBranch
       : t.menuPage.selectedBranch
-  const targets = branchId ? [branchId] : branches.map((branch) => branch.id)
   const activeId = selected ?? categories?.[0]?.id ?? null
   const activeCategory = categories?.find((category) => category.id === activeId) ?? categories?.[0] ?? null
   const Chevron = t.dir === 'rtl' ? ChevronLeftIcon : ChevronRightIcon
@@ -189,13 +188,21 @@ export default function MenuPage({
     [api, choices, copy.loadError, lang, onToast],
   )
 
-  // Writes the same state to one branch, or forces it on every branch when the
-  // dashboard is scoped to all of them: the per-branch PATCH overrides whatever
-  // that branch had before.
+  // One branch: the per-branch PATCH. Every branch: a single item PUT carrying the
+  // item's own branchAvailabilities, because the PATCH endpoint only accepts
+  // branches the item is linked to (the backend reports the rest as not found).
   const setAvailability = async (item: MenuItem, next: boolean) => {
     if (pending[item.id]) return
-    if (targets.length === 0) {
-      onToast(t.menuPage.noBranch, 'error')
+    // The public menu read does not return branchAvailabilities, so the linked
+    // branches cannot be read up front. Active branches are the best list we have:
+    // one PUT carries them all, and if the API rejects a branch the item is not
+    // linked to, the fallback writes each branch on its own and counts what
+    // really changed before saying anything.
+    const linked = item.branchAvailabilities && item.branchAvailabilities.length > 0
+      ? item.branchAvailabilities.map((entry) => entry.branchId)
+      : branches.filter((branch) => branch.isActive).map((branch) => branch.id)
+    if (!branchId && linked.length === 0) {
+      onToast(t.menuPage.noLinkedBranches, 'error')
       return
     }
     setAllMenuFor(null)
@@ -214,16 +221,44 @@ export default function MenuPage({
     setPending((current) => ({ ...current, [item.id]: true }))
     apply(next)
 
+    let changed: number | null = null
     try {
-      const results = await Promise.allSettled(
-        targets.map((target) => api.updateMenuItemAvailability(item.id, target, next)),
-      )
-      if (results.some((result) => result.status === 'rejected')) throw new Error('partial')
-      const where = branchId ? t.menuPage.inBranch(branchLabel) : t.menuPage.inAllBranches
+      if (branchId) {
+        await api.updateMenuItemAvailability(item.id, branchId, next)
+      } else {
+        const put = () => api.updateMenuItem(item.id, {
+          categoryId: item.categoryId,
+          nameAr: item.nameAr,
+          nameEn: item.nameEn,
+          basePrice: item.price,
+          sortOrder: 0,
+          imageKey: null,
+          sizes: null,
+          addOns: null,
+          branchAvailabilities: linked.map((branchIdToSet) => ({ branchId: branchIdToSet, isAvailable: next })),
+        })
+        try {
+          await put()
+        } catch {
+          // A branch the item is not linked to rejects the whole PUT (404). Write
+          // each branch on its own and report only the branches that accepted it.
+          const results = await Promise.allSettled(
+            linked.map((target) => api.updateMenuItemAvailability(item.id, target, next)),
+          )
+          const accepted = results.filter((result) => result.status === 'fulfilled').length
+          if (accepted === 0) throw new Error('none')
+          changed = accepted
+        }
+      }
+      const where = branchId
+        ? t.menuPage.inBranch(branchLabel)
+        : changed === null || changed === linked.length
+          ? t.menuPage.inAllBranches
+          : t.menuPage.inBranchCount(changed, linked.length)
       onToast(`${name} — ${next ? t.menuPage.available : t.menuPage.unavailable} ${where}`)
     } catch {
       apply(previous)
-      onToast(t.menuPage.toggleError, 'error')
+      onToast(branchId ? t.menuPage.toggleError : t.menuPage.allBranchesError, 'error')
     } finally {
       setPending((current) => {
         const updated = { ...current }
@@ -232,6 +267,7 @@ export default function MenuPage({
       })
     }
   }
+
 
   if (!canView) {
     return (

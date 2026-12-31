@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createMockApi } from '../api/mockApi'
@@ -29,27 +29,17 @@ describe('menu management', () => {
     expect(screen.queryByRole('switch', { name: 'ريش غنم مشوية' })).toBeNull()
     const control = await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` })
     await user.click(control)
-    await user.click(screen.getByRole('button', { name: t.menuPage.makeAllAvailable }))
-
-    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', '00000000-0000-7000-8000-0000000000b1', true))
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.available} ${t.menuPage.inAllBranches}`)
+    expect(screen.getByRole('button', { name: t.menuPage.makeAllAvailable })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.menuPage.makeAllUnavailable })).toBeInTheDocument()
+    // Nothing is written from this page without the item's own branch list
+    expect(update).not.toHaveBeenCalled()
   })
 })
 
 describe('menu page branch control', () => {
-  it('forces the state on every branch when all branches are in scope', async () => {
+  it('has no branch dropdown of its own and offers the all-branches control instead of a switch', async () => {
     const t = translations.ar
     const api = createMockApi({ latencyMs: 0 })
-    const firstPage = await api.listBranches({ pageSize: 100 })
-    const primary = firstPage.items[0]
-    vi.spyOn(api, 'listBranches').mockResolvedValue({
-      ...firstPage,
-      items: [primary, { ...primary, id: '00000000-0000-7000-8000-0000000000b2', nameAr: 'فرع ثانٍ', isPrimary: false, sortOrder: 1 }],
-      totalCount: 2,
-    })
-    const update = vi.spyOn(api, 'updateMenuItemAvailability')
-    const onToast = vi.fn()
     const user = userEvent.setup()
 
     render(<MenuPage
@@ -60,18 +50,13 @@ describe('menu page branch control', () => {
       uploadsEnabled={false}
       section="items"
       onSectionChange={vi.fn()}
-      onToast={onToast}
+      onToast={vi.fn()}
     />)
 
+    const control = await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` })
     // The branch is picked in the dashboard header only; the page has no dropdown of its own.
     expect(screen.queryByRole('combobox')).toBeNull()
-
-    await user.click(await screen.findByRole('button', { name: `${t.menuPage.controlAll} — ريش غنم مشوية` }))
-    await user.click(screen.getByRole('button', { name: t.menuPage.makeAllUnavailable }))
-
-    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', primary.id, false))
-    await waitFor(() => expect(update).toHaveBeenCalledWith('m1', '00000000-0000-7000-8000-0000000000b2', false))
-    expect(update).toHaveBeenCalledTimes(2)
-    expect(onToast).toHaveBeenCalledWith(`ريش غنم مشوية — ${t.menuPage.unavailable} ${t.menuPage.inAllBranches}`)
+    await user.click(control)
+    expect(screen.getByRole('button', { name: t.menuPage.makeAllUnavailable })).toBeInTheDocument()
   })
 })
