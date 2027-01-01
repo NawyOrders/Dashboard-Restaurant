@@ -236,7 +236,12 @@ describe('validateLoyaltyConfig', () => {
       expect(withTiers(tiers as never)).toContain('tierCodes')
     })
     it('accepts a streak inside its window and grace bounds', () => {
-      expect(withStreaks({ isEnabled: true, windowDays: 90, graceHours: 168, milestones: [] })).toEqual([])
+      expect(withStreaks({ isEnabled: true, windowDays: 90, graceHours: 168, milestones: [milestone] })).toEqual([])
+    })
+    it('refuses streaks that are on with nothing to reach', () => {
+      // The API answers 422 Loyalty.StreakMilestonesRequiredWhenEnabled
+      expect(withStreaks({ isEnabled: true, milestones: [] })).toContain('streakMilestones')
+      expect(withStreaks({ isEnabled: false, milestones: [] })).toEqual([])
     })
     it.each([[0], [91], [7.5]])('flags streakWindow for a window of %s days', (windowDays) => {
       expect(withStreaks({ isEnabled: true, windowDays })).toContain('streakWindow')

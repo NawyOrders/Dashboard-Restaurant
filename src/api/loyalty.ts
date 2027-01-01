@@ -417,6 +417,8 @@ export function validateLoyaltyConfig(cfg: SaveLoyaltyConfigInput): LoyaltyIssue
     const graceOk = Number.isInteger(streaks.graceHours) && streaks.graceHours >= 0 && streaks.graceHours <= 168
     if (!windowOk || !graceOk) issues.push('streakWindow')
   }
+  // The API refuses streaks that are on with nothing to reach
+  if (streaks.isEnabled && streaks.milestones.length === 0) issues.push('streakMilestones')
   if (streaks.milestones.length > 0) {
     const seen = new Set<number>()
     let badMilestones = false
