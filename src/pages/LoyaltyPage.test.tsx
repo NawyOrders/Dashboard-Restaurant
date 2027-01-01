@@ -31,6 +31,15 @@ async function fillProgram(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(l.blockAmount), '10')
 }
 
+// The API takes the whole program in one PUT, so the save sits in the card that
+// has an edit; a test that edited one card therefore has exactly one on the page.
+function saveButton() {
+  const buttons = screen.queryAllByRole('button', { name: l.save })
+  if (buttons.length === 0) throw new Error('no card offered a save button')
+  return buttons[0]
+}
+const card = (name: string) => screen.getByRole('region', { name })
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('loyalty page access', () => {
@@ -59,6 +68,69 @@ describe('loyalty page access', () => {
   })
 })
 
+describe('program tab per-card save', () => {
+  it('offers a save in the card that was edited and in no other card', async () => {
+    const { user } = setup()
+    const value = await screen.findByLabelText(l.currencyValuePerPoint)
+    expect(screen.queryByRole('button', { name: l.save })).toBeNull()
+    await user.clear(value)
+    await user.type(value, '0.1')
+    expect(within(card(l.guardrails)).getByRole('button', { name: l.save })).toBeInTheDocument()
+    expect(within(card(l.names)).queryByRole('button', { name: l.save })).toBeNull()
+    expect(within(card(l.earning)).queryByRole('button', { name: l.save })).toBeNull()
+    expect(within(card(l.tiers)).queryByRole('button', { name: l.save })).toBeNull()
+  })
+
+  it('sends the whole program once from one card, then every button is gone', async () => {
+    const { user, api, onToast } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.clear(screen.getByLabelText(l.minPointsToRedeem))
+    await user.type(screen.getByLabelText(l.minPointsToRedeem), '250')
+    // Two cards are dirty, so both offer a save; one press saves all of it once.
+    expect(screen.queryAllByRole('button', { name: l.save })).toHaveLength(2)
+    await user.click(within(card(l.guardrails)).getByRole('button', { name: l.save }))
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.saved))
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0][0]).toMatchObject({
+      currencyValuePerPoint: 0.1,
+      minPointsToRedeem: 250,
+      earningRules: { enableSpendRatio: true, pointsPerCurrencyBlock: 10, currencyBlockAmount: 10 },
+    })
+    await waitFor(() => expect(screen.queryByRole('button', { name: l.save })).toBeNull())
+  })
+
+  it('sends nothing more when the same button is pressed twice', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig').mockReturnValue(new Promise(() => {}))
+    const value = await screen.findByLabelText(l.currencyValuePerPoint)
+    await user.clear(value)
+    await user.type(value, '0.1')
+    const button = within(card(l.guardrails)).getByRole('button', { name: l.save })
+    await user.click(button)
+    await user.click(button)
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the button and sends nothing while a field in that card is invalid, and jumps to it', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await screen.findByLabelText(l.currencyValuePerPoint)
+    // A valid edit makes the card dirty; the untouched point value is the problem.
+    await user.clear(screen.getByLabelText(l.minPointsToRedeem))
+    await user.type(screen.getByLabelText(l.minPointsToRedeem), '150')
+    await user.click(within(card(l.guardrails)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.pointValue)).toBeInTheDocument()
+    // The message is inside the card that owns the field, next to its own save.
+    expect(within(card(l.guardrails)).getByRole('alert')).toBe(alert)
+    expect(within(card(l.names)).queryByRole('alert')).toBeNull()
+    expect(save).not.toHaveBeenCalled()
+    expect(within(card(l.guardrails)).getByRole('button', { name: l.save })).toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByLabelText(l.currencyValuePerPoint))
+  })
+})
+
 describe('program tab', () => {
   it('starts off, refuses to enable before the first save and says why', async () => {
     const { user, onToast, api } = setup()
@@ -72,7 +144,11 @@ describe('program tab', () => {
     const { user, api } = setup()
     const save = vi.spyOn(api, 'saveLoyaltyConfig')
     await screen.findByLabelText(l.currencyValuePerPoint)
-    await user.click(screen.getByRole('button', { name: l.save }))
+    // Edit one valid field so the card offers its save, then press it: the
+    // untouched point value is what makes the program invalid.
+    await user.clear(screen.getByLabelText(l.minPointsToRedeem))
+    await user.type(screen.getByLabelText(l.minPointsToRedeem), '150')
+    await user.click(saveButton())
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.pointValue)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
@@ -81,7 +157,7 @@ describe('program tab', () => {
   it('saves a valid program, then enables it from the header switch', async () => {
     const { user, api, onToast } = setup()
     await fillProgram(user)
-    await user.click(screen.getByRole('button', { name: l.save }))
+    await user.click(saveButton())
     await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.saved))
     const saved = await api.getLoyaltyConfig()
     expect(saved).toMatchObject({ version: 1, currencyValuePerPoint: 0.1 })
@@ -106,7 +182,7 @@ describe('program tab', () => {
     const { user } = setup()
     await fillProgram(user)
     expect(screen.getByText(l.pointValue('0'))).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: l.save }))
+    await user.click(saveButton())
     expect(await screen.findByText(l.pointValue('10'))).toBeInTheDocument()
   })
 
@@ -128,7 +204,7 @@ describe('program tab', () => {
     const name = await screen.findByLabelText(l.programNameEn)
     await user.clear(name)
     await user.type(name, 'Club')
-    await user.click(screen.getByRole('button', { name: l.save }))
+    await user.click(saveButton())
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
     const sent = save.mock.calls[0][0]
     expect(sent.programNameEn).toBe('Club')
@@ -149,13 +225,13 @@ describe('program tab', () => {
     await user.type(screen.getByLabelText(l.nthBonus), '40')
     await user.clear(screen.getByLabelText(l.nthMilestone))
     expect(screen.getByLabelText(l.nthBonus)).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: l.save }))
+    await user.click(saveButton())
     await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
     const saved = await api.getLoyaltyConfig()
     expect(saved.earningRules).toMatchObject({ everyNthOrderMilestone: null, everyNthOrderBonusPoints: 0, pointsPerOrder: 5 })
   })
 
-  it('reloads and tells the owner when another tab changed the program (409)', async () => {
+  it('reloads and reports a 409 in the card that was pressed', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const onToast = vi.fn()
     const get = vi.spyOn(api, 'getLoyaltyConfig')
@@ -163,9 +239,12 @@ describe('program tab', () => {
     const user = userEvent.setup()
     render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={onToast} />)
     await fillProgram(user)
-    await user.click(screen.getByRole('button', { name: l.save }))
-    await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.conflict))
+    await user.click(within(card(l.guardrails)).getByRole('button', { name: l.save }))
+    // The message stays with the button after the reload it triggers.
+    expect(await screen.findByText(l.conflict)).toBeInTheDocument()
+    expect(within(card(l.guardrails)).getByText(l.conflict)).toBeInTheDocument()
     await waitFor(() => expect(get.mock.calls.length).toBeGreaterThanOrEqual(2))
+    expect(onToast).not.toHaveBeenCalledWith(l.conflict)
   })
 
   it('shows a generic error, not server text, when saving fails', async () => {
@@ -174,9 +253,183 @@ describe('program tab', () => {
     const user = userEvent.setup()
     render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={() => {}} />)
     await fillProgram(user)
-    await user.click(screen.getByRole('button', { name: l.save }))
+    await user.click(saveButton())
     expect(await screen.findByText(c.saveError)).toBeInTheDocument()
     expect(screen.queryByText(/SQL stack trace/)).toBeNull()
+  })
+})
+
+describe('program tab save failures', () => {
+  const guardrailsSave = () => within(card(l.guardrails)).getByRole('button', { name: l.save })
+
+  it('shows a failed save by the button that was pressed, and nowhere else', async () => {
+    const { user, api } = setup()
+    vi.spyOn(api, 'saveLoyaltyConfig').mockRejectedValueOnce(new ApiError('service'))
+    await fillProgram(user)
+    await user.click(guardrailsSave())
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toBe(within(card(l.guardrails)).getByRole('alert'))
+    expect(within(alerts[0]).getByText(c.saveError)).toBeInTheDocument()
+  })
+
+  it('clears the failure on a retry from the same card and then saves', async () => {
+    const { user, api, onToast } = setup()
+    vi.spyOn(api, 'saveLoyaltyConfig').mockRejectedValueOnce(new ApiError('service'))
+    await fillProgram(user)
+    await user.click(guardrailsSave())
+    expect(await within(card(l.guardrails)).findByRole('alert')).toHaveTextContent(c.saveError)
+    await user.click(guardrailsSave())
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.saved))
+    expect(screen.queryByText(c.saveError)).toBeNull()
+    expect(within(card(l.guardrails)).queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the failure by the pressed button when the bad field is in another card, and jumps to it', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await screen.findByLabelText(l.currencyValuePerPoint)
+    await user.clear(screen.getByLabelText(l.programNameAr))
+    await user.clear(screen.getByLabelText(l.minPointsToRedeem))
+    await user.type(screen.getByLabelText(l.minPointsToRedeem), '150')
+    await user.click(guardrailsSave())
+    expect(within(card(l.guardrails)).getByRole('alert')).toHaveTextContent(c.saveError)
+    expect(within(card(l.names)).getByRole('alert')).toHaveTextContent(l.issues.names)
+    expect(save).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByLabelText(l.programNameAr))
+  })
+})
+
+describe('program rules: brackets, tiers and streaks', () => {
+  it('saves a bracket that leaves its top open', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getByLabelText(l.priceRangeMin), '100')
+    await user.type(screen.getByLabelText(l.priceRangePoints), '40')
+    await user.click(saveButton())
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    const saved = await api.getLoyaltyConfig()
+    expect(saved.earningRules.enablePriceRanges).toBe(true)
+    expect(saved.earningRules.priceRanges).toEqual([{ minNetAmount: 100, maxNetAmount: null, pointsAwarded: 40 }])
+  })
+
+  it('keeps overlapping brackets from being saved and names the rule', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getAllByLabelText(l.priceRangeMin)[0], '0')
+    await user.type(screen.getAllByLabelText(l.priceRangeMax)[0], '100')
+    await user.type(screen.getAllByLabelText(l.priceRangePoints)[0], '10')
+    await user.click(screen.getByRole('button', { name: l.addPriceRange }))
+    await user.type(screen.getAllByLabelText(l.priceRangeMin)[1], '100')
+    await user.type(screen.getAllByLabelText(l.priceRangeMax)[1], '200')
+    await user.type(screen.getAllByLabelText(l.priceRangePoints)[1], '20')
+    await user.click(within(card(l.priceRanges)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('keeps a bracket cell that was left empty from saving as zero', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getByLabelText(l.priceRangeMin), '100')
+    await user.click(within(card(l.priceRanges)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('saves a base tier and a tier above it', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getByLabelText(l.tierCode), 'Base')
+    await user.type(screen.getByLabelText(l.tierNameAr), 'أساسي')
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getAllByLabelText(l.tierCode)[1], 'Gold')
+    await user.type(screen.getAllByLabelText(l.tierNameAr)[1], 'ذهبي')
+    await user.type(screen.getAllByLabelText(l.tierMin)[1], '500')
+    await user.clear(screen.getAllByLabelText(l.tierMultiplier)[1])
+    await user.type(screen.getAllByLabelText(l.tierMultiplier)[1], '1.5')
+    await user.click(saveButton())
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    expect((await api.getLoyaltyConfig()).tiers).toEqual([
+      { code: 'Base', nameAr: 'أساسي', nameEn: '', minLifetimePoints: 0, multiplier: 1 },
+      { code: 'Gold', nameAr: 'ذهبي', nameEn: '', minLifetimePoints: 500, multiplier: 1.5 },
+    ])
+  })
+
+  it('refuses two tiers with the same code', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getByLabelText(l.tierCode), 'Gold')
+    await user.type(screen.getByLabelText(l.tierNameAr), 'أساسي')
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getAllByLabelText(l.tierCode)[1], 'Gold')
+    await user.type(screen.getAllByLabelText(l.tierNameAr)[1], 'تاني')
+    await user.type(screen.getAllByLabelText(l.tierMin)[1], '500')
+    await user.click(within(card(l.tiers)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.tierCodes)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('saves a streak window with a milestone that grants a shield', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.clear(screen.getByLabelText(l.streakWindow))
+    await user.type(screen.getByLabelText(l.streakWindow), '14')
+    await user.type(screen.getByLabelText(l.streakGrace), '24')
+    await user.click(screen.getByRole('button', { name: l.addMilestone }))
+    await user.type(screen.getByLabelText(l.milestoneOrders), '3')
+    await user.type(screen.getByLabelText(l.milestoneBadgeAr), 'شعلة')
+    await user.clear(screen.getByLabelText(l.milestoneMultiplier))
+    await user.type(screen.getByLabelText(l.milestoneMultiplier), '1.5')
+    await user.clear(screen.getByLabelText(l.milestoneBonus))
+    await user.type(screen.getByLabelText(l.milestoneBonus), '20')
+    await user.click(screen.getByRole('switch', { name: `${l.milestoneShield} 1` }))
+    await user.click(saveButton())
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    expect((await api.getLoyaltyConfig()).streaks).toEqual({
+      isEnabled: true,
+      windowDays: 14,
+      graceHours: 24,
+      milestones: [
+        { requiredStreak: 3, badgeNameAr: 'شعلة', pointMultiplier: 1.5, bonusPoints: 20, grantFreezeShield: true },
+      ],
+    })
+  })
+
+  it('refuses to save streaks with no milestone', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.click(within(card(l.streaks)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.streakMilestones)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses a streak window outside 1 to 90 days', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.clear(screen.getByLabelText(l.streakWindow))
+    await user.type(screen.getByLabelText(l.streakWindow), '200')
+    await user.click(within(card(l.streaks)).getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.streakWindow)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
   })
 })
 
@@ -362,5 +615,55 @@ describe('rewards tab', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort())
     for (const key of Object.keys(en.issues)) expect((ar.issues as Record<string, string>)[key]).toBeTruthy()
     for (const key of Object.keys(en.rewardTypes)) expect((ar.rewardTypes as Record<string, string>)[key]).toBeTruthy()
+  })
+})
+
+describe('rewards filter, card delete and the upgraded simulator', () => {
+  async function openRewards(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('tab', { name: l.tabRewards }))
+  }
+
+  it('narrows the list by the filter and asks the API for it', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    await api.createLoyaltyReward({ titleAr: 'أ', titleEn: 'On', rewardType: 'FreeDeliveryVoucher', pointsCost: 10, isActive: true })
+    await api.createLoyaltyReward({ titleAr: 'ب', titleEn: 'Off', rewardType: 'FreeDeliveryVoucher', pointsCost: 20, isActive: false })
+    const list = vi.spyOn(api, 'listLoyaltyRewards')
+    const user = userEvent.setup()
+    render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={() => {}} />)
+    await openRewards(user)
+    expect(await screen.findByText('On')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `${l.rewardsFilters.inactive} (1)` }))
+    await waitFor(() => expect(screen.queryByText('On')).toBeNull())
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(list).toHaveBeenCalledWith(false)
+  })
+
+  it('deletes a reward from its card after a second tap', async () => {
+    const { user, api, onToast } = setup()
+    await openRewards(user)
+    await user.click(await screen.findByRole('button', { name: l.rewardsAdd }))
+    await user.type(screen.getByLabelText(l.titleAr), 'خصم')
+    await user.type(screen.getByLabelText(l.titleEn), '10 off')
+    await user.type(screen.getByLabelText(l.pointsCost), '100')
+    await user.type(screen.getByLabelText(l.discountAmount), '10')
+    await user.click(screen.getByRole('button', { name: c.save }))
+    const remove = await screen.findByRole('button', { name: `${l.remove} 10 off` })
+    await user.click(remove)
+    expect(await api.listLoyaltyRewards()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: `${l.remove} 10 off` }))
+    await waitFor(async () => expect(await api.listLoyaltyRewards()).toHaveLength(0))
+    expect(onToast).toHaveBeenCalledWith(l.rewardDeleted)
+  })
+
+  it('applies the multiplier and reports the effective cashback', async () => {
+    const { user } = setup()
+    await fillProgram(user)
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('200')
+    fireEvent.change(screen.getByLabelText(l.simMultiplier), { target: { value: '1.5' } })
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('300')
+    expect(screen.getByTestId('sim-margin')).toHaveTextContent('15.00%')
+    fireEvent.change(screen.getByLabelText(l.simMultiplier), { target: { value: '0' } })
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('200')
   })
 })

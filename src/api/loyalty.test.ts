@@ -206,6 +206,73 @@ describe('validateLoyaltyConfig', () => {
       expect(withRanges(ranges as never)).toContain('priceRanges')
     })
   })
+  describe('tiers and streaks', () => {
+    const base = { code: 'Base', nameAr: 'أساسي', nameEn: 'Base', minLifetimePoints: 0, multiplier: 1 }
+    const gold = { code: 'Gold', nameAr: 'ذهبي', nameEn: 'Gold', minLifetimePoints: 500, multiplier: 1.5 }
+    const milestone = { requiredStreak: 3, badgeNameAr: 'شعلة', pointMultiplier: 1.5, bonusPoints: 10, grantFreezeShield: true }
+    const withTiers = (tiers: LoyaltyConfig['tiers']) => {
+      const c = validConfig()
+      c.tiers = tiers
+      return validateLoyaltyConfig(configToInput(c))
+    }
+    const withStreaks = (streaks: Partial<LoyaltyConfig['streaks']>) => {
+      const c = validConfig()
+      c.streaks = { ...c.streaks, ...streaks }
+      return validateLoyaltyConfig(configToInput(c))
+    }
+
+    it('accepts a base tier and a ladder above it', () => {
+      expect(withTiers([base, gold])).toEqual([])
+    })
+    it.each([
+      ['a duplicate code in another case', [base, { ...gold, code: 'base' }]],
+      ['a multiplier under 1', [base, { ...gold, multiplier: 0.5 }]],
+      ['a multiplier over 10', [base, { ...gold, multiplier: 10.5 }]],
+      ['a blank Arabic name', [base, { ...gold, nameAr: '  ' }]],
+      ['two tiers on the same threshold', [base, { ...gold, minLifetimePoints: 0 }]],
+      ['a negative threshold', [base, { ...gold, minLifetimePoints: -5 }]],
+      ['a blank code', [base, { ...gold, code: ' ' }]],
+    ])('flags tierCodes for %s', (_name, tiers) => {
+      expect(withTiers(tiers as never)).toContain('tierCodes')
+    })
+    it('accepts a streak inside its window and grace bounds', () => {
+      expect(withStreaks({ isEnabled: true, windowDays: 90, graceHours: 168, milestones: [milestone] })).toEqual([])
+    })
+    it('refuses streaks that are on with nothing to reach', () => {
+      // The API answers 422 Loyalty.StreakMilestonesRequiredWhenEnabled
+      expect(withStreaks({ isEnabled: true, milestones: [] })).toContain('streakMilestones')
+      expect(withStreaks({ isEnabled: false, milestones: [] })).toEqual([])
+    })
+    it.each([[0], [91], [7.5]])('flags streakWindow for a window of %s days', (windowDays) => {
+      expect(withStreaks({ isEnabled: true, windowDays })).toContain('streakWindow')
+    })
+    it.each([[169], [-1], [2.5]])('flags streakWindow for a grace of %s hours', (graceHours) => {
+      expect(withStreaks({ isEnabled: true, graceHours })).toContain('streakWindow')
+    })
+    it('leaves a disabled streak alone', () => {
+      expect(withStreaks({ isEnabled: false, windowDays: 400, graceHours: 400 })).toEqual([])
+    })
+    it('accepts a milestone that grants a shield', () => {
+      expect(withStreaks({ isEnabled: true, milestones: [milestone] })).toEqual([])
+    })
+    it.each([
+      ['a duplicate order count', [milestone, { ...milestone, badgeNameAr: 'تاني' }]],
+      ['a multiplier under 1', [{ ...milestone, pointMultiplier: 0.9 }]],
+      ['a negative bonus', [{ ...milestone, bonusPoints: -1 }]],
+      ['a blank badge name', [{ ...milestone, badgeNameAr: '' }]],
+      ['an order count of zero', [{ ...milestone, requiredStreak: 0 }]],
+      ['an order count of one', [{ ...milestone, requiredStreak: 1 }]],
+      ['a milestone that grants nothing', [{ requiredStreak: 5, badgeNameAr: 'شعلة', pointMultiplier: 1, bonusPoints: 0, grantFreezeShield: false }]],
+    ])('flags streakMilestones for %s', (_name, milestones) => {
+      expect(withStreaks({ isEnabled: true, milestones: milestones as never })).toContain('streakMilestones')
+    })
+    it('flags a bracket with a cell that was never filled', () => {
+      const c = validConfig()
+      c.earningRules.enablePriceRanges = true
+      c.earningRules.priceRanges = [{ minNetAmount: 0, maxNetAmount: null, pointsAwarded: Number.NaN }]
+      expect(validateLoyaltyConfig(configToInput(c))).toContain('priceRanges')
+    })
+  })
 })
 
 describe('reward payload rules', () => {

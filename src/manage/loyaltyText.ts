@@ -32,7 +32,37 @@ export type LoyaltyCopy = {
   nthBonus: string
   signupBonus: string
   referralBonus: string
-  keptAsIs: (ranges: number, tiers: number, milestones: number) => string
+  priceRanges: string
+  priceRangesEnabled: string
+  priceRangeMin: string
+  priceRangeMax: string
+  priceRangePoints: string
+  priceRangesHint: string
+  addPriceRange: string
+  tiers: string
+  tiersEmpty: string
+  tiersHint: string
+  addTier: string
+  tierCode: string
+  tierNameAr: string
+  tierNameEn: string
+  tierMin: string
+  tierMultiplier: string
+  streaks: string
+  streaksEnabled: string
+  streakWindow: string
+  streakGrace: string
+  streaksHint: string
+  milestones: string
+  addMilestone: string
+  milestoneOrders: string
+  milestoneBadgeAr: string
+  milestoneBadgeEn: string
+  milestoneMultiplier: string
+  milestoneBonus: string
+  milestoneShield: string
+  openEnded: string
+  remove: string
   save: string
   saved: string
   statusSaved: string
@@ -45,6 +75,18 @@ export type LoyaltyCopy = {
   simNet: string
   simPoints: string
   simEgp: (value: string) => string
+  simMultiplier: string
+  simBreakdown: string
+  simSpend: string
+  simOrderPoints: string
+  simNth: string
+  simBracket: string
+  simMargin: string
+  filterAll: string
+  filterActive: string
+  filterInactive: string
+  rewardDeleted: string
+  rewardsFilters: Record<'all' | 'active' | 'inactive', string>
   issues: Record<LoyaltyIssue, string>
   rewardsAdd: string
   rewardsEdit: string
@@ -109,7 +151,37 @@ const ar: LoyaltyCopy = {
   nthBonus: 'نقاط المكافأة',
   signupBonus: 'نقاط التسجيل (مرة واحدة)',
   referralBonus: 'نقاط الإحالة (أول طلب لصاحبه)',
-  keptAsIs: (r, t, m) => `شرائح الأسعار (${r})، المستويات (${t})، والستريك (${m}) بتتحفظ زي ما هي ومش بتتعدل من هنا.`,
+  priceRanges: 'شرائح قيمة السلة',
+  priceRangesEnabled: 'تفعيل شرائح قيمة السلة',
+  priceRangeMin: 'من (ج.م)',
+  priceRangeMax: 'إلى (ج.م)',
+  priceRangePoints: 'النقاط',
+  priceRangesHint: 'شرائح غير متداخلة على صافي الأكل. الشريحة الأخيرة بس ينفع تسيب حدها الأقصى مفتوح.',
+  addPriceRange: 'إضافة شريحة',
+  tiers: 'مستويات العملاء',
+  tiersEmpty: 'مفيش مستويات. البرنامج بيشتغل من غيرهم عادي.',
+  tiersHint: 'لازم مستوى أساسي يبدأ من 0 نقطة، وأكواد فريدة، ومضاعف بين 1 و 10.',
+  addTier: 'إضافة مستوى',
+  tierCode: 'الكود',
+  tierNameAr: 'اسم المستوى (عربي)',
+  tierNameEn: 'اسم المستوى (EN)',
+  tierMin: 'الحد الأدنى (نقطة إجمالية)',
+  tierMultiplier: 'مضاعف المستوى',
+  streaks: 'سلسلة الطلبات',
+  streaksEnabled: 'تفعيل سلسلة الطلبات',
+  streakWindow: 'مدة النافذة (يوم)',
+  streakGrace: 'فترة السماح (ساعة)',
+  streaksHint: 'النافذة من 1 لـ 90 يوم، وفترة السماح من 0 لـ 168 ساعة.',
+  milestones: 'محطات السلسلة',
+  addMilestone: 'إضافة محطة',
+  milestoneOrders: 'عدد الطلبات',
+  milestoneBadgeAr: 'اسم الشارة (عربي)',
+  milestoneBadgeEn: 'اسم الشارة (EN)',
+  milestoneMultiplier: 'مضاعف المحطة',
+  milestoneBonus: 'بونص المحطة',
+  milestoneShield: 'درع حماية',
+  openEnded: 'مفتوح',
+  remove: 'حذف',
   save: 'حفظ',
   saved: 'تم حفظ البرنامج',
   statusSaved: 'تم تحديث حالة البرنامج',
@@ -122,6 +194,18 @@ const ar: LoyaltyCopy = {
   simNet: 'صافي الأكل',
   simPoints: 'النقاط المكتسبة',
   simEgp: (v) => `بقيمة ${v} ج.م`,
+  simMultiplier: 'مضاعف النقاط',
+  simBreakdown: 'إزاي بتتحسب',
+  simSpend: 'قيمة الطلب',
+  simOrderPoints: 'لكل طلب',
+  simNth: 'بونص الطلب رقم',
+  simBracket: 'الشريحة',
+  simMargin: 'الكاش باك الفعلي',
+  filterAll: 'الكل',
+  filterActive: 'نشطة',
+  filterInactive: 'متوقفة',
+  rewardDeleted: 'اتحذفت المكافأة',
+  rewardsFilters: { all: 'الكل', active: 'نشطة', inactive: 'متوقفة' },
   issues: {
     names: 'اكتب اسم البرنامج بالعربي والإنجليزي (حتى 200 حرف).',
     pointValue: 'قيمة النقطة لازم تكون أكبر من 0 وحتى 1000.',
@@ -133,6 +217,9 @@ const ar: LoyaltyCopy = {
     bonus: 'نقاط التسجيل والإحالة لا تقل عن 0.',
     priceRanges: 'شرائح الأسعار متداخلة أو ناقصة.',
     baseTier: 'لازم يكون فيه مستوى أساسي بصفر نقطة.',
+    tierCodes: 'راجع المستويات: كود فريد لكل مستوى، اسم عربي، ومضاعف بين 1 و 10.',
+    streakWindow: 'النافذة من 1 لـ 90 يوم، وفترة السماح من 0 لـ 168 ساعة.',
+    streakMilestones: 'لازم محطة واحدة على الأقل لما السلسلة تكون مفعّلة، وعدد طلبات فريد، واسم شارة، ومضاعف من 1 لـ 10.',
     noRule: 'فعّل قاعدة كسب واحدة على الأقل قبل تشغيل البرنامج.',
   },
   rewardsAdd: 'إضافة مكافأة',
@@ -203,7 +290,37 @@ const en: LoyaltyCopy = {
   nthBonus: 'Bonus points',
   signupBonus: 'Signup bonus (once)',
   referralBonus: 'Referral bonus (friend first order)',
-  keptAsIs: (r, t, m) => `Price ranges (${r}), tiers (${t}) and streak milestones (${m}) are saved as they are and are not edited here.`,
+  priceRanges: 'Order-value brackets',
+  priceRangesEnabled: 'Enable order-value brackets',
+  priceRangeMin: 'From (EGP)',
+  priceRangeMax: 'To (EGP)',
+  priceRangePoints: 'Points',
+  priceRangesHint: 'Non-overlapping brackets on net food spend. Only the last bracket may leave its top open.',
+  addPriceRange: 'Add bracket',
+  tiers: 'Customer tiers',
+  tiersEmpty: 'No tiers. The program works fine without them.',
+  tiersHint: 'A base tier at 0 points is required, codes must be unique, and the multiplier is between 1 and 10.',
+  addTier: 'Add tier',
+  tierCode: 'Code',
+  tierNameAr: 'Tier name (Arabic)',
+  tierNameEn: 'Tier name (English)',
+  tierMin: 'Minimum lifetime points',
+  tierMultiplier: 'Tier multiplier',
+  streaks: 'Ordering streaks',
+  streaksEnabled: 'Enable ordering streaks',
+  streakWindow: 'Window (days)',
+  streakGrace: 'Grace (hours)',
+  streaksHint: 'The window is 1 to 90 days and grace is 0 to 168 hours.',
+  milestones: 'Streak milestones',
+  addMilestone: 'Add milestone',
+  milestoneOrders: 'Orders in the streak',
+  milestoneBadgeAr: 'Badge name (Arabic)',
+  milestoneBadgeEn: 'Badge name (English)',
+  milestoneMultiplier: 'Milestone multiplier',
+  milestoneBonus: 'Milestone bonus',
+  milestoneShield: 'Freeze shield',
+  openEnded: 'Open',
+  remove: 'Remove',
   save: 'Save',
   saved: 'Program saved',
   statusSaved: 'Program status updated',
@@ -216,6 +333,18 @@ const en: LoyaltyCopy = {
   simNet: 'Net food spend',
   simPoints: 'Points earned',
   simEgp: (v) => `worth ${v} EGP`,
+  simMultiplier: 'Points multiplier',
+  simBreakdown: 'How it adds up',
+  simSpend: 'Order value',
+  simOrderPoints: 'Per order',
+  simNth: 'Nth-order bonus',
+  simBracket: 'Bracket',
+  simMargin: 'Effective cashback',
+  filterAll: 'All',
+  filterActive: 'Active',
+  filterInactive: 'Inactive',
+  rewardDeleted: 'Reward deleted',
+  rewardsFilters: { all: 'All', active: 'Active', inactive: 'Inactive' },
   issues: {
     names: 'Enter the program name in Arabic and English (up to 200 characters).',
     pointValue: 'Point value must be above 0 and up to 1000.',
@@ -227,6 +356,9 @@ const en: LoyaltyCopy = {
     bonus: 'Signup and referral points cannot be negative.',
     priceRanges: 'Price ranges overlap or are incomplete.',
     baseTier: 'A base tier at 0 points is required.',
+    tierCodes: 'Check the tiers: a unique code each, an Arabic name, and a multiplier between 1 and 10.',
+    streakWindow: 'The window is 1 to 90 days and grace is 0 to 168 hours.',
+    streakMilestones: 'At least one milestone is required while streaks are on, with a unique order count, a badge name, and a multiplier from 1 to 10.',
     noRule: 'Turn on at least one earning rule before enabling the program.',
   },
   rewardsAdd: 'Add reward',
