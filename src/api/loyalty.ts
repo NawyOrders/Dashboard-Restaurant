@@ -421,13 +421,17 @@ export function validateLoyaltyConfig(cfg: SaveLoyaltyConfigInput): LoyaltyIssue
     const seen = new Set<number>()
     let badMilestones = false
     for (const milestone of streaks.milestones) {
-      if (!Number.isInteger(milestone.requiredStreak) || milestone.requiredStreak < 1) badMilestones = true
+      // The API refuses a milestone below the second order
+      if (!Number.isInteger(milestone.requiredStreak) || milestone.requiredStreak < 2) badMilestones = true
       if (seen.has(milestone.requiredStreak)) badMilestones = true
       seen.add(milestone.requiredStreak)
       if (!milestone.badgeNameAr.trim() || milestone.badgeNameAr.length > 60) badMilestones = true
       if (milestone.badgeNameEn != null && milestone.badgeNameEn.length > 60) badMilestones = true
       if (!(Number.isFinite(milestone.pointMultiplier) && milestone.pointMultiplier >= 1 && milestone.pointMultiplier <= 10)) badMilestones = true
       if (!(Number.isFinite(milestone.bonusPoints) && milestone.bonusPoints >= 0)) badMilestones = true
+      // The API also refuses a milestone that grants nothing at all
+      const benefit = milestone.pointMultiplier > 1 || milestone.bonusPoints > 0 || milestone.grantFreezeShield === true
+      if (!benefit) badMilestones = true
     }
     if (badMilestones) issues.push('streakMilestones')
   }

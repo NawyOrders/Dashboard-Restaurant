@@ -256,6 +256,8 @@ describe('validateLoyaltyConfig', () => {
       ['a negative bonus', [{ ...milestone, bonusPoints: -1 }]],
       ['a blank badge name', [{ ...milestone, badgeNameAr: '' }]],
       ['an order count of zero', [{ ...milestone, requiredStreak: 0 }]],
+      ['an order count of one', [{ ...milestone, requiredStreak: 1 }]],
+      ['a milestone that grants nothing', [{ requiredStreak: 5, badgeNameAr: 'شعلة', pointMultiplier: 1, bonusPoints: 0, grantFreezeShield: false }]],
     ])('flags streakMilestones for %s', (_name, milestones) => {
       expect(withStreaks({ isEnabled: true, milestones: milestones as never })).toContain('streakMilestones')
     })
