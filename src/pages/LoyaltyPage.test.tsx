@@ -486,3 +486,53 @@ describe('rewards tab', () => {
     for (const key of Object.keys(en.rewardTypes)) expect((ar.rewardTypes as Record<string, string>)[key]).toBeTruthy()
   })
 })
+
+describe('rewards filter, card delete and the upgraded simulator', () => {
+  async function openRewards(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('tab', { name: l.tabRewards }))
+  }
+
+  it('narrows the list by the filter and asks the API for it', async () => {
+    const api = createMockApi({ latencyMs: 0 })
+    await api.createLoyaltyReward({ titleAr: 'أ', titleEn: 'On', rewardType: 'FreeDeliveryVoucher', pointsCost: 10, isActive: true })
+    await api.createLoyaltyReward({ titleAr: 'ب', titleEn: 'Off', rewardType: 'FreeDeliveryVoucher', pointsCost: 20, isActive: false })
+    const list = vi.spyOn(api, 'listLoyaltyRewards')
+    const user = userEvent.setup()
+    render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={() => {}} />)
+    await openRewards(user)
+    expect(await screen.findByText('On')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `${l.rewardsFilters.inactive} (1)` }))
+    await waitFor(() => expect(screen.queryByText('On')).toBeNull())
+    expect(screen.getByText('Off')).toBeInTheDocument()
+    expect(list).toHaveBeenCalledWith(false)
+  })
+
+  it('deletes a reward from its card after a second tap', async () => {
+    const { user, api, onToast } = setup()
+    await openRewards(user)
+    await user.click(await screen.findByRole('button', { name: l.rewardsAdd }))
+    await user.type(screen.getByLabelText(l.titleAr), 'خصم')
+    await user.type(screen.getByLabelText(l.titleEn), '10 off')
+    await user.type(screen.getByLabelText(l.pointsCost), '100')
+    await user.type(screen.getByLabelText(l.discountAmount), '10')
+    await user.click(screen.getByRole('button', { name: c.save }))
+    const remove = await screen.findByRole('button', { name: `${l.remove} 10 off` })
+    await user.click(remove)
+    expect(await api.listLoyaltyRewards()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: `${l.remove} 10 off` }))
+    await waitFor(async () => expect(await api.listLoyaltyRewards()).toHaveLength(0))
+    expect(onToast).toHaveBeenCalledWith(l.rewardDeleted)
+  })
+
+  it('applies the multiplier and reports the effective cashback', async () => {
+    const { user } = setup()
+    await fillProgram(user)
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('200')
+    fireEvent.change(screen.getByLabelText(l.simMultiplier), { target: { value: '1.5' } })
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('300')
+    expect(screen.getByTestId('sim-margin')).toHaveTextContent('15.00%')
+    fireEvent.change(screen.getByLabelText(l.simMultiplier), { target: { value: '0' } })
+    expect(screen.getByTestId('sim-points')).toHaveTextContent('200')
+  })
+})

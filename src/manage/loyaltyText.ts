@@ -75,6 +75,18 @@ export type LoyaltyCopy = {
   simNet: string
   simPoints: string
   simEgp: (value: string) => string
+  simMultiplier: string
+  simBreakdown: string
+  simSpend: string
+  simOrderPoints: string
+  simNth: string
+  simBracket: string
+  simMargin: string
+  filterAll: string
+  filterActive: string
+  filterInactive: string
+  rewardDeleted: string
+  rewardsFilters: Record<'all' | 'active' | 'inactive', string>
   issues: Record<LoyaltyIssue, string>
   rewardsAdd: string
   rewardsEdit: string
@@ -182,6 +194,18 @@ const ar: LoyaltyCopy = {
   simNet: 'صافي الأكل',
   simPoints: 'النقاط المكتسبة',
   simEgp: (v) => `بقيمة ${v} ج.م`,
+  simMultiplier: 'مضاعف النقاط',
+  simBreakdown: 'إزاي بتتحسب',
+  simSpend: 'قيمة الطلب',
+  simOrderPoints: 'لكل طلب',
+  simNth: 'بونص الطلب رقم',
+  simBracket: 'الشريحة',
+  simMargin: 'الكاش باك الفعلي',
+  filterAll: 'الكل',
+  filterActive: 'نشطة',
+  filterInactive: 'متوقفة',
+  rewardDeleted: 'اتحذفت المكافأة',
+  rewardsFilters: { all: 'الكل', active: 'نشطة', inactive: 'متوقفة' },
   issues: {
     names: 'اكتب اسم البرنامج بالعربي والإنجليزي (حتى 200 حرف).',
     pointValue: 'قيمة النقطة لازم تكون أكبر من 0 وحتى 1000.',
@@ -309,6 +333,18 @@ const en: LoyaltyCopy = {
   simNet: 'Net food spend',
   simPoints: 'Points earned',
   simEgp: (v) => `worth ${v} EGP`,
+  simMultiplier: 'Points multiplier',
+  simBreakdown: 'How it adds up',
+  simSpend: 'Order value',
+  simOrderPoints: 'Per order',
+  simNth: 'Nth-order bonus',
+  simBracket: 'Bracket',
+  simMargin: 'Effective cashback',
+  filterAll: 'All',
+  filterActive: 'Active',
+  filterInactive: 'Inactive',
+  rewardDeleted: 'Reward deleted',
+  rewardsFilters: { all: 'All', active: 'Active', inactive: 'Inactive' },
   issues: {
     names: 'Enter the program name in Arabic and English (up to 200 characters).',
     pointValue: 'Point value must be above 0 and up to 1000.',

@@ -36,6 +36,8 @@ export type LoyaltyPageProps = {
 }
 
 type Tab = 'program' | 'rewards'
+type RewardsFilter = 'all' | 'active' | 'inactive'
+const REWARDS_FILTERS: readonly RewardsFilter[] = ['all', 'active', 'inactive']
 
 const TONES: Record<LoyaltyRewardType, 'good' | 'gold' | 'muted' | 'bad'> = {
   FreeMenuItem: 'good',
@@ -335,7 +337,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
   const [issues, setIssues] = useState<LoyaltyIssue[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [sim, setSim] = useState({ subTotal: '200', discount: '0', orders: '1' })
+  const [sim, setSim] = useState({ subTotal: '200', discount: '0', orders: '1', multiplier: '1' })
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
 
   const patchRange = (index: number, next: Partial<PriceRangeDraft>) =>
@@ -390,12 +392,16 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
         orderSubTotal: numberOr(sim.subTotal, 0),
         productDiscountAmount: numberOr(sim.discount, 0),
         completedOrdersCount: Math.max(0, Math.floor(numberOr(sim.orders, 1))),
-        activeMultiplier: 1,
+        activeMultiplier: numberOr(sim.multiplier, 1),
         earningRules: input.earningRules,
       }),
     [input, sim],
   )
   const egp = (result.totalPointsAwarded * input.currencyValuePerPoint).toFixed(2).replace(/\.00$/, '')
+  // What the program pays back as a share of the food the customer paid for
+  const margin = result.netFoodSubTotal > 0
+    ? ((result.totalPointsAwarded * input.currencyValuePerPoint) / result.netFoodSubTotal) * 100
+    : 0
 
   const submit = async () => {
     setError(null)
@@ -799,12 +805,30 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
           <Field id="sim-orders" label={l.simOrders}>
             <input id="sim-orders" type="number" min="1" step="1" inputMode="numeric" value={sim.orders} onChange={(e) => setSim({ ...sim, orders: e.target.value })} className={INPUT} />
           </Field>
+          <Field id="sim-mult" label={l.simMultiplier} hint={l.tiersHint}>
+            <input id="sim-mult" type="number" min="1" step="0.05" inputMode="decimal" value={sim.multiplier} onChange={(e) => setSim({ ...sim, multiplier: e.target.value })} className={INPUT} />
+          </Field>
         </div>
         <dl className="mt-4 grid gap-2 rounded-xl bg-cream-50 p-3 text-sm">
           <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simNet}</dt><dd className="font-bold tabular-nums">{result.netFoodSubTotal}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simPoints}</dt><dd data-testid="sim-points" className="text-lg font-extrabold text-brand-700 tabular-nums">{result.totalPointsAwarded}</dd></div>
           <p className="text-xs text-stone-500">{l.simEgp(egp)}</p>
         </dl>
+        <div className="mt-3 grid gap-1.5 rounded-xl border border-line p-3 text-xs" data-testid="sim-breakdown">
+          <p className="font-extrabold text-ink-700">{l.simBreakdown}</p>
+          <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simSpend}</dt><dd className="font-bold tabular-nums">{result.baseSpendPoints}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simOrderPoints}</dt><dd className="font-bold tabular-nums">{result.orderCountPoints}</dd></div>
+          {result.nthMilestoneBonusPoints > 0 && (
+            <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simNth}</dt><dd className="font-bold tabular-nums">{result.nthMilestoneBonusPoints}</dd></div>
+          )}
+          {result.priceRangePoints > 0 && (
+            <div className="flex justify-between gap-2"><dt className="text-stone-500">{l.simBracket}</dt><dd className="font-bold tabular-nums">{result.priceRangePoints}</dd></div>
+          )}
+          <div className="flex justify-between gap-2 border-t border-line pt-1.5">
+            <dt className="text-stone-500">{l.simMargin}</dt>
+            <dd data-testid="sim-margin" className="font-extrabold tabular-nums">{margin.toFixed(2)}%</dd>
+          </div>
+        </div>
       </aside>
     </div>
   )
@@ -891,12 +915,18 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
   const [reloadKey, setReloadKey] = useState(0)
   const [editing, setEditing] = useState<{ reward: LoyaltyReward | null } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<RewardsFilter>('all')
+  const [counts, setCounts] = useState<{ all: number; active: number } | null>(null)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
+  // The list the tab shows follows the filter; the pill counts come from one
+  // unfiltered read, so a count never depends on what is currently on screen.
   useEffect(() => {
     let cancelled = false
     setState('loading')
+    const active = filter === 'all' ? undefined : filter === 'active'
     api
-      .listLoyaltyRewards()
+      .listLoyaltyRewards(active)
       .then((list) => {
         if (cancelled) return
         setRewards(list)
@@ -904,6 +934,21 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
       })
       .catch((caught: unknown) => {
         if (!cancelled) { setLoadFailure(caught); setState('error') }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [api, filter, reloadKey])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .listLoyaltyRewards()
+      .then((list) => {
+        if (!cancelled) setCounts({ all: list.length, active: list.filter((reward) => reward.isActive).length })
+      })
+      .catch(() => {
+        if (!cancelled) setCounts(null)
       })
     return () => {
       cancelled = true
@@ -927,6 +972,25 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
     }
   }
 
+  const remove = async (reward: LoyaltyReward) => {
+    if (busyId) return
+    if (confirmingId !== reward.id) {
+      setConfirmingId(reward.id)
+      return
+    }
+    setBusyId(reward.id)
+    try {
+      await api.deleteLoyaltyReward(reward.id)
+      setConfirmingId(null)
+      onToast(l.rewardDeleted)
+      reload()
+    } catch {
+      onToast(c.saveError, 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const summary = (reward: LoyaltyReward) => {
     if (reward.rewardType === 'PercentageDiscountVoucher') return `${reward.discountValue}%`
     if (reward.rewardType === 'FixedDiscountVoucher') return `${reward.discountValue} ${lang === 'ar' ? 'ج.م' : 'EGP'}`
@@ -935,7 +999,23 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={l.tabRewards} className="flex gap-1 rounded-xl border border-line bg-white p-1 shadow-card">
+          {REWARDS_FILTERS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${
+                filter === key ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+              }`}
+            >
+              {l.rewardsFilters[key]}
+              {counts ? ` (${key === 'all' ? counts.all : key === 'active' ? counts.active : counts.all - counts.active})` : ''}
+            </button>
+          ))}
+        </div>
         <button type="button" onClick={() => setEditing({ reward: null })} className={BTN_PRIMARY}>
           <PlusIcon className="h-4 w-4" />
           {l.rewardsAdd}
@@ -958,10 +1038,21 @@ function RewardsTab({ t, lang, api, uploadsEnabled, onToast }: {
                 <p className="mt-1 text-xs font-bold text-stone-500 tabular-nums">{reward.pointsCost} {l.points}</p>
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
                   <Switch checked={reward.isActive} label={`${l.active}: ${name(reward)}`} disabled={busyId === reward.id} onChange={() => void toggle(reward)} />
-                  <button type="button" onClick={() => setEditing({ reward })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
-                    <EditIcon className="h-4 w-4" />
-                    {c.edit}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setEditing({ reward })} className={`${BTN_EDIT} min-h-10 px-3 text-xs`}>
+                      <EditIcon className="h-4 w-4" />
+                      {c.edit}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === reward.id}
+                      onClick={() => void remove(reward)}
+                      aria-label={`${l.remove} ${name(reward)}`}
+                      className={`${btnDanger(confirmingId === reward.id)} min-h-10 px-3 text-xs`}
+                    >
+                      {confirmingId === reward.id ? l.confirmDelete : c.delete}
+                    </button>
+                  </div>
                 </div>
               </div>
             </li>
