@@ -231,7 +231,7 @@ describe('program tab', () => {
     expect(saved.earningRules).toMatchObject({ everyNthOrderMilestone: null, everyNthOrderBonusPoints: 0, pointsPerOrder: 5 })
   })
 
-  it('reloads and tells the owner when another tab changed the program (409)', async () => {
+  it('reloads and reports a 409 in the card that was pressed', async () => {
     const api = createMockApi({ latencyMs: 0 })
     const onToast = vi.fn()
     const get = vi.spyOn(api, 'getLoyaltyConfig')
@@ -239,9 +239,12 @@ describe('program tab', () => {
     const user = userEvent.setup()
     render(<LoyaltyPage t={t} lang="en" api={api} roles={['Owner']} uploadsEnabled={false} onToast={onToast} />)
     await fillProgram(user)
-    await user.click(saveButton())
-    await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.conflict))
+    await user.click(within(card(l.guardrails)).getByRole('button', { name: l.save }))
+    // The message stays with the button after the reload it triggers.
+    expect(await screen.findByText(l.conflict)).toBeInTheDocument()
+    expect(within(card(l.guardrails)).getByText(l.conflict)).toBeInTheDocument()
     await waitFor(() => expect(get.mock.calls.length).toBeGreaterThanOrEqual(2))
+    expect(onToast).not.toHaveBeenCalledWith(l.conflict)
   })
 
   it('shows a generic error, not server text, when saving fails', async () => {
@@ -253,6 +256,47 @@ describe('program tab', () => {
     await user.click(saveButton())
     expect(await screen.findByText(c.saveError)).toBeInTheDocument()
     expect(screen.queryByText(/SQL stack trace/)).toBeNull()
+  })
+})
+
+describe('program tab save failures', () => {
+  const guardrailsSave = () => within(card(l.guardrails)).getByRole('button', { name: l.save })
+
+  it('shows a failed save by the button that was pressed, and nowhere else', async () => {
+    const { user, api } = setup()
+    vi.spyOn(api, 'saveLoyaltyConfig').mockRejectedValueOnce(new ApiError('service'))
+    await fillProgram(user)
+    await user.click(guardrailsSave())
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toBe(within(card(l.guardrails)).getByRole('alert'))
+    expect(within(alerts[0]).getByText(c.saveError)).toBeInTheDocument()
+  })
+
+  it('clears the failure on a retry from the same card and then saves', async () => {
+    const { user, api, onToast } = setup()
+    vi.spyOn(api, 'saveLoyaltyConfig').mockRejectedValueOnce(new ApiError('service'))
+    await fillProgram(user)
+    await user.click(guardrailsSave())
+    expect(await within(card(l.guardrails)).findByRole('alert')).toHaveTextContent(c.saveError)
+    await user.click(guardrailsSave())
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith(l.saved))
+    expect(screen.queryByText(c.saveError)).toBeNull()
+    expect(within(card(l.guardrails)).queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the failure by the pressed button when the bad field is in another card, and jumps to it', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await screen.findByLabelText(l.currencyValuePerPoint)
+    await user.clear(screen.getByLabelText(l.programNameAr))
+    await user.clear(screen.getByLabelText(l.minPointsToRedeem))
+    await user.type(screen.getByLabelText(l.minPointsToRedeem), '150')
+    await user.click(guardrailsSave())
+    expect(within(card(l.guardrails)).getByRole('alert')).toHaveTextContent(c.saveError)
+    expect(within(card(l.names)).getByRole('alert')).toHaveTextContent(l.issues.names)
+    expect(save).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByLabelText(l.programNameAr))
   })
 })
 
@@ -282,7 +326,7 @@ describe('program rules: brackets, tiers and streaks', () => {
     await user.type(screen.getAllByLabelText(l.priceRangeMin)[1], '100')
     await user.type(screen.getAllByLabelText(l.priceRangeMax)[1], '200')
     await user.type(screen.getAllByLabelText(l.priceRangePoints)[1], '20')
-    await user.click(saveButton())
+    await user.click(within(card(l.priceRanges)).getByRole('button', { name: l.save }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
@@ -294,7 +338,7 @@ describe('program rules: brackets, tiers and streaks', () => {
     await fillProgram(user)
     await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
     await user.type(screen.getByLabelText(l.priceRangeMin), '100')
-    await user.click(saveButton())
+    await user.click(within(card(l.priceRanges)).getByRole('button', { name: l.save }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
@@ -331,7 +375,7 @@ describe('program rules: brackets, tiers and streaks', () => {
     await user.type(screen.getAllByLabelText(l.tierCode)[1], 'Gold')
     await user.type(screen.getAllByLabelText(l.tierNameAr)[1], 'تاني')
     await user.type(screen.getAllByLabelText(l.tierMin)[1], '500')
-    await user.click(saveButton())
+    await user.click(within(card(l.tiers)).getByRole('button', { name: l.save }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.tierCodes)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
@@ -369,7 +413,7 @@ describe('program rules: brackets, tiers and streaks', () => {
     const save = vi.spyOn(api, 'saveLoyaltyConfig')
     await fillProgram(user)
     await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
-    await user.click(saveButton())
+    await user.click(within(card(l.streaks)).getByRole('button', { name: l.save }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.streakMilestones)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
@@ -382,7 +426,7 @@ describe('program rules: brackets, tiers and streaks', () => {
     await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
     await user.clear(screen.getByLabelText(l.streakWindow))
     await user.type(screen.getByLabelText(l.streakWindow), '200')
-    await user.click(saveButton())
+    await user.click(within(card(l.streaks)).getByRole('button', { name: l.save }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(l.issues.streakWindow)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
