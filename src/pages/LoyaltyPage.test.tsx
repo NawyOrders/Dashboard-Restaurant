@@ -288,6 +288,17 @@ describe('program rules: brackets, tiers and streaks', () => {
     })
   })
 
+  it('refuses to save streaks with no milestone', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.click(screen.getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.streakMilestones)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('refuses a streak window outside 1 to 90 days', async () => {
     const { user, api } = setup()
     const save = vi.spyOn(api, 'saveLoyaltyConfig')
