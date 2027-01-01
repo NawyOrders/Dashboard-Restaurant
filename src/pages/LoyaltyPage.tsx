@@ -20,7 +20,7 @@ import {
 import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
-import { CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
+import { CloseIcon, CoinsIcon, EditIcon, PlusIcon, SpinnerIcon } from '../icons'
 import { BTN_EDIT, BTN_GHOST, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, INPUT, LoadingPanel, Pill, Switch } from '../manage/kit'
 import { loyaltyCopy } from '../manage/loyaltyText'
 import { manageCopy } from '../manage/text'
@@ -55,6 +55,15 @@ function optionalNumber(value: string): number | null | 'bad' {
 function numberOr(value: string, fallback: number): number {
   const n = Number(value)
   return value.trim() !== '' && Number.isFinite(n) ? n : fallback
+}
+
+// A blank or unreadable cell stays NaN so validation names it, instead of
+// quietly becoming a zero the owner never typed.
+function numberOrNaN(value: string): number {
+  const trimmed = value.trim()
+  if (!trimmed) return Number.NaN
+  const n = Number(trimmed)
+  return Number.isFinite(n) ? n : Number.NaN
 }
 
 export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToast }: LoyaltyPageProps) {
@@ -172,6 +181,17 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
   )
 }
 
+type PriceRangeDraft = { minNetAmount: string; maxNetAmount: string; pointsAwarded: string }
+type TierDraft = { code: string; nameAr: string; nameEn: string; minLifetimePoints: string; multiplier: string }
+type MilestoneDraft = {
+  requiredStreak: string
+  badgeNameAr: string
+  badgeNameEn: string
+  pointMultiplier: string
+  bonusPoints: string
+  grantFreezeShield: boolean
+}
+
 type Draft = {
   programNameAr: string
   programNameEn: string
@@ -189,6 +209,13 @@ type Draft = {
   everyNthOrderBonusPoints: string
   signupWelcomeBonusPoints: string
   referralFirstOrderBonusPoints: string
+  enablePriceRanges: boolean
+  priceRanges: PriceRangeDraft[]
+  tiers: TierDraft[]
+  streakEnabled: boolean
+  streakWindowDays: string
+  streakGraceHours: string
+  milestones: MilestoneDraft[]
 }
 
 function draftFromConfig(config: LoyaltyConfig): Draft {
@@ -211,6 +238,30 @@ function draftFromConfig(config: LoyaltyConfig): Draft {
     everyNthOrderBonusPoints: String(r.everyNthOrderBonusPoints),
     signupWelcomeBonusPoints: String(r.signupWelcomeBonusPoints),
     referralFirstOrderBonusPoints: String(r.referralFirstOrderBonusPoints),
+    enablePriceRanges: r.enablePriceRanges,
+    priceRanges: r.priceRanges.map((row) => ({
+      minNetAmount: String(row.minNetAmount),
+      maxNetAmount: row.maxNetAmount === null ? '' : String(row.maxNetAmount),
+      pointsAwarded: String(row.pointsAwarded),
+    })),
+    tiers: config.tiers.map((tier) => ({
+      code: tier.code,
+      nameAr: tier.nameAr,
+      nameEn: tier.nameEn,
+      minLifetimePoints: String(tier.minLifetimePoints),
+      multiplier: String(tier.multiplier),
+    })),
+    streakEnabled: config.streaks.isEnabled,
+    streakWindowDays: String(config.streaks.windowDays),
+    streakGraceHours: String(config.streaks.graceHours),
+    milestones: config.streaks.milestones.map((milestone) => ({
+      requiredStreak: String(milestone.requiredStreak),
+      badgeNameAr: milestone.badgeNameAr,
+      badgeNameEn: milestone.badgeNameEn ?? '',
+      pointMultiplier: String(milestone.pointMultiplier),
+      bonusPoints: String(milestone.bonusPoints),
+      grantFreezeShield: milestone.grantFreezeShield,
+    })),
   }
 }
 
@@ -240,6 +291,33 @@ export function inputFromDraft(config: LoyaltyConfig, draft: Draft): SaveLoyalty
       everyNthOrderBonusPoints: milestone === null ? 0 : numberOr(draft.everyNthOrderBonusPoints, 0),
       signupWelcomeBonusPoints: numberOr(draft.signupWelcomeBonusPoints, 0),
       referralFirstOrderBonusPoints: numberOr(draft.referralFirstOrderBonusPoints, 0),
+      enablePriceRanges: draft.enablePriceRanges,
+      priceRanges: draft.priceRanges.map((row) => ({
+        minNetAmount: numberOrNaN(row.minNetAmount),
+        maxNetAmount: row.maxNetAmount.trim() === '' ? null : numberOrNaN(row.maxNetAmount),
+        pointsAwarded: numberOrNaN(row.pointsAwarded),
+      })),
+    },
+    tiers: draft.tiers.map((tier) => ({
+      code: tier.code.trim(),
+      nameAr: tier.nameAr.trim(),
+      nameEn: tier.nameEn.trim(),
+      minLifetimePoints: numberOrNaN(tier.minLifetimePoints),
+      multiplier: numberOrNaN(tier.multiplier),
+    })),
+    streaks: {
+      isEnabled: draft.streakEnabled,
+      windowDays: numberOrNaN(draft.streakWindowDays),
+      graceHours: numberOrNaN(draft.streakGraceHours),
+      milestones: draft.milestones.map((milestone) => ({
+        requiredStreak: numberOrNaN(milestone.requiredStreak),
+        badgeNameAr: milestone.badgeNameAr.trim(),
+        // An empty English badge name is left out, the way the API returns it
+        ...(milestone.badgeNameEn.trim() ? { badgeNameEn: milestone.badgeNameEn.trim() } : {}),
+        pointMultiplier: numberOrNaN(milestone.pointMultiplier),
+        bonusPoints: numberOrNaN(milestone.bonusPoints),
+        grantFreezeShield: milestone.grantFreezeShield,
+      })),
     },
   }
 }
@@ -259,6 +337,50 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
   const [saving, setSaving] = useState(false)
   const [sim, setSim] = useState({ subTotal: '200', discount: '0', orders: '1' })
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
+
+  const patchRange = (index: number, next: Partial<PriceRangeDraft>) =>
+    setDraft((current) => ({ ...current, priceRanges: current.priceRanges.map((row, i) => (i === index ? { ...row, ...next } : row)) }))
+  const addRange = () =>
+    setDraft((current) => ({ ...current, priceRanges: [...current.priceRanges, { minNetAmount: '', maxNetAmount: '', pointsAwarded: '' }] }))
+  const removeRange = (index: number) =>
+    setDraft((current) => ({ ...current, priceRanges: current.priceRanges.filter((_, i) => i !== index) }))
+  // Switching the rule on with no bracket to fill would only block the save
+  const toggleRanges = () =>
+    setDraft((current) => ({
+      ...current,
+      enablePriceRanges: !current.enablePriceRanges,
+      priceRanges:
+        !current.enablePriceRanges && current.priceRanges.length === 0
+          ? [{ minNetAmount: '', maxNetAmount: '', pointsAwarded: '' }]
+          : current.priceRanges,
+    }))
+
+  const patchTier = (index: number, next: Partial<TierDraft>) =>
+    setDraft((current) => ({ ...current, tiers: current.tiers.map((tier, i) => (i === index ? { ...tier, ...next } : tier)) }))
+  const addTier = () =>
+    setDraft((current) => ({
+      ...current,
+      tiers: [
+        ...current.tiers,
+        // The first tier is the base one, and it starts at 0 lifetime points
+        { code: '', nameAr: '', nameEn: '', minLifetimePoints: current.tiers.length === 0 ? '0' : '', multiplier: '1' },
+      ],
+    }))
+  const removeTier = (index: number) =>
+    setDraft((current) => ({ ...current, tiers: current.tiers.filter((_, i) => i !== index) }))
+
+  const patchMilestone = (index: number, next: Partial<MilestoneDraft>) =>
+    setDraft((current) => ({ ...current, milestones: current.milestones.map((milestone, i) => (i === index ? { ...milestone, ...next } : milestone)) }))
+  const addMilestone = () =>
+    setDraft((current) => ({
+      ...current,
+      milestones: [
+        ...current.milestones,
+        { requiredStreak: '', badgeNameAr: '', badgeNameEn: '', pointMultiplier: '1', bonusPoints: '0', grantFreezeShield: false },
+      ],
+    }))
+  const removeMilestone = (index: number) =>
+    setDraft((current) => ({ ...current, milestones: current.milestones.filter((_, i) => i !== index) }))
 
   const input = useMemo(() => inputFromDraft(config, draft), [config, draft])
   const result = useMemo(
@@ -380,10 +502,281 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
               <input id="loy-referral" type="number" min="0" step="1" inputMode="numeric" value={draft.referralFirstOrderBonusPoints} onChange={(e) => patch({ referralFirstOrderBonusPoints: e.target.value })} className={INPUT} />
             </Field>
           </div>
-          <p className="mt-3 text-[11px] text-stone-500">
-            {l.keptAsIs(config.earningRules.priceRanges.length, config.tiers.length, config.streaks.milestones.length)}
-          </p>
           {issueFor('spendRatio', 'orderCount').map((text) => <p key={text} className="mt-2 text-xs font-bold text-brand-700">{text}</p>)}
+        </section>
+
+        <section className={card} aria-label={l.priceRanges}>
+          <div className={`${row} mb-3`}>
+            <h2 className="text-sm font-extrabold text-stone-800">{l.priceRanges}</h2>
+            <Switch checked={draft.enablePriceRanges} label={l.priceRangesEnabled} onChange={toggleRanges} />
+          </div>
+          {draft.enablePriceRanges && (
+            <div className="grid gap-2">
+              {draft.priceRanges.map((range, index) => (
+                <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field id={`pr-min-${index}`} label={l.priceRangeMin}>
+                    <input
+                      id={`pr-min-${index}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={range.minNetAmount}
+                      onChange={(event) => patchRange(index, { minNetAmount: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field id={`pr-max-${index}`} label={l.priceRangeMax}>
+                    <input
+                      id={`pr-max-${index}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      placeholder={index === draft.priceRanges.length - 1 ? l.openEnded : l.noLimit}
+                      value={range.maxNetAmount}
+                      onChange={(event) => patchRange(index, { maxNetAmount: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field id={`pr-points-${index}`} label={l.priceRangePoints}>
+                    <input
+                      id={`pr-points-${index}`}
+                      type="number"
+                      min="1"
+                      step="1"
+                      inputMode="numeric"
+                      value={range.pointsAwarded}
+                      onChange={(event) => patchRange(index, { pointsAwarded: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <button
+                    type="button"
+                    onClick={() => removeRange(index)}
+                    aria-label={l.remove}
+                    className={`${btnDanger()} min-h-10 px-3`}
+                  >
+                    <CloseIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              <div>
+                <button type="button" onClick={addRange} className={`${BTN_GHOST} min-h-9 px-3 text-xs`}>
+                  <PlusIcon className="h-4 w-4" />
+                  {l.addPriceRange}
+                </button>
+              </div>
+            </div>
+          )}
+          <p className="mt-3 text-[11px] text-stone-500">{l.priceRangesHint}</p>
+        </section>
+
+        <section className={card} aria-label={l.tiers}>
+          <div className={`${row} mb-3`}>
+            <h2 className="text-sm font-extrabold text-stone-800">{l.tiers}</h2>
+            <button type="button" onClick={addTier} className={`${BTN_GHOST} min-h-9 px-3 text-xs`}>
+              <PlusIcon className="h-4 w-4" />
+              {l.addTier}
+            </button>
+          </div>
+          {draft.tiers.length === 0 ? (
+            <p className="text-xs text-stone-500">{l.tiersEmpty}</p>
+          ) : (
+            <div className="grid gap-2">
+              {draft.tiers.map((tier, index) => (
+                <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field id={`tier-code-${index}`} label={l.tierCode}>
+                    <input
+                      id={`tier-code-${index}`}
+                      type="text"
+                      maxLength={40}
+                      dir="ltr"
+                      value={tier.code}
+                      onChange={(event) => patchTier(index, { code: event.target.value })}
+                      className={`${INPUT} text-start`}
+                    />
+                  </Field>
+                  <Field id={`tier-name-ar-${index}`} label={l.tierNameAr}>
+                    <input
+                      id={`tier-name-ar-${index}`}
+                      type="text"
+                      maxLength={100}
+                      value={tier.nameAr}
+                      onChange={(event) => patchTier(index, { nameAr: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field id={`tier-name-en-${index}`} label={l.tierNameEn}>
+                    <input
+                      id={`tier-name-en-${index}`}
+                      type="text"
+                      maxLength={100}
+                      dir="ltr"
+                      value={tier.nameEn}
+                      onChange={(event) => patchTier(index, { nameEn: event.target.value })}
+                      className={`${INPUT} text-start`}
+                    />
+                  </Field>
+                  <Field id={`tier-min-${index}`} label={l.tierMin}>
+                    <input
+                      id={`tier-min-${index}`}
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      value={tier.minLifetimePoints}
+                      onChange={(event) => patchTier(index, { minLifetimePoints: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field id={`tier-mult-${index}`} label={l.tierMultiplier}>
+                    <input
+                      id={`tier-mult-${index}`}
+                      type="number"
+                      min="1"
+                      step="0.05"
+                      inputMode="decimal"
+                      value={tier.multiplier}
+                      onChange={(event) => patchTier(index, { multiplier: event.target.value })}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <button
+                    type="button"
+                    onClick={() => removeTier(index)}
+                    aria-label={l.remove}
+                    className={`${btnDanger()} min-h-10 px-3`}
+                  >
+                    <CloseIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="mt-3 text-[11px] text-stone-500">{l.tiersHint}</p>
+        </section>
+
+        <section className={card} aria-label={l.streaks}>
+          <div className={`${row} mb-3`}>
+            <h2 className="text-sm font-extrabold text-stone-800">{l.streaks}</h2>
+            <Switch checked={draft.streakEnabled} label={l.streaksEnabled} onChange={() => patch({ streakEnabled: !draft.streakEnabled })} />
+          </div>
+          {draft.streakEnabled && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="streak-window" label={l.streakWindow}>
+                <input
+                  id="streak-window"
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  value={draft.streakWindowDays}
+                  onChange={(event) => patch({ streakWindowDays: event.target.value })}
+                  className={INPUT}
+                />
+              </Field>
+              <Field id="streak-grace" label={l.streakGrace}>
+                <input
+                  id="streak-grace"
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  value={draft.streakGraceHours}
+                  onChange={(event) => patch({ streakGraceHours: event.target.value })}
+                  className={INPUT}
+                />
+              </Field>
+            </div>
+          )}
+          <h3 className="mb-2 mt-4 text-xs font-extrabold text-ink-700">{l.milestones}</h3>
+          <div className="grid gap-2">
+            {draft.milestones.map((milestone, index) => (
+              <div key={index} className="grid items-end gap-2 rounded-xl border border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Field id={`ms-orders-${index}`} label={l.milestoneOrders}>
+                  <input
+                    id={`ms-orders-${index}`}
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputMode="numeric"
+                    value={milestone.requiredStreak}
+                    onChange={(event) => patchMilestone(index, { requiredStreak: event.target.value })}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id={`ms-badge-ar-${index}`} label={l.milestoneBadgeAr}>
+                  <input
+                    id={`ms-badge-ar-${index}`}
+                    type="text"
+                    maxLength={60}
+                    value={milestone.badgeNameAr}
+                    onChange={(event) => patchMilestone(index, { badgeNameAr: event.target.value })}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id={`ms-badge-en-${index}`} label={l.milestoneBadgeEn}>
+                  <input
+                    id={`ms-badge-en-${index}`}
+                    type="text"
+                    maxLength={60}
+                    dir="ltr"
+                    value={milestone.badgeNameEn}
+                    onChange={(event) => patchMilestone(index, { badgeNameEn: event.target.value })}
+                    className={`${INPUT} text-start`}
+                  />
+                </Field>
+                <Field id={`ms-mult-${index}`} label={l.milestoneMultiplier}>
+                  <input
+                    id={`ms-mult-${index}`}
+                    type="number"
+                    min="1"
+                    step="0.05"
+                    inputMode="decimal"
+                    value={milestone.pointMultiplier}
+                    onChange={(event) => patchMilestone(index, { pointMultiplier: event.target.value })}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field id={`ms-bonus-${index}`} label={l.milestoneBonus}>
+                  <input
+                    id={`ms-bonus-${index}`}
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={milestone.bonusPoints}
+                    onChange={(event) => patchMilestone(index, { bonusPoints: event.target.value })}
+                    className={INPUT}
+                  />
+                </Field>
+                <div className={row}>
+                  <span className="text-xs font-bold text-ink-700">{l.milestoneShield}</span>
+                  <Switch
+                    checked={milestone.grantFreezeShield}
+                    label={`${l.milestoneShield} ${index + 1}`}
+                    onChange={() => patchMilestone(index, { grantFreezeShield: !milestone.grantFreezeShield })}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeMilestone(index)}
+                  aria-label={l.remove}
+                  className={`${btnDanger()} min-h-10 px-3`}
+                >
+                  <CloseIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+            <div>
+              <button type="button" onClick={addMilestone} className={`${BTN_GHOST} min-h-9 px-3 text-xs`}>
+                <PlusIcon className="h-4 w-4" />
+                {l.addMilestone}
+              </button>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-stone-500">{l.streaksHint}</p>
         </section>
 
         <div className="flex justify-end">

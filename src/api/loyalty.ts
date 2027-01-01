@@ -350,6 +350,9 @@ export type LoyaltyIssue =
   | 'bonus'
   | 'priceRanges'
   | 'baseTier'
+  | 'tierCodes'
+  | 'streakWindow'
+  | 'streakMilestones'
   | 'noRule'
 
 export function validateLoyaltyConfig(cfg: SaveLoyaltyConfigInput): LoyaltyIssue[] {
@@ -374,11 +377,13 @@ export function validateLoyaltyConfig(cfg: SaveLoyaltyConfigInput): LoyaltyIssue
     if (bad) issues.push('orderCount')
   }
   if (r.signupWelcomeBonusPoints < 0 || r.referralFirstOrderBonusPoints < 0) issues.push('bonus')
-  if (r.enablePriceRanges) {
+  if (r.enablePriceRanges || r.priceRanges.length > 0) {
     const sorted = [...r.priceRanges].sort((a, b) => a.minNetAmount - b.minNetAmount)
-    let bad = sorted.length === 0
+    let bad = r.enablePriceRanges && sorted.length === 0
     sorted.forEach((row, index) => {
+      if (!Number.isFinite(row.minNetAmount) || !Number.isFinite(row.pointsAwarded)) bad = true
       if (row.minNetAmount < 0 || row.pointsAwarded < 1) bad = true
+      if (row.maxNetAmount !== null && !Number.isFinite(row.maxNetAmount)) bad = true
       if (row.maxNetAmount !== null && row.maxNetAmount < row.minNetAmount) bad = true
       if (index > 0) {
         const prev = sorted[index - 1]
@@ -387,7 +392,45 @@ export function validateLoyaltyConfig(cfg: SaveLoyaltyConfigInput): LoyaltyIssue
     })
     if (bad) issues.push('priceRanges')
   }
-  if (cfg.tiers.length > 0 && !cfg.tiers.some((tier) => tier.minLifetimePoints === 0)) issues.push('baseTier')
+  if (cfg.tiers.length > 0) {
+    if (!cfg.tiers.some((tier) => tier.minLifetimePoints === 0)) issues.push('baseTier')
+    const codes = new Set<string>()
+    const thresholds = new Set<number>()
+    let badTiers = false
+    for (const tier of cfg.tiers) {
+      const code = tier.code.trim()
+      if (!code || code.length > 40) badTiers = true
+      if (codes.has(code.toLowerCase())) badTiers = true
+      codes.add(code.toLowerCase())
+      if (!tier.nameAr.trim() || tier.nameAr.length > 100) badTiers = true
+      if (tier.nameEn.length > 100) badTiers = true
+      if (!Number.isInteger(tier.minLifetimePoints) || tier.minLifetimePoints < 0) badTiers = true
+      if (thresholds.has(tier.minLifetimePoints)) badTiers = true
+      thresholds.add(tier.minLifetimePoints)
+      if (!(Number.isFinite(tier.multiplier) && tier.multiplier >= 1 && tier.multiplier <= 10)) badTiers = true
+    }
+    if (badTiers) issues.push('tierCodes')
+  }
+  const streaks = cfg.streaks
+  if (streaks.isEnabled) {
+    const windowOk = Number.isInteger(streaks.windowDays) && streaks.windowDays >= 1 && streaks.windowDays <= 90
+    const graceOk = Number.isInteger(streaks.graceHours) && streaks.graceHours >= 0 && streaks.graceHours <= 168
+    if (!windowOk || !graceOk) issues.push('streakWindow')
+  }
+  if (streaks.milestones.length > 0) {
+    const seen = new Set<number>()
+    let badMilestones = false
+    for (const milestone of streaks.milestones) {
+      if (!Number.isInteger(milestone.requiredStreak) || milestone.requiredStreak < 1) badMilestones = true
+      if (seen.has(milestone.requiredStreak)) badMilestones = true
+      seen.add(milestone.requiredStreak)
+      if (!milestone.badgeNameAr.trim() || milestone.badgeNameAr.length > 60) badMilestones = true
+      if (milestone.badgeNameEn != null && milestone.badgeNameEn.length > 60) badMilestones = true
+      if (!(Number.isFinite(milestone.pointMultiplier) && milestone.pointMultiplier >= 1 && milestone.pointMultiplier <= 10)) badMilestones = true
+      if (!(Number.isFinite(milestone.bonusPoints) && milestone.bonusPoints >= 0)) badMilestones = true
+    }
+    if (badMilestones) issues.push('streakMilestones')
+  }
   const anyRule =
     r.enableSpendRatio || r.enableOrderCount || r.enablePriceRanges || r.signupWelcomeBonusPoints > 0 || r.referralFirstOrderBonusPoints > 0
   if (cfg.isEnabled && !anyRule) issues.push('noRule')
@@ -445,10 +488,11 @@ export function simulateOrderLoyaltyPoints(params: {
     const matched = [...r.priceRanges]
       .sort((a, b) => a.minNetAmount - b.minNetAmount)
       .find((row) => netFoodSubTotal >= row.minNetAmount && (row.maxNetAmount === null || netFoodSubTotal <= row.maxNetAmount))
-    if (matched) priceRangePoints = matched.pointsAwarded
+    // A bracket row the owner has not filled in yet carries no points, not NaN
+    if (matched && Number.isFinite(matched.pointsAwarded)) priceRangePoints = matched.pointsAwarded
   }
   const subtotalBeforeMultiplier = baseSpendPoints + orderCountPoints + nthMilestoneBonusPoints + priceRangePoints
-  const totalPointsAwarded = subtotalBeforeMultiplier <= 0 ? 0 : Math.round(subtotalBeforeMultiplier * multiplier)
+  const totalPointsAwarded = subtotalBeforeMultiplier > 0 ? Math.round(subtotalBeforeMultiplier * multiplier) : 0
   return {
     netFoodSubTotal,
     baseSpendPoints,

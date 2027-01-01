@@ -180,6 +180,128 @@ describe('program tab', () => {
   })
 })
 
+describe('program rules: brackets, tiers and streaks', () => {
+  it('saves a bracket that leaves its top open', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getByLabelText(l.priceRangeMin), '100')
+    await user.type(screen.getByLabelText(l.priceRangePoints), '40')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    const saved = await api.getLoyaltyConfig()
+    expect(saved.earningRules.enablePriceRanges).toBe(true)
+    expect(saved.earningRules.priceRanges).toEqual([{ minNetAmount: 100, maxNetAmount: null, pointsAwarded: 40 }])
+  })
+
+  it('keeps overlapping brackets from being saved and names the rule', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getAllByLabelText(l.priceRangeMin)[0], '0')
+    await user.type(screen.getAllByLabelText(l.priceRangeMax)[0], '100')
+    await user.type(screen.getAllByLabelText(l.priceRangePoints)[0], '10')
+    await user.click(screen.getByRole('button', { name: l.addPriceRange }))
+    await user.type(screen.getAllByLabelText(l.priceRangeMin)[1], '100')
+    await user.type(screen.getAllByLabelText(l.priceRangeMax)[1], '200')
+    await user.type(screen.getAllByLabelText(l.priceRangePoints)[1], '20')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('keeps a bracket cell that was left empty from saving as zero', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.priceRangesEnabled }))
+    await user.type(screen.getByLabelText(l.priceRangeMin), '100')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.priceRanges)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('saves a base tier and a tier above it', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getByLabelText(l.tierCode), 'Base')
+    await user.type(screen.getByLabelText(l.tierNameAr), 'أساسي')
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getAllByLabelText(l.tierCode)[1], 'Gold')
+    await user.type(screen.getAllByLabelText(l.tierNameAr)[1], 'ذهبي')
+    await user.type(screen.getAllByLabelText(l.tierMin)[1], '500')
+    await user.clear(screen.getAllByLabelText(l.tierMultiplier)[1])
+    await user.type(screen.getAllByLabelText(l.tierMultiplier)[1], '1.5')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    expect((await api.getLoyaltyConfig()).tiers).toEqual([
+      { code: 'Base', nameAr: 'أساسي', nameEn: '', minLifetimePoints: 0, multiplier: 1 },
+      { code: 'Gold', nameAr: 'ذهبي', nameEn: '', minLifetimePoints: 500, multiplier: 1.5 },
+    ])
+  })
+
+  it('refuses two tiers with the same code', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getByLabelText(l.tierCode), 'Gold')
+    await user.type(screen.getByLabelText(l.tierNameAr), 'أساسي')
+    await user.click(screen.getByRole('button', { name: l.addTier }))
+    await user.type(screen.getAllByLabelText(l.tierCode)[1], 'Gold')
+    await user.type(screen.getAllByLabelText(l.tierNameAr)[1], 'تاني')
+    await user.type(screen.getAllByLabelText(l.tierMin)[1], '500')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.tierCodes)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('saves a streak window with a milestone that grants a shield', async () => {
+    const { user, api } = setup()
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.clear(screen.getByLabelText(l.streakWindow))
+    await user.type(screen.getByLabelText(l.streakWindow), '14')
+    await user.type(screen.getByLabelText(l.streakGrace), '24')
+    await user.click(screen.getByRole('button', { name: l.addMilestone }))
+    await user.type(screen.getByLabelText(l.milestoneOrders), '3')
+    await user.type(screen.getByLabelText(l.milestoneBadgeAr), 'شعلة')
+    await user.clear(screen.getByLabelText(l.milestoneMultiplier))
+    await user.type(screen.getByLabelText(l.milestoneMultiplier), '1.5')
+    await user.clear(screen.getByLabelText(l.milestoneBonus))
+    await user.type(screen.getByLabelText(l.milestoneBonus), '20')
+    await user.click(screen.getByRole('switch', { name: `${l.milestoneShield} 1` }))
+    await user.click(screen.getByRole('button', { name: l.save }))
+    await waitFor(async () => expect((await api.getLoyaltyConfig()).version).toBe(1))
+    expect((await api.getLoyaltyConfig()).streaks).toEqual({
+      isEnabled: true,
+      windowDays: 14,
+      graceHours: 24,
+      milestones: [
+        { requiredStreak: 3, badgeNameAr: 'شعلة', pointMultiplier: 1.5, bonusPoints: 20, grantFreezeShield: true },
+      ],
+    })
+  })
+
+  it('refuses a streak window outside 1 to 90 days', async () => {
+    const { user, api } = setup()
+    const save = vi.spyOn(api, 'saveLoyaltyConfig')
+    await fillProgram(user)
+    await user.click(screen.getByRole('switch', { name: l.streaksEnabled }))
+    await user.clear(screen.getByLabelText(l.streakWindow))
+    await user.type(screen.getByLabelText(l.streakWindow), '200')
+    await user.click(screen.getByRole('button', { name: l.save }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(l.issues.streakWindow)).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+})
+
 describe('rewards tab', () => {
   async function openRewards(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole('tab', { name: l.tabRewards }))
