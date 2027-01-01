@@ -92,6 +92,8 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
   const l = loyaltyCopy[lang]
   const owner = canOpenPage('loyalty', null, roles)
   const [tab, setTab] = useState<Tab>('program')
+  // A failed save is reported in the card whose button was pressed, not on the page
+  const [failure, setFailure] = useState<{ card: CardKey; message: string } | null>(null)
   const [config, setConfig] = useState<LoyaltyConfig | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadFailure, setLoadFailure] = useState<unknown>(null)
@@ -185,12 +187,15 @@ export default function LoyaltyPage({ t, lang, api, roles, uploadsEnabled, onToa
               lang={lang}
               api={api}
               config={config}
+              failure={failure}
+              onFailure={setFailure}
               onSaved={(next) => {
+                setFailure(null)
                 setConfig(next)
                 onToast(l.saved)
               }}
-              onConflict={() => {
-                onToast(l.conflict)
+              onConflict={(card) => {
+                setFailure({ card, message: l.conflict })
                 reload()
               }}
             />
@@ -343,18 +348,19 @@ export function inputFromDraft(config: LoyaltyConfig, draft: Draft): SaveLoyalty
   }
 }
 
-function ProgramTab({ lang, api, config, onSaved, onConflict }: {
+function ProgramTab({ lang, api, config, failure, onFailure, onSaved, onConflict }: {
   lang: Lang
   api: Api
   config: LoyaltyConfig
+  failure: { card: CardKey; message: string } | null
+  onFailure: (failure: { card: CardKey; message: string } | null) => void
   onSaved: (config: LoyaltyConfig) => void
-  onConflict: () => void
+  onConflict: (card: CardKey) => void
 }) {
   const c = manageCopy[lang]
   const l = loyaltyCopy[lang]
   const [draft, setDraft] = useState<Draft>(() => draftFromConfig(config))
   const [issues, setIssues] = useState<LoyaltyIssue[]>([])
-  const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [sim, setSim] = useState({ subTotal: '200', discount: '0', orders: '1', multiplier: '1' })
   const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }))
@@ -441,11 +447,11 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
 
   // The API takes the whole program in one PUT, so any card's button saves it
   // all: validation first, then a single request, then every button goes away
-  const submit = async () => {
-    setError(null)
+  const submit = async (card: CardKey) => {
     const found = validateLoyaltyConfig(input)
     setIssues(found)
     if (found.length > 0) {
+      onFailure({ card, message: c.saveError })
       const first = found[0]
       const field = document.getElementById(FIRST_FIELD_OF_ISSUE[first])
       if (typeof field?.scrollIntoView === 'function') field.scrollIntoView({ block: 'center' })
@@ -459,8 +465,8 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
     try {
       onSaved(await api.saveLoyaltyConfig(input))
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === 'conflict') onConflict()
-      else setError(c.saveError)
+      if (cause instanceof ApiError && cause.code === 'conflict') onConflict(card)
+      else onFailure({ card, message: c.saveError })
     } finally {
       inFlight.current = false
       setSaving(false)
@@ -472,32 +478,33 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
   const row = 'flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2'
 
   // The problems of one card, and its own save, sit together at the card's end
-  const CardFooter = ({ card: key }: { card: CardKey }) => (
-    <>
-      {issuesOf(key).length > 0 && (
-        <ul role="alert" className="mt-3 grid gap-1 rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
-          {issuesOf(key).map((issue) => <li key={issue}>{l.issues[issue]}</li>)}
-        </ul>
-      )}
-      {dirty[key] && (
-        <div className="mt-3 flex justify-end">
-          <button type="button" onClick={() => void submit()} disabled={saving} className={BTN_PRIMARY}>
-            {saving && <SpinnerIcon className="h-4 w-4" />}
-            {l.save}
-          </button>
-        </div>
-      )}
-    </>
-  )
+  const CardFooter = ({ card: key }: { card: CardKey }) => {
+    const mine = issuesOf(key)
+    const failed = failure?.card === key ? failure.message : null
+    if (!failed && mine.length === 0 && !dirty[key]) return null
+    return (
+      <div className="mt-3 grid gap-2">
+        {(failed || mine.length > 0) && (
+          <ul role="alert" className="grid gap-1 rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
+            {failed && <li>{failed}</li>}
+            {mine.map((issue) => <li key={issue}>{l.issues[issue]}</li>)}
+          </ul>
+        )}
+        {dirty[key] && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => void submit(key)} disabled={saving} className={BTN_PRIMARY}>
+              {saving && <SpinnerIcon className="h-4 w-4" />}
+              {l.save}
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
-        {error && (
-          <ul role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
-            <li>{error}</li>
-          </ul>
-        )}
         <section className={card} aria-label={l.names}>
           <h2 className="mb-3 text-sm font-extrabold text-stone-800">{l.names}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
