@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { canOpenPage } from '../pageAccess'
 import type { Api } from '../api'
 import { ApiError } from '../api/types'
@@ -36,6 +36,25 @@ export type LoyaltyPageProps = {
 }
 
 type Tab = 'program' | 'rewards'
+type CardKey = 'names' | 'guardrails' | 'earning' | 'priceRanges' | 'tiers' | 'streaks'
+
+// Which card a validation problem belongs to, and the field the page jumps to
+const CARD_OF_ISSUE: Record<LoyaltyIssue, CardKey> = {
+  names: 'names',
+  pointValue: 'guardrails', minPoints: 'guardrails', maxDiscount: 'guardrails', expiry: 'guardrails',
+  spendRatio: 'earning', orderCount: 'earning', bonus: 'earning', noRule: 'earning',
+  priceRanges: 'priceRanges',
+  baseTier: 'tiers', tierCodes: 'tiers',
+  streakWindow: 'streaks', streakMilestones: 'streaks',
+}
+const FIRST_FIELD_OF_ISSUE: Record<LoyaltyIssue, string> = {
+  names: 'loy-name-ar',
+  pointValue: 'loy-value', minPoints: 'loy-min', maxDiscount: 'loy-max', expiry: 'loy-expiry',
+  spendRatio: 'loy-ppb', orderCount: 'loy-nth', bonus: 'loy-signup', noRule: 'loy-signup',
+  priceRanges: 'pr-min-0',
+  baseTier: 'tier-code-0', tierCodes: 'tier-code-0',
+  streakWindow: 'streak-window', streakMilestones: 'ms-orders-0',
+}
 type RewardsFilter = 'all' | 'active' | 'inactive'
 const REWARDS_FILTERS: readonly RewardsFilter[] = ['all', 'active', 'inactive']
 
@@ -403,11 +422,39 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
     ? ((result.totalPointsAwarded * input.currencyValuePerPoint) / result.netFoodSubTotal) * 100
     : 0
 
+  const inFlight = useRef(false)
+
+  // What each card owns, compared field by field against what was loaded
+  const baseline = useMemo(() => inputFromDraft(config, draftFromConfig(config)), [config])
+  const same = (values: unknown[]) => JSON.stringify(values)
+  const dirty: Record<CardKey, boolean> = {
+    names: same([input.programNameAr, input.programNameEn]) !== same([baseline.programNameAr, baseline.programNameEn]),
+    guardrails: same([input.currencyValuePerPoint, input.minPointsToRedeem, input.maxOrderDiscountPercentageFromPoints, input.inactivityExpiryDays, input.allowStackingWithCoupons])
+      !== same([baseline.currencyValuePerPoint, baseline.minPointsToRedeem, baseline.maxOrderDiscountPercentageFromPoints, baseline.inactivityExpiryDays, baseline.allowStackingWithCoupons]),
+    earning: same([input.earningRules.enableSpendRatio, input.earningRules.pointsPerCurrencyBlock, input.earningRules.currencyBlockAmount, input.earningRules.enableOrderCount, input.earningRules.pointsPerOrder, input.earningRules.everyNthOrderMilestone, input.earningRules.everyNthOrderBonusPoints, input.earningRules.signupWelcomeBonusPoints, input.earningRules.referralFirstOrderBonusPoints])
+      !== same([baseline.earningRules.enableSpendRatio, baseline.earningRules.pointsPerCurrencyBlock, baseline.earningRules.currencyBlockAmount, baseline.earningRules.enableOrderCount, baseline.earningRules.pointsPerOrder, baseline.earningRules.everyNthOrderMilestone, baseline.earningRules.everyNthOrderBonusPoints, baseline.earningRules.signupWelcomeBonusPoints, baseline.earningRules.referralFirstOrderBonusPoints]),
+    priceRanges: same([input.earningRules.enablePriceRanges, input.earningRules.priceRanges]) !== same([baseline.earningRules.enablePriceRanges, baseline.earningRules.priceRanges]),
+    tiers: same([input.tiers]) !== same([baseline.tiers]),
+    streaks: same([input.streaks]) !== same([baseline.streaks]),
+  }
+  const issuesOf = (card: CardKey) => issues.filter((key) => CARD_OF_ISSUE[key] === card)
+
+  // The API takes the whole program in one PUT, so any card's button saves it
+  // all: validation first, then a single request, then every button goes away
   const submit = async () => {
     setError(null)
     const found = validateLoyaltyConfig(input)
     setIssues(found)
-    if (found.length > 0) return
+    if (found.length > 0) {
+      const first = found[0]
+      const field = document.getElementById(FIRST_FIELD_OF_ISSUE[first])
+      if (typeof field?.scrollIntoView === 'function') field.scrollIntoView({ block: 'center' })
+      if (field instanceof HTMLElement) field.focus({ preventScroll: true })
+      return
+    }
+    // A ref, not the state flag: two presses in the same tick must not both send
+    if (inFlight.current) return
+    inFlight.current = true
     setSaving(true)
     try {
       onSaved(await api.saveLoyaltyConfig(input))
@@ -415,6 +462,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
       if (cause instanceof ApiError && cause.code === 'conflict') onConflict()
       else setError(c.saveError)
     } finally {
+      inFlight.current = false
       setSaving(false)
     }
   }
@@ -423,13 +471,31 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
   const card = 'rounded-2xl border border-line bg-white p-4 shadow-card'
   const row = 'flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2'
 
+  // The problems of one card, and its own save, sit together at the card's end
+  const CardFooter = ({ card: key }: { card: CardKey }) => (
+    <>
+      {issuesOf(key).length > 0 && (
+        <ul role="alert" className="mt-3 grid gap-1 rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
+          {issuesOf(key).map((issue) => <li key={issue}>{l.issues[issue]}</li>)}
+        </ul>
+      )}
+      {dirty[key] && (
+        <div className="mt-3 flex justify-end">
+          <button type="button" onClick={() => void submit()} disabled={saving} className={BTN_PRIMARY}>
+            {saving && <SpinnerIcon className="h-4 w-4" />}
+            {l.save}
+          </button>
+        </div>
+      )}
+    </>
+  )
+
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        {(error || issues.length > 0) && (
+      <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+        {error && (
           <ul role="alert" className="rounded-xl bg-error-50 px-3 py-2 text-sm font-bold text-error-700">
-            {error && <li>{error}</li>}
-            {issues.map((key) => <li key={key}>{l.issues[key]}</li>)}
+            <li>{error}</li>
           </ul>
         )}
         <section className={card} aria-label={l.names}>
@@ -442,6 +508,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
               <input id="loy-name-en" type="text" dir="ltr" maxLength={200} value={draft.programNameEn} onChange={(e) => patch({ programNameEn: e.target.value })} className={`${INPUT} text-start`} />
             </Field>
           </div>
+          <CardFooter card="names" />
         </section>
 
         <section className={card} aria-label={l.guardrails}>
@@ -464,6 +531,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
               <Switch checked={draft.allowStackingWithCoupons} label={l.allowStacking} onChange={() => patch({ allowStackingWithCoupons: !draft.allowStackingWithCoupons })} />
             </div>
           </div>
+          <CardFooter card="guardrails" />
         </section>
 
         <section className={card} aria-label={l.earning}>
@@ -509,6 +577,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
             </Field>
           </div>
           {issueFor('spendRatio', 'orderCount').map((text) => <p key={text} className="mt-2 text-xs font-bold text-brand-700">{text}</p>)}
+          <CardFooter card="earning" />
         </section>
 
         <section className={card} aria-label={l.priceRanges}>
@@ -576,6 +645,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
             </div>
           )}
           <p className="mt-3 text-[11px] text-stone-500">{l.priceRangesHint}</p>
+          <CardFooter card="priceRanges" />
         </section>
 
         <section className={card} aria-label={l.tiers}>
@@ -661,6 +731,7 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
             </div>
           )}
           <p className="mt-3 text-[11px] text-stone-500">{l.tiersHint}</p>
+          <CardFooter card="tiers" />
         </section>
 
         <section className={card} aria-label={l.streaks}>
@@ -783,14 +854,8 @@ function ProgramTab({ lang, api, config, onSaved, onConflict }: {
             </div>
           </div>
           <p className="mt-3 text-[11px] text-stone-500">{l.streaksHint}</p>
+          <CardFooter card="streaks" />
         </section>
-
-        <div className="flex justify-end">
-          <button type="submit" disabled={saving} className={BTN_PRIMARY}>
-            {saving && <SpinnerIcon className="h-4 w-4" />}
-            {l.save}
-          </button>
-        </div>
       </form>
 
       <aside aria-label={l.simulator} className={`${card} h-fit self-start lg:sticky lg:top-4`}>
