@@ -114,6 +114,12 @@ export function parseDailyOffer(value: unknown): DailyOffer {
   }
 }
 
+// The admin list answers with a paged envelope; the page only needs the rows
+export function parseDailyOfferPage(value: unknown): DailyOffer[] {
+  if (!isRecord(value) || !Array.isArray(value.items)) throw new ApiError('invalidResponse')
+  return value.items.map(parseDailyOffer)
+}
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
 
 export function validateDailyOfferItems(items: DailyOfferItemInput[], discountType: DailyDiscountType): void {
