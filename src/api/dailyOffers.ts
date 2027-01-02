@@ -2,7 +2,7 @@ import { ApiError, isRecord, numberOrNull, stringOrNull } from './types'
 import { isUuid } from './shared'
 
 // Daily recurring time-window offers (Happy Hour / Flash Deal).
-// The backend has create, item swap and enable/pause only: no admin list, get or delete.
+// The backend has list, create, item swap and enable/pause: no get-one and no delete.
 export type DailyDiscountType = 'Percentage' | 'FixedOverridePrice'
 export type DailyOfferStatus = 'Disabled' | 'Scheduled' | 'ActiveNow' | 'OutsideDailyWindow' | 'Expired'
 
@@ -112,6 +112,12 @@ export function parseDailyOffer(value: unknown): DailyOffer {
     timeZoneId: stringOrNull(value.timeZoneId),
     items: ((value.items ?? []) as unknown[]).map(parseDailyOfferItem),
   }
+}
+
+// The admin list answers with a paged envelope; the page only needs the rows
+export function parseDailyOfferPage(value: unknown): DailyOffer[] {
+  if (!isRecord(value) || !Array.isArray(value.items)) throw new ApiError('invalidResponse')
+  return value.items.map(parseDailyOffer)
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/

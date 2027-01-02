@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Api } from '../api'
 import { ApiError } from '../api/types'
 import type { MenuItem } from '../api/types'
@@ -9,9 +9,10 @@ import type { Lang, T } from '../i18n'
 import { Modal } from '../components/Modal'
 import { PageHeading } from '../components/PageHeading'
 import { PlusIcon, SpinnerIcon } from '../icons'
-import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
+import { BTN_EDIT, BTN_GHOST, BTN_POSITIVE, BTN_PRIMARY, btnDanger, EmptyPanel, ErrorPanel, Field, fromLocalInput, INPUT, LoadingPanel, Pill, Switch, toLocalInput } from '../manage/kit'
 import { dailyOffersCopy } from '../manage/dailyOffersText'
 import { manageCopy } from '../manage/text'
+import { describeLoadError } from '../loadError'
 import { offerItemId } from './OffersPage'
 
 export type DailyOffersPageProps = {
@@ -92,27 +93,34 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast , e
   const canManage = can(permissions, PERMISSIONS.offersManage)
   const [offers, setOffers] = useState<DailyOffer[]>([])
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
-  const [ready, setReady] = useState(false)
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadFailure, setLoadFailure] = useState<unknown>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<DailyOffer | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
+  // The list comes from the backend, so a reload shows what is really configured
   useEffect(() => {
     if (!canManage) return
     let cancelled = false
-    api.listMenu()
-      .then((menu) => {
+    setState('loading')
+    Promise.all([api.listDailyOffers(), api.listMenu()])
+      .then(([list, menu]) => {
         if (cancelled) return
+        setOffers(list)
         setMenuItems(menu.flatMap((category) => category.items))
-        setReady(true)
+        setState('ready')
       })
-      .catch(() => {
-        if (!cancelled) setReady(true)
+      .catch((caught: unknown) => {
+        if (!cancelled) { setLoadFailure(caught); setState('error') }
       })
     return () => {
       cancelled = true
     }
-  }, [api, canManage])
+  }, [api, canManage, reloadKey])
+
+  const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
   const choices = useMemo(() => menuChoices(menuItems), [menuItems])
   const name = (en: string, ar: string) => (lang === 'ar' ? ar || en : en || ar)
@@ -138,7 +146,7 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast , e
       {/* Inside the merged offers page the page heading belongs to the shell. */}
       {embedded ? (
         <div className="mb-4 flex justify-end">
-          <button type="button" disabled={!ready || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
+          <button type="button" disabled={state !== 'ready' || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
             <PlusIcon className="h-4 w-4" />
             {d.add}
           </button>
@@ -148,7 +156,7 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast , e
           title={d.title}
           subtitle={d.subtitle}
           action={
-            <button type="button" disabled={!ready || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
+            <button type="button" disabled={state !== 'ready' || choices.length === 0} onClick={() => setCreating(true)} className={BTN_PRIMARY}>
               <PlusIcon className="h-4 w-4" />
               {d.add}
             </button>
@@ -156,8 +164,9 @@ export default function DailyOffersPage({ t, lang, api, permissions, onToast , e
         />
       )}
       <p className="mb-4 text-xs font-semibold text-stone-500">{d.sessionNote}</p>
-      {!ready && <LoadingPanel text={c.loading} />}
-      {ready && offers.length === 0 && <EmptyPanel text={d.empty} />}
+      {state === 'loading' && <LoadingPanel text={c.loading} />}
+      {state === 'error' && <ErrorPanel text={describeLoadError(loadFailure, lang)} retry={c.retry} onRetry={reload} />}
+      {state === 'ready' && offers.length === 0 && <EmptyPanel text={d.empty} />}
       {offers.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {offers.map((offer) => (

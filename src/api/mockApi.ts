@@ -932,6 +932,11 @@ export function createMockApi(options: MockApiOptions = {}): Api {
       }
     },
 
+    async listDailyOffers(signal?: AbortSignal): Promise<DailyOffer[]> {
+      await guard(signal)
+      return structuredClone(dailyOffers)
+    },
+
     async createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal): Promise<DailyOffer> {
       await guard(signal)
       validateCreateDailyOffer(input)
