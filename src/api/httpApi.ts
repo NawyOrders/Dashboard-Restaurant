@@ -1,4 +1,4 @@
-import { parseDailyOffer, toApiTime, validateCreateDailyOffer, type CreateDailyOfferInput, type DailyOfferItemInput } from './dailyOffers'
+import { parseDailyOffer, parseDailyOfferPage, toApiTime, validateCreateDailyOffer, type CreateDailyOfferInput, type DailyOfferItemInput } from './dailyOffers'
 import type { Api } from './Api'
 import { loadAllScopedOrders } from '../branches/scopedOrders'
 import { resolveItemImageUrl } from '../media'
@@ -732,7 +732,15 @@ export function createHttpApi(options: HttpApiOptions): Api {
       return parseBroadcastOfferCampaignResponse(readEnvelopeData(response.body))
     },
 
-    // Daily recurring offers: create, swap items, enable or pause
+    // Daily recurring offers: list, create, swap items, enable or pause
+    async listDailyOffers(signal?: AbortSignal) {
+      const response = await request('/api/v1/admin/offers/daily-recurring', {
+        query: { pageNumber: 1, pageSize: 50 },
+        signal,
+      })
+      return parseDailyOfferPage(readEnvelopeData(response.body))
+    },
+
     async createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal) {
       validateCreateDailyOffer(input)
       const body = { ...input, dailyStartTime: toApiTime(input.dailyStartTime), dailyEndTime: toApiTime(input.dailyEndTime) }

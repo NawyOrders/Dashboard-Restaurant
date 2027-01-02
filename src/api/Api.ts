@@ -89,6 +89,7 @@ export interface Api {
   setOfferStatus(id: string, input: OfferStatusInput, signal?: AbortSignal): Promise<PromotionalOffer>
   deleteOffer(id: string, signal?: AbortSignal): Promise<void>
   broadcastOfferCampaign(offerId: string, signal?: AbortSignal): Promise<BroadcastOfferCampaignResponse>
+  listDailyOffers(signal?: AbortSignal): Promise<DailyOffer[]>
   createDailyOffer(input: CreateDailyOfferInput, signal?: AbortSignal): Promise<DailyOffer>
   setDailyOfferEnabled(id: string, isEnabled: boolean, signal?: AbortSignal): Promise<DailyOffer>
   setDailyOfferItems(id: string, items: DailyOfferItemInput[], signal?: AbortSignal): Promise<DailyOffer>
